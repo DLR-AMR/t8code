@@ -48,10 +48,10 @@
 #include <filesystem>
 #include <algorithm>
 
-#if T8_ENABLE_OCC && T8_ENABLE_EIGEN
+#if T8_ENABLE_OCC
 namespace fs = std::filesystem;
 
-static std::vector<fs::path>
+static inline std::vector<fs::path>
 findBrepFiles (const char *folder)
 {
   std::vector<fs::path> files;
@@ -65,7 +65,7 @@ findBrepFiles (const char *folder)
   return files;
 }
 
-#endif /* T8_ENABLE_OCC && T8_ENABLE_EIGEN */
+#endif /* T8_ENABLE_OCC */
 
 int
 main ([[maybe_unused]] int argc, [[maybe_unused]] char **argv)
