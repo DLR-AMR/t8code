@@ -52,7 +52,7 @@
 namespace fs = std::filesystem;
 
 static inline std::vector<fs::path>
-findBrepFiles (const char *folder)
+t8_find_brep_files (const char *folder)
 {
   std::vector<fs::path> files;
 
@@ -193,7 +193,7 @@ main ([[maybe_unused]] int argc, [[maybe_unused]] char **argv)
     snprintf (output_name, BUFSIZ, "deformed_forest_%s_step_0000", method_name);
     t8_forest_vtk_write_file (forest, output_name, 1, 1, 1, 1, 0, 0, NULL);
 
-    auto brep_files = findBrepFiles (brep_folder);
+    auto brep_files = t8_find_brep_files (brep_folder);
     std::sort (brep_files.begin (), brep_files.end ());
 
     /* The geometry of the input mesh, which is already written as step 0. */
