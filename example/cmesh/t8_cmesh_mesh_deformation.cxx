@@ -51,11 +51,11 @@
 #include <filesystem>
 #include <algorithm>
 
-#if T8_ENABLE_OCC && T8_ENABLE_EIGEN
+#if T8_ENABLE_OCC
 namespace fs = std::filesystem;
 
-static std::vector<fs::path>
-findBrepFiles (const char *folder)
+static inline std::vector<fs::path>
+t8_find_brep_files (const char *folder)
 {
   std::vector<fs::path> files;
 
@@ -68,7 +68,7 @@ findBrepFiles (const char *folder)
   return files;
 }
 
-#endif /* T8_ENABLE_OCC && T8_ENABLE_EIGEN */
+#endif /* T8_ENABLE_OCC */
 
 int
 main ([[maybe_unused]] int argc, [[maybe_unused]] char **argv)
@@ -115,7 +115,7 @@ main ([[maybe_unused]] int argc, [[maybe_unused]] char **argv)
   const char *msh_file = NULL;
   const char *brep_folder = NULL;
   int dim, level;
-  int deformation_type_int = 0;
+  int deformation_type_int = 1;
   double scale_factor_support_radius = 1.5;
   int substepping = 0;
 
@@ -127,12 +127,12 @@ main ([[maybe_unused]] int argc, [[maybe_unused]] char **argv)
                          "Path to the folder containing the deformation geometry files (.brep)");
   sc_options_add_int (opt, 'd', "dimension", &dim, 0, "Dimension of the mesh (1, 2 or 3)");
   sc_options_add_int (opt, 'l', "level", &level, 2, "Uniform refinement level for the input mesh. Default: 2");
-  sc_options_add_int (opt, 't', "deformtype", &deformation_type_int, 0,
+  sc_options_add_int (opt, 't', "deformtype", &deformation_type_int, 1,
                       "Deformation type: 0 for RBF CPC2, 1 for RBF TPS, 2 for Delaunay Graph Mapping, 3 for Delaunay "
-                      "Graph based RBF. Default: 0");
+                      "Graph based RBF. Default: 1 (TPS)");
   sc_options_add_double (opt, 's', "scalefactor", &scale_factor_support_radius, 1.5,
                          "Scale factor for the support radius. Default: 1.5");
-  sc_options_add_switch (opt, 'st', "substepping", &substepping, "Enable substepping for the DG-RBF method.");
+  sc_options_add_switch (opt, 'n', "substepping", &substepping, "Enable substepping for the DG-RBF method.");
 
   const int parsed = sc_options_parse (t8_get_package_id (), SC_LP_ERROR, opt, argc, argv);
 
@@ -149,7 +149,6 @@ main ([[maybe_unused]] int argc, [[maybe_unused]] char **argv)
     sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
   }
   else {
-
     /* We will use MPI_COMM_WORLD as a communicator. */
     const sc_MPI_Comm comm = sc_MPI_COMM_WORLD;
 
@@ -205,7 +204,7 @@ main ([[maybe_unused]] int argc, [[maybe_unused]] char **argv)
     snprintf (output_name, BUFSIZ, "deformed_forest_%s_step_0000", method_name);
     t8_forest_vtk_write_file (forest, output_name, 1, 1, 1, 1, 0, 0, NULL);
 
-    auto brep_files = findBrepFiles (brep_folder);
+    auto brep_files = t8_find_brep_files (brep_folder);
     std::sort (brep_files.begin (), brep_files.end ());
 
     /* The geometry of the input mesh, which is already written as step 0. */
