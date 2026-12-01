@@ -88,6 +88,11 @@ foreach(dir IN LISTS inc_dirs)
     list(FILTER headers EXCLUDE REGEX "${HEADER_CHECK_EXCLUDE_REGEX}")
   endif()
   list(APPEND all_headers ${headers})
+  if(headers)
+    # Remember where the checked public t8code headers live;
+    # these dirs must stay non-system
+    list(APPEND t8code_include_dirs "${dir}")
+  endif()
 endforeach()
 
 list(REMOVE_DUPLICATES all_headers)
@@ -141,18 +146,118 @@ set_target_properties(header_check PROPERTIES
   # unity builds would merge the translation units again, contradicting
   # the idea of testing each header separately.
   UNITY_BUILD             OFF
+  # Pass the include dirs of imported targets with -I instead of -isystem, so
+  # that warnings in t8code's headers are not hidden (see the block below for
+  # the dependencies' include dirs).
+  NO_SYSTEM_FROM_IMPORTED ON
 )
-
-# Include dirs of imported targets are passed with -isystem by default, which
-# hides warnings in their headers. Pass t8code's own include dirs with -I, so
-# that warnings in its headers fail the check. All other imported targets
-# (VTK, OpenCASCADE, MPI, ...) keep -isystem, so warnings in their headers do
-# not count. Requires CMake 3.25.
-set_property(TARGET ${HEADER_CHECK_TARGET} PROPERTY SYSTEM FALSE)
 
 target_compile_options(header_check PRIVATE
   $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra -Wpedantic -Werror>
   $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /permissive- /Zc:__cplusplus>)
+
+# ---------------------------------------------------------------------------
+# Treat the include dirs of all dependencies as system dirs.
+#
+# NO_SYSTEM_FROM_IMPORTED (see above) makes the compiler report warnings in
+# t8code's headers. As a side effect, it does the same for the headers of all
+# dependencies (VTK, OpenCASCADE, MPI, ...), so a warning inside e.g. VTK would
+# fail the check. To avoid that, we collect the include dirs of T8CODE::T8 and
+# of all targets it links against, and add them again as SYSTEM dirs, except
+# the dirs that contain the headers we check.
+# (Note: GCC and Clang treat a dir with both -I and -isystem as a system dir.)
+# ---------------------------------------------------------------------------
+
+# Returns (as out_var) the include dirs of root_target and of all targets it
+# links against, directly or indirectly. Example for T8CODE::T8:
+#   T8CODE::T8 -> SC::SC, P4EST::P4EST, MPI::MPI_C, VTK::IOXML, ...
+#   VTK::IOXML -> VTK::CommonCore, ...
+# yields the include dirs of all of these targets.
+function(header_check_collect_include_dirs root_target out_var)
+
+  # Breadth-first walk through the dependency graph.
+  # 'targets' holds every target found so far. We walk through it by index and
+  # append newly found dependencies at the end, so the list is at the same time
+  # the work list (entries after 'index') and the list of visited targets
+  # (which prevents visiting a target twice, e.g. in dependency cycles).
+  set(targets ${root_target})
+  set(include_dirs)
+
+  set(index 0)
+  list(LENGTH targets num_targets)
+  while(index LESS num_targets)
+    list(GET targets ${index} current)
+    math(EXPR index "${index} + 1")
+
+    # 1. Collect the include dirs of the current target.
+    #    We use get_property() rather than get_target_property(): for an unset
+    #    property it returns an empty value instead of "<var>-NOTFOUND".
+    foreach(property INTERFACE_INCLUDE_DIRECTORIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES)
+      get_property(dirs TARGET ${current} PROPERTY ${property})
+      list(APPEND include_dirs ${dirs})
+    endforeach()
+
+    # 2. Add the targets the current target links against to the list.
+    #    INTERFACE_LINK_LIBRARIES may contain:
+    #      - target names, e.g. "VTK::CommonCore"           -> added
+    #      - "$<LINK_ONLY:target>" (static libraries)       -> unwrapped, added
+    #      - library files, e.g. "/usr/lib/libTKernel.so"   -> skipped
+    #      - linker flags, e.g. "-lpthread"                 -> skipped
+    #      - other generator expressions                    -> skipped
+    #    Only existing targets that are not in the list yet are added.
+    get_property(dependencies TARGET ${current} PROPERTY INTERFACE_LINK_LIBRARIES)
+    foreach(dependency IN LISTS dependencies)
+      if(dependency MATCHES "^\\$<LINK_ONLY:([^>]+)>$")
+        set(dependency "${CMAKE_MATCH_1}")
+      endif()
+      if(TARGET "${dependency}" AND NOT dependency IN_LIST targets)
+        list(APPEND targets ${dependency})
+      endif()
+    endforeach()
+
+    # The list may have grown, so update the loop bound.
+    list(LENGTH targets num_targets)
+  endwhile()
+
+  # Clean up the collected dirs:
+  #  - Keep only absolute paths. This drops unevaluated generator expressions
+  #    and relative entries that some packages (e.g. VTK) export.
+  #  - Normalize them, so different spellings of the same dir compare equal:
+  #    get_filename_component(ABSOLUTE) resolves "." and "..", collapses "//"
+  #    and drops a trailing "/".
+  #  - Remove duplicates.
+  set(result)
+  foreach(dir IN LISTS include_dirs)
+    if(IS_ABSOLUTE "${dir}")
+      get_filename_component(dir "${dir}" ABSOLUTE)
+      list(APPEND result "${dir}")
+    endif()
+  endforeach()
+  list(REMOVE_DUPLICATES result)
+  set(${out_var} ${result} PARENT_SCOPE)
+endfunction()
+
+# ---------------------------------------------------------------------------
+
+# Call helper function to collect system include directories.
+header_check_collect_include_dirs(${HEADER_CHECK_TARGET} system_include_dirs)
+
+# Remove the dirs containing the public t8code headers from the list: they must 
+# stay normal -I dirs, otherwise warnings in t8code's headers would be hidden.
+# This also matters if a dependency exports the same dir, e.g. when sc and
+# p4est are installed into the same prefix as t8code.
+foreach(dir IN LISTS t8code_include_dirs)
+  get_filename_component(dir "${dir}" ABSOLUTE)   # same normalization as above
+  list(REMOVE_ITEM system_include_dirs "${dir}")
+endforeach()
+
+# Add the remaining dirs as SYSTEM dirs (-isystem) and print them, so it is
+# visible in the configure output which dirs are excluded from the check.
+if(system_include_dirs)
+  list(JOIN system_include_dirs "\n  " dirs_str)
+  message(STATUS "Header check: treating dependency include dirs as system dirs:\n  ${dirs_str}")
+  target_include_directories(header_check SYSTEM PRIVATE ${system_include_dirs})
+endif()
 
 # ---------------------------------------------------------------------------
 # CTest entry: the real check already happened when header_check was built.
