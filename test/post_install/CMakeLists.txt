@@ -29,12 +29,7 @@
 #   cmake -S <this dir> -B build-post-install -DCMAKE_PREFIX_PATH=<install prefix>
 #   cmake --build build-post-install
 #   ctest --test-dir build-post-install --output-on-failure
-
-# CMake 3.25 is required for the SYSTEM target property, which the header check
-# uses to report warnings in t8code's headers but not in those of its
-# dependencies (see header_checks/CMakeLists.txt). This only applies to the
-# post-install tests; t8code itself still requires a lower version.
-cmake_minimum_required( VERSION 3.25)
+cmake_minimum_required( VERSION 3.19)
 
 project( T8CODE_POST_INSTALL_TESTS LANGUAGES C CXX )
 
