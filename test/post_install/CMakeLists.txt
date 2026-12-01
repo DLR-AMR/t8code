@@ -30,7 +30,11 @@
 #   cmake --build build-post-install
 #   ctest --test-dir build-post-install --output-on-failure
 
-cmake_minimum_required( VERSION 3.20 )
+# CMake 3.25 is required for the SYSTEM target property, which the header check
+# uses to report warnings in t8code's headers but not in those of its
+# dependencies (see header_checks/CMakeLists.txt). This only applies to the
+# post-install tests; t8code itself still requires a lower version.
+cmake_minimum_required( VERSION 3.25)
 
 project( T8CODE_POST_INSTALL_TESTS LANGUAGES C CXX )
 

@@ -44,6 +44,9 @@ set(HEADER_CHECK_TARGET        "T8CODE::T8"  CACHE STRING "Imported target whose
 set(HEADER_CHECK_INCLUDE_REGEX "^t8(_|\\.h$)" CACHE STRING "Regex selecting this library's headers")
 set(HEADER_CHECK_EXCLUDE_REGEX "/detail/"     CACHE STRING "Regex of headers to skip (empty = check all)")
 set(HEADER_CHECK_CXX_STANDARD  "20"           CACHE STRING "Minimum C++ standard the headers must support")
+# Include dirs of the target that are not checked, e.g. the installed test
+# helpers, which need GoogleTest.
+set(HEADER_CHECK_EXCLUDE_DIR_REGEX "/include/test/?$" CACHE STRING "Regex of include dirs not to check")
 
 # ---------------------------------------------------------------------------
 # Find the installed package (normally already done by the parent project)
@@ -69,6 +72,10 @@ foreach(dir IN LISTS inc_dirs)
   if(NOT IS_DIRECTORY "${dir}")
     continue()
   endif()
+  if(HEADER_CHECK_EXCLUDE_DIR_REGEX AND dir MATCHES "${HEADER_CHECK_EXCLUDE_DIR_REGEX}")
+    message(STATUS "Header check: skipping include dir ${dir}")
+    continue()
+  endif()
   # Glob all headers, then keep only this library's (the include dir may also
   # contain headers of other libraries installed into the same prefix)
   file(GLOB_RECURSE headers RELATIVE "${dir}" CONFIGURE_DEPENDS
@@ -85,7 +92,6 @@ endforeach()
 
 list(REMOVE_DUPLICATES all_headers)
 list(SORT all_headers)
-
 
 list(LENGTH all_headers num_headers)
 if(num_headers EQUAL 0)
@@ -105,15 +111,15 @@ set(gen_dir "${CMAKE_CURRENT_BINARY_DIR}/generated_header_tests")
 set(sources)
 set(all_in_one_content "// All public headers in one translation unit\n")
 
-foreach(h IN LISTS all_headers)
-  string(MAKE_C_IDENTIFIER "${h}" id)
+foreach(header IN LISTS all_headers)
+  string(MAKE_C_IDENTIFIER "${header}" id)
   set(src "${gen_dir}/${id}.cpp")
   file(CONFIGURE OUTPUT "${src}" @ONLY CONTENT
-"#include <@h@>
-#include <@h@> // second include: include guard / #pragma once check
+"#include <@header@>
+#include <@header@> // second include: include guard / #pragma once check
 ")
   list(APPEND sources "${src}")
-  string(APPEND all_in_one_content "#include <${h}>\n")
+  string(APPEND all_in_one_content "#include <${header}>\n")
 endforeach()
 
 file(CONFIGURE OUTPUT "${gen_dir}/all_headers.cpp" @ONLY CONTENT "${all_in_one_content}")
@@ -132,8 +138,17 @@ set_target_properties(header_check PROPERTIES
   CXX_STANDARD            ${HEADER_CHECK_CXX_STANDARD}
   CXX_STANDARD_REQUIRED   ON
   CXX_EXTENSIONS          OFF
-  UNITY_BUILD             OFF   # unity builds would merge the TUs again
-  NO_SYSTEM_FROM_IMPORTED ON)   # don't hide warnings coming from the headers
+  # unity builds would merge the translation units again, contradicting
+  # the idea of testing each header separately.
+  UNITY_BUILD             OFF
+)
+
+# Include dirs of imported targets are passed with -isystem by default, which
+# hides warnings in their headers. Pass t8code's own include dirs with -I, so
+# that warnings in its headers fail the check. All other imported targets
+# (VTK, OpenCASCADE, MPI, ...) keep -isystem, so warnings in their headers do
+# not count. Requires CMake 3.25.
+set_property(TARGET ${HEADER_CHECK_TARGET} PROPERTY SYSTEM FALSE)
 
 target_compile_options(header_check PRIVATE
   $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra -Wpedantic -Werror>
