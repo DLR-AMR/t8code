@@ -43,16 +43,6 @@ if(DEFINED P4EST_DIR AND NOT "${P4EST_DIR}" STREQUAL "")
   list(APPEND T8CODE_POST_INSTALL_TEST_CMAKE_ARGS -DP4EST_DIR=${P4EST_DIR})
 endif()
 
-# Only pass a configuration for multi-config generators (VS, Xcode,
-# Ninja Multi-Config); single-config generators use CMAKE_BUILD_TYPE above.
-set(T8CODE_POST_INSTALL_BUILD_CONFIG)
-set(T8CODE_POST_INSTALL_CTEST_CONFIG)
-get_property(T8CODE_IS_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
-if(T8CODE_IS_MULTI_CONFIG)
-  set(T8CODE_POST_INSTALL_BUILD_CONFIG --config $<CONFIG>)
-  set(T8CODE_POST_INSTALL_CTEST_CONFIG -C $<CONFIG>)
-endif()
-
 add_custom_target( post_install_tests
   COMMAND ${CMAKE_COMMAND} -E rm -rf ${T8CODE_POST_INSTALL_TEST_BINARY_DIR}
   COMMAND ${CMAKE_COMMAND} -E make_directory ${T8CODE_POST_INSTALL_TEST_BINARY_DIR}
@@ -62,10 +52,7 @@ add_custom_target( post_install_tests
           -B ${T8CODE_POST_INSTALL_TEST_BINARY_DIR}
           ${T8CODE_POST_INSTALL_TEST_CMAKE_ARGS}
   COMMAND ${CMAKE_COMMAND} --build ${T8CODE_POST_INSTALL_TEST_BINARY_DIR}
-          ${T8CODE_POST_INSTALL_BUILD_CONFIG}
-  COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${T8CODE_POST_INSTALL_TEST_BINARY_DIR}
-          ${T8CODE_POST_INSTALL_CTEST_CONFIG} --output-on-failure
+  COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${T8CODE_POST_INSTALL_TEST_BINARY_DIR} --output-on-failure
   COMMENT "Build and run the t8code post-installation tests (sanity check, header checks)"
   VERBATIM
-  COMMAND_EXPAND_LISTS
 )
