@@ -34,7 +34,7 @@ on:
       CURRENT_COLUMN_NAME:
         type: string
         default: 'In-Box'
-        description: 'Comma-separated list of the columns the issue card may currently be in. The card is only moved if it is in one of them. IGNORE moves the card regardless of its current column'
+        description: 'Comma-separated list of the columns the issue card may currently be in. Whitespace around the commas is ignored. The card is only moved if it is in one of them. IGNORE moves the card regardless of its current column'
       REPO_NODE_ID:
         type: string
         required: true
@@ -125,6 +125,9 @@ jobs:
                   # True if the card is in one of the allowed columns or the current column is ignored, false otherwise
                   move_card=false
                   for allowed_column in "${allowed_columns_array[@]}"; do
+                    # Remove leading and trailing whitespace, so that e.g. 'In-Box, ToDo' works as well
+                    allowed_column="${allowed_column#"${allowed_column%%[![:space:]]*}"}"
+                    allowed_column="${allowed_column%"${allowed_column##*[![:space:]]}"}"
                     if [[ "$current_status" == "$allowed_column" || "$allowed_column" == "IGNORE" ]]; then
                       move_card=true
                     fi
