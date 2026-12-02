@@ -111,6 +111,23 @@ t8_test_search_query_all_fn (const t8_forest_t forest, const t8_locidx_t ltreeid
   return true;
 }
 
+/** Batched query callback that matches the (single) query for every element.
+ * This is the batched variant of \ref t8_test_search_query_all_fn.
+ * It checks that the query passed to the callback is the expected one (42) and,
+ * if the element is a leaf, that \a tree_leaf_index is the correct index of the leaf in its tree.
+ * Finally it sets the match flag of the first query to true, such that the search
+ * descends into all elements and reaches all leaves.
+ * \param [in] forest             The forest that is searched.
+ * \param [in] ltreeid            Local tree id of the tree containing \a element.
+ * \param [in] element            The element currently visited by the search.
+ * \param [in] is_leaf            True if \a element is a leaf of the forest.
+ * \param [in] leaf_elements      Leaf elements of the tree (unused).
+ * \param [in] tree_leaf_index    If \a is_leaf, the index of \a element among the leaves of its tree.
+ * \param [in] queries            The queries of the search. Expected to hold exactly the value 42.
+ * \param [in] active_query_indices  Indices of the queries still active for \a element (unused).
+ * \param [in,out] query_matches  On output, entry 0 is set to true (the query matches \a element).
+ * \param [in] user_data          User data of the search (unused).
+ */
 inline void
 t8_test_search_query_all_batched_fn (const t8_forest_t forest, const t8_locidx_t ltreeid, const t8_element_t *element,
                                      const bool is_leaf, [[maybe_unused]] const t8_element_array_t *leaf_elements,
@@ -185,6 +202,12 @@ TEST_P (forest_search, test_search_one_query_matches_all)
   t8_forest_unref (&forest);
 }
 
+/* Test the search with batched queries (t8_search_with_batched_queries).
+ * We use the same setup as in test_search_one_query_matches_all: a single query (the int 42) that matches
+ * every element. The element callback t8_test_search_all_fn flags each visited leaf in matched_leaves, the batched
+ * query callback t8_test_search_query_all_batched_fn matches the query for all elements and verifies the
+ * query value and the leaf indices.
+ * The test passes if all leaves of the forest were flagged, i.e. the batched search reached every leaf. */
 TEST_P (forest_search, test_search_batched_query)
 {
   /* set up the same search with query as in test_search_one_query_matches_all */
