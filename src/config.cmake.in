@@ -41,8 +41,10 @@ if (T8CODE_ENABLE_OCC)
     set (T8CODE_OCC_VERSION_USED "@T8CODE_OCC_VERSION_USED@")
 endif()
 
-# Ensure that Eigen was found
-if(T8CODE_ENABLE_EIGEN)
+# Eigen is a private, header-only dependency, used only inside t8code's sources.
+# Downstream projects only need it if t8code is a static library, because the
+# exported target then lists Eigen3::Eigen in its link interface.
+if(T8CODE_ENABLE_EIGEN AND NOT @T8CODE_BUILD_AS_SHARED_LIBRARY@)
     find_dependency(Eigen3)
 endif()
 

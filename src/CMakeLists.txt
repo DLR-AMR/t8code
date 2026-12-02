@@ -315,6 +315,8 @@ install( DIRECTORY t8_cmesh
     PATTERN "t8_cmesh/t8_cmesh_internal*"      EXCLUDE
     PATTERN "t8_cmesh/t8_cmesh_vertex_connectivity/t8_cmesh_vertex_connectivity.hxx" EXCLUDE
     PATTERN "t8_cmesh/t8_cmesh_vertex_connectivity/t8_cmesh_vertex_conn_*.hxx" EXCLUDE
+   # Requires OpenCASCADE and Eigen, installed above if both are enabled.
+    PATTERN "t8_cmesh/t8_cmesh_mesh_deformation/t8_cmesh_mesh_deformation.hxx" EXCLUDE
 )
 
 # t8_cmesh_geometry_handler_internal.hxx is included by the public t8_cmesh_geometry.hxx
@@ -364,12 +366,16 @@ install( DIRECTORY t8_misc
   FILES_MATCHING
     PATTERN "*.h"
     PATTERN "*.hxx"
+    # Internal replacements for POSIX functions, only used on Windows.
+    PATTERN "t8_misc/t8_windows.h" EXCLUDE
 )
 install( DIRECTORY t8_schemes
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
   FILES_MATCHING
     PATTERN "*.h"
     PATTERN "*.hxx"
+    # Internal: redefines the triangle macros and types to compile the triangle code for tets.
+    PATTERN "t8_schemes/t8_default/t8_default_tet/t8_dtri_to_dtet.h" EXCLUDE
 )
 install( DIRECTORY t8_types
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
@@ -391,8 +397,7 @@ install( DIRECTORY t8_vtk
     PATTERN "t8_vtk/t8_with_vtk/t8_vtk_parallel.hxx"      EXCLUDE
     PATTERN "t8_vtk/t8_with_vtk/t8_vtk_polydata.hxx"      EXCLUDE
     PATTERN "t8_vtk/t8_with_vtk/t8_vtk_unstructured.hxx"  EXCLUDE
-    PATTERN "t8_vtk/t8_vtk_write_ASCII.hxx"   EXCLUDE
-    PATTERN "t8_vtk/t8_vtk_writer_helper.hxx" EXCLUDE
+    PATTERN "t8_vtk/t8_with_vtk/t8_vtk_reader.hxx"        EXCLUDE
 )
 
 install( DIRECTORY t8_openfoam
