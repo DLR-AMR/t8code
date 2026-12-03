@@ -175,57 +175,112 @@ t8_element_array_push_count (t8_element_array_t *element_array, size_t count);
  * \param [in]  index The index of an element within the array.
  * \return            A pointer to the element stored at position \a index in
  *                    \a element_array.
+ *
+ * \note This function is defined inline. In debug mode it only checks that \a element_array and its scheme are
+ *       not NULL; the complete validity check is done by the non-inline functions of this header.
+ *       The external definition, which keeps the symbol exported, is in t8_containers_inline.c.
  */
-const t8_element_t *
-t8_element_array_index_locidx (const t8_element_array_t *element_array, const t8_locidx_t index);
+inline const t8_element_t *
+t8_element_array_index_locidx (const t8_element_array_t *element_array, const t8_locidx_t index)
+{
+  T8_ASSERT (element_array != NULL && element_array->scheme != NULL);
+  return (const t8_element_t *) t8_sc_array_index_locidx (&element_array->array, index);
+}
 
 /** Return a given element in an array. Const version.
  * \param [in]  element_array Array of elements.
  * \param [in]  index The index of an element within the array.
  * \return            A pointer to the element stored at position \a index in
  *                    \a element_array.
+ *
+ * \note This function is defined inline. In debug mode it only checks that \a element_array and its scheme are
+ *       not NULL; the complete validity check is done by the non-inline functions of this header.
+ *       The external definition, which keeps the symbol exported, is in t8_containers_inline.c.
  */
-const t8_element_t *
-t8_element_array_index_int (const t8_element_array_t *element_array, const int index);
+inline const t8_element_t *
+t8_element_array_index_int (const t8_element_array_t *element_array, const int index)
+{
+  T8_ASSERT (element_array != NULL && element_array->scheme != NULL);
+  return (const t8_element_t *) t8_sc_array_index_locidx (&element_array->array, (t8_locidx_t) index);
+}
 
 /** Return a given element in an array. Mutable version.
  * \param [in]  element_array Array of elements.
  * \param [in]  index The index of an element within the array.
  * \return            A pointer to the element stored at position \a index in
  *                    \a element_array.
+ *
+ * \note This function is defined inline. In debug mode it only checks that \a element_array and its scheme are
+ *       not NULL; the complete validity check is done by the non-inline functions of this header.
+ *       The external definition, which keeps the symbol exported, is in t8_containers_inline.c.
  */
-t8_element_t *
-t8_element_array_index_locidx_mutable (t8_element_array_t *element_array, const t8_locidx_t index);
+inline t8_element_t *
+t8_element_array_index_locidx_mutable (t8_element_array_t *element_array, const t8_locidx_t index)
+{
+  return (t8_element_t *) t8_element_array_index_locidx (element_array, index);
+}
 
 /** Return a given element in an array. Mutable version.
  * \param [in]  element_array Array of elements.
  * \param [in]  index The index of an element within the array.
  * \return            A pointer to the element stored at position \a index in
  *                    \a element_array.
+ *
+ * \note This function is defined inline. In debug mode it only checks that \a element_array and its scheme are
+ *       not NULL; the complete validity check is done by the non-inline functions of this header.
+ *       The external definition, which keeps the symbol exported, is in t8_containers_inline.c.
  */
-t8_element_t *
-t8_element_array_index_int_mutable (t8_element_array_t *element_array, const int index);
+inline t8_element_t *
+t8_element_array_index_int_mutable (t8_element_array_t *element_array, const int index)
+{
+  return (t8_element_t *) t8_element_array_index_int (element_array, index);
+}
 
 /** Return the eclass scheme associated to a t8_element_array.
  * \param [in]  element_array Array of elements.
  * \return      The eclass scheme stored at \a element_array.
+ *
+ * \note This function is defined inline. In debug mode it only checks that \a element_array and its scheme are
+ *       not NULL; the complete validity check is done by the non-inline functions of this header.
+ *       The external definition, which keeps the symbol exported, is in t8_containers_inline.c.
  */
-const t8_scheme_c *
-t8_element_array_get_scheme (const t8_element_array_t *element_array);
+inline const t8_scheme_c *
+t8_element_array_get_scheme (const t8_element_array_t *element_array)
+{
+  T8_ASSERT (element_array != NULL && element_array->scheme != NULL);
+  return element_array->scheme;
+}
 
 /** Return the tree class of the t8_element_array .
  * \param [in]  element_array Array of elements.
  * \return      The tree class stored at \a element_array.
+ *
+ * \note This function is defined inline. In debug mode it only checks that \a element_array and its scheme are
+ *       not NULL; the complete validity check is done by the non-inline functions of this header.
+ *       The external definition, which keeps the symbol exported, is in t8_containers_inline.c.
  */
-t8_eclass_t
-t8_element_array_get_tree_class (const t8_element_array_t *element_array);
+inline t8_eclass_t
+t8_element_array_get_tree_class (const t8_element_array_t *element_array)
+{
+  T8_ASSERT (element_array != NULL && element_array->scheme != NULL);
+  return element_array->tree_class;
+}
 
 /** Return the number of elements stored in a t8_element_array_t.
  * \param [in]  element_array  Array structure.
  * \return                     The number of elements stored in \a element_array.
+ *
+ * \note This function is defined inline. In debug mode it only checks that \a element_array and its scheme are
+ *       not NULL; the complete validity check is done by the non-inline functions of this header.
+ *       The external definition, which keeps the symbol exported, is in t8_containers_inline.c.
  */
-size_t
-t8_element_array_get_count (const t8_element_array_t *element_array);
+inline size_t
+t8_element_array_get_count (const t8_element_array_t *element_array)
+{
+  T8_ASSERT (element_array != NULL && element_array->scheme != NULL);
+  return element_array->array.elem_count;
+}
+
 /** Return the data size of elements stored in a t8_element_array_t.
  * \param [in]  element_array  Array structure.
  * \return                     The size (in bytes) of a single element in \a element_array.
@@ -237,17 +292,35 @@ t8_element_array_get_size (const t8_element_array_t *element_array);
  * \param [in]  element_array  Array structure.
  * \return                     A pointer to the stored data. If the number of stored
  *                             elements is 0, then NULL is returned.
+ *
+ * \note This function is defined inline. In debug mode it only checks that \a element_array and its scheme are
+ *       not NULL; the complete validity check is done by the non-inline functions of this header.
+ *       The external definition, which keeps the symbol exported, is in t8_containers_inline.c.
  */
-const t8_element_t *
-t8_element_array_get_data (const t8_element_array_t *element_array);
+inline const t8_element_t *
+t8_element_array_get_data (const t8_element_array_t *element_array)
+{
+  T8_ASSERT (element_array != NULL && element_array->scheme != NULL);
+  if (element_array->array.elem_count > 0) {
+    return t8_element_array_index_locidx (element_array, 0);
+  }
+  return NULL;
+}
 
 /** Return a pointer to the real data array stored in a t8_element_array.
  * \param [in]  element_array  Array structure.
  * \return                     A pointer to the stored data. If the number of stored
  *                             elements is 0, then NULL is returned.
+ *
+ * \note This function is defined inline. In debug mode it only checks that \a element_array and its scheme are
+ *       not NULL; the complete validity check is done by the non-inline functions of this header.
+ *       The external definition, which keeps the symbol exported, is in t8_containers_inline.c.
  */
-t8_element_t *
-t8_element_array_get_data_mutable (t8_element_array_t *element_array);
+inline t8_element_t *
+t8_element_array_get_data_mutable (t8_element_array_t *element_array)
+{
+  return (t8_element_t *) t8_element_array_get_data (element_array);
+}
 
 /** Return a const pointer to the sc_array stored in a t8_element_array.
  * \param [in]  element_array  Array structure.

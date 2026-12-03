@@ -179,10 +179,7 @@ t8_init (int log_threshold)
   t8_global_productionf ("%-*s %s\n", w, "LIBS", T8_LIBS);
 }
 
+/* The function is defined inline in t8.h. Redeclaring it here without the inline specifier makes this
+ * translation unit provide the external definition (C99 semantics), such that the symbol stays exported. */
 void *
-t8_sc_array_index_locidx (const sc_array_t *array, const t8_locidx_t it)
-{
-  T8_ASSERT (it >= 0 && (size_t) it < array->elem_count);
-
-  return array->array + array->elem_size * (size_t) it;
-}
+t8_sc_array_index_locidx (const sc_array_t *array, const t8_locidx_t index);

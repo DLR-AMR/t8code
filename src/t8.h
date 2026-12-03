@@ -307,9 +307,17 @@ t8_init (int log_threshold);
  * \param [in] array The array of elements.
  * \param [in] index needs to be in [0]..[elem_count-1].
  * \return           A void * pointing to entry \a index in \a array.
+ * \note This function is defined inline in the header (C99/C11 6.7.4: inline definition in the header, plus exactly
+ *       one external definition in one translation unit, here t8.c, which redeclares it without \c inline).
+ *       Thus the symbol stays exported from libt8.
  */
-void *
-t8_sc_array_index_locidx (const sc_array_t *array, const t8_locidx_t index);
+inline void *
+t8_sc_array_index_locidx (const sc_array_t *array, const t8_locidx_t index)
+{
+  T8_ASSERT (index >= 0 && (size_t) index < array->elem_count);
+
+  return array->array + array->elem_size * (size_t) index;
+}
 
 /** Call this at the end of a header file to match T8_EXTERN_C_BEGIN (). */
 T8_EXTERN_C_END ();

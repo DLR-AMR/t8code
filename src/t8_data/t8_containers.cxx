@@ -235,80 +235,11 @@ t8_element_array_push_count (t8_element_array_t *element_array, const size_t cou
   return new_elements;
 }
 
-const t8_element_t *
-t8_element_array_index_locidx (const t8_element_array_t *element_array, const t8_locidx_t index)
-{
-  T8_ASSERT (t8_element_array_is_valid (element_array));
-  return (const t8_element_t *) t8_sc_array_index_locidx (&element_array->array, index);
-}
-
-const t8_element_t *
-t8_element_array_index_int (const t8_element_array_t *element_array, const int index)
-{
-  T8_ASSERT (t8_element_array_is_valid (element_array));
-  return (const t8_element_t *) sc_array_index_int ((sc_array_t *) &element_array->array,
-                                                    index); /* Need to convert element_array->array to non-const */
-}
-
-t8_element_t *
-t8_element_array_index_locidx_mutable (t8_element_array_t *element_array, const t8_locidx_t index)
-{
-  return (t8_element_t *) t8_element_array_index_locidx (element_array, index);
-}
-
-t8_element_t *
-t8_element_array_index_int_mutable (t8_element_array_t *element_array, const int index)
-{
-  return (t8_element_t *) t8_element_array_index_int (element_array, index);
-}
-
-const t8_scheme_c *
-t8_element_array_get_scheme (const t8_element_array_t *element_array)
-{
-  T8_ASSERT (t8_element_array_is_valid (element_array));
-  return element_array->scheme;
-}
-
-t8_eclass_t
-t8_element_array_get_tree_class (const t8_element_array_t *element_array)
-{
-  T8_ASSERT (t8_element_array_is_valid (element_array));
-  return element_array->tree_class;
-}
-
-size_t
-t8_element_array_get_count (const t8_element_array_t *element_array)
-{
-  T8_ASSERT (t8_element_array_is_valid (element_array));
-  return element_array->array.elem_count;
-}
-
 size_t
 t8_element_array_get_size (const t8_element_array_t *element_array)
 {
   T8_ASSERT (t8_element_array_is_valid (element_array));
   return element_array->scheme->get_element_size (element_array->tree_class);
-}
-
-const t8_element_t *
-t8_element_array_get_data (const t8_element_array_t *element_array)
-{
-  T8_ASSERT (t8_element_array_is_valid (element_array));
-
-  if (element_array->array.elem_count > 0) {
-    return (t8_element_t *) t8_element_array_index_locidx (element_array, 0);
-  }
-  else {
-    return nullptr;
-  }
-}
-
-t8_element_t *
-t8_element_array_get_data_mutable (t8_element_array_t *element_array)
-{
-  T8_ASSERT (t8_element_array_is_valid (element_array));
-
-  return (t8_element_t *) t8_element_array_get_data (element_array);
 }
 
 const sc_array_t *
