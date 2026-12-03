@@ -295,9 +295,7 @@ TEST (t8_mesh_ghost_boundary_conditions, compare_boundary_conditions)
   ASSERT_GT (num_ghosts, 0);
   EXPECT_EQ (num_ghosts, t8_forest_get_num_ghosts (forest));
   // Without boundary conditions in the cmesh, every face has none and the test would not check anything.
-  ASSERT_NE (::detail::t8_cmesh_get_boundary_condition_handler (t8_forest_get_cmesh (forest)), nullptr)
-    << "The cmesh has no boundary conditions.";
-
+  ASSERT_TRUE (t8_forest_has_boundary_conditions (forest));
   const t8_locidx_t num_local_elements = mesh->get_num_local_elements ();
   // The ghost elements are stored in the handle after the local elements.
   for (t8_locidx_t ielem = num_local_elements; ielem < num_local_elements + num_ghosts; ++ielem) {

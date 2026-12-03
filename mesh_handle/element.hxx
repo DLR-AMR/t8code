@@ -36,7 +36,6 @@ along with t8code; if not, write to the Free Software Foundation, Inc.,
 #include <t8_forest/t8_forest_boundary_conditions/t8_forest_boundary_conditions.hxx>
 #include <t8_schemes/t8_scheme.hxx>
 #include <t8_vector/t8_vec.hxx>
-#include <t8_cmesh/t8_cmesh_boundary_conditions/internal/t8_cmesh_boundary_condition_handler_c_helper.h>
 #include <vector>
 #include <span>
 #include <optional>
@@ -615,10 +614,8 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
   t8_boundary_conditions<std::optional<std::string_view>>
   get_boundary_conditions () const
   {
-    const t8_cmesh_t cmesh = t8_forest_get_cmesh (m_mesh->m_forest);
-
     // No boundary condition handler: no face has a boundary condition.
-    if (::detail::t8_cmesh_get_boundary_condition_handler (cmesh) == nullptr) {
+    if (!t8_forest_has_boundary_conditions (m_mesh->m_forest)) {
       return t8_boundary_conditions<std::optional<std::string_view>> (get_num_faces (), std::nullopt);
     }
     // The forest returns std::nullopt itself for faces without a boundary condition (e.g. internal faces).
@@ -634,10 +631,9 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
   get_boundary_condition (const int face) const
   {
     T8_ASSERT ((face >= 0) && (face < get_num_faces ()));
-    const t8_cmesh_t cmesh = t8_forest_get_cmesh (m_mesh->m_forest);
 
     // No boundary condition handler: no face has a boundary condition.
-    if (::detail::t8_cmesh_get_boundary_condition_handler (cmesh) == nullptr) {
+    if (!t8_forest_has_boundary_conditions (m_mesh->m_forest)) {
       return std::nullopt;
     }
     // The forest returns std::nullopt itself for faces without a boundary condition (e.g. internal faces).
