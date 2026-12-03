@@ -341,21 +341,30 @@ struct t8_adaptor
                     const t8_locidx_t end, const bool check_child_ids)
   {
     t8_adapt_elements family;
+    /* The number of consecutive elements whose child ids are 0, 1, ..., num_collected - 1. */
+    int num_collected = 0;
+    if (check_child_ids) {
+      family.elements[0] = t8_element_array_index_locidx_mutable (array, first);
+      family.first_child_id = context.scheme->element_get_child_id (context.tree_class, family.elements[0]);
+      if (family.first_child_id != 0) {
+        /* A family starts with child id 0, so this element is alone. We do not need its number of siblings.
+         * It stays -1 (not computed). */
+        family.num_elements = 1;
+        family.is_family = false;
+        return family;
+      }
+      num_collected = 1;
+    }
     const int num_siblings
       = context.scheme->element_get_num_siblings (context.tree_class, t8_element_array_index_locidx (array, first));
     T8_ASSERT (num_siblings <= T8_ECLASS_MAX_CHILDREN);
     family.first_num_siblings = num_siblings;
-    /* The number of consecutive elements whose child ids are 0, 1, ..., num_collected - 1. */
-    int num_collected = 0;
     for (; num_collected < num_siblings && first + num_collected < end; num_collected++) {
       family.elements[num_collected] = t8_element_array_index_locidx_mutable (array, first + num_collected);
       /* Quick check: a family has the child ids 0, 1, ..., num_siblings - 1. This is not sufficient, therefore
-       * we check with elements_are_family below. */
+       * we check with elements_are_family below. The child id of the first element is already known. */
       if (check_child_ids) {
         const int child_id = context.scheme->element_get_child_id (context.tree_class, family.elements[num_collected]);
-        if (num_collected == 0) {
-          family.first_child_id = child_id;
-        }
         if (child_id != num_collected) {
           break;
         }

@@ -311,7 +311,7 @@ struct t8_default_scheme_common: public t8_scheme_helpers<TEclass, TUnderlyingEc
   {
     const int dim = t8_eclass_to_dimension[TEclass];
     T8_ASSERT (TEclass != T8_ECLASS_PYRAMID);
-    return sc_intpow (2, dim);
+    return 1 << dim;
   }
 
   /** Count how many leaf descendants of a given uniform level the root element will produce.
