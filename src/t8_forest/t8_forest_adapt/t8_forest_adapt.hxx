@@ -66,12 +66,16 @@ struct t8_adapt_tree_context
 };
 
 /** The elements passed to the adapt callback: either a family or a single element. */
-struct t8_adapt_family
+struct t8_adapt_elements
 {
   /** The elements of the family. Only the first \a num_elements entries are defined. */
   std::array<t8_element_t *, T8_ECLASS_MAX_CHILDREN> elements;
   int num_elements; /**< The number of defined entries in \a elements. */
   bool is_family;   /**< True if \a elements form a family, false if \a elements is a single element. */
+  /** The child id of \a elements[0] or -1 if it was not computed. */
+  int first_child_id = -1;
+  /** The number of siblings of \a elements[0] or -1 if it was not computed. */
+  int first_num_siblings = -1;
 };
 
 /** CRTP base of all adaptors. \ref adapt runs the fixed control flow and calls the hooks of \a TDerived.
@@ -113,7 +117,8 @@ struct t8_adaptor
 
     const t8_scheme *scheme = t8_forest_get_scheme (forest_from);
     const t8_locidx_t num_trees = t8_forest_get_num_local_trees (forest);
-    /* The number of elements in the new forest in all trees before the current one. */
+    /* Running count of the leaf elements of the new forest in all local trees before the current one.
+     * This is the index of the first element of the current tree in the process-local element numbering. */
     t8_locidx_t el_offset = 0;
     forest->local_num_leaf_elements = 0;
     for (t8_locidx_t ltree_id = 0; ltree_id < num_trees; ltree_id++) {
@@ -130,7 +135,7 @@ struct t8_adaptor
         ltree_id, tree->eclass, scheme, &tree_from->leaf_elements, &tree->leaf_elements, num_el_from, 0, 0
       };
       while (context.el_considered < num_el_from) {
-        adapt_family (context);
+        adapt_elements (context);
       }
       if constexpr (TRecursive) {
         destroy_refine_buffer (context);
@@ -157,10 +162,6 @@ struct t8_adaptor
     /* if profiling is enabled, measure runtime */
     if (forest->profile != nullptr) {
       forest->profile->adapt_runtime += sc_MPI_Wtime ();
-      /* DO NOT DELETE THE FOLLOWING line.
-       * even if you do not want this output. It fixes a bug that occurred on JUQUEEN, where the
-       * runtimes were computed to 0.
-       * Only delete the line, if you know what you are doing. */
       t8_global_productionf ("End adapt %f %f\n", sc_MPI_Wtime (), forest->profile->adapt_runtime);
     }
   }
@@ -169,10 +170,10 @@ struct t8_adaptor
    * \param [in] context The current tree.
    * \return The family starting at \a context.el_considered, or this element alone.
    */
-  t8_adapt_family
-  get_family (const t8_adapt_tree_context &context)
+  t8_adapt_elements
+  get_elements (const t8_adapt_tree_context &context)
   {
-    return collect_family (context, context.elements_from, context.el_considered, context.num_elements_from);
+    return collect_elements (context, context.elements_from, context.el_considered, context.num_elements_from, true);
   }
 
   /** Collect the elements of the new tree from \a first to its end for recursive coarsening.
@@ -180,11 +181,15 @@ struct t8_adaptor
    * \param [in] first   The index of the first possible family member in \a context.elements.
    * \return The family starting at \a first, or this element alone.
    */
-  t8_adapt_family
-  get_new_family (const t8_adapt_tree_context &context, const t8_locidx_t first)
+  t8_adapt_elements
+  get_new_elements (const t8_adapt_tree_context &context, const t8_locidx_t first)
   {
-    return collect_family (context, context.elements, first,
-                           (t8_locidx_t) t8_element_array_get_count (context.elements));
+    /* find_family_start has already checked that all elements from first to the end of the array have the same level
+     * and the same parent as the last one. Together with the SFC order of distinct leaves, this means that they
+     * have the child ids 0, 1, ..., if there are as many as the first element has siblings. Therefore the quick
+     * check of the child ids is not necessary. */
+    return collect_elements (context, context.elements, first,
+                             (t8_locidx_t) t8_element_array_get_count (context.elements), false);
   }
 
   /** Ask the adapt callback of the forest what to do with \a family.
@@ -193,7 +198,7 @@ struct t8_adaptor
    * \return The return value of the callback, see \ref t8_forest_adapt_t.
    */
   int
-  query (const t8_adapt_tree_context &context, t8_adapt_family &family)
+  query (const t8_adapt_tree_context &context, t8_adapt_elements &family)
   {
     return forest->set_adapt_fn (forest, forest_from, context.ltree_id, context.tree_class, context.el_considered,
                                  context.scheme, family.is_family, family.num_elements, family.elements.data ());
@@ -205,7 +210,7 @@ struct t8_adaptor
    * \return The number of consumed source elements.
    */
   t8_locidx_t
-  refine (t8_adapt_tree_context &context, const t8_adapt_family &family)
+  refine (t8_adapt_tree_context &context, const t8_adapt_elements &family)
   {
     if constexpr (TRecursive) {
       refine_recursive (context, family.elements[0]);
@@ -225,7 +230,7 @@ struct t8_adaptor
    * \return The number of consumed source elements.
    */
   t8_locidx_t
-  coarsen (t8_adapt_tree_context &context, const t8_adapt_family &family)
+  coarsen (t8_adapt_tree_context &context, const t8_adapt_elements &family)
   {
     T8_ASSERT (family.is_family);
     T8_ASSERT (context.scheme->element_get_level (context.tree_class, family.elements[0]) > 0);
@@ -243,12 +248,14 @@ struct t8_adaptor
    * \return The number of consumed source elements.
    */
   t8_locidx_t
-  keep (t8_adapt_tree_context &context, const t8_adapt_family &family)
+  keep (t8_adapt_tree_context &context, const t8_adapt_elements &family)
   {
     t8_element_t *element = t8_element_array_push (context.elements);
     context.scheme->element_copy (context.tree_class, family.elements[0], element);
     if constexpr (TRecursive) {
-      coarsen_recursive (context);
+      /* The kept element is a copy of family.elements[0], so the values that were computed for it are valid.
+       * This requires that the adapt callback does not modify the elements. */
+      coarsen_recursive (context, family.first_child_id, family.first_num_siblings);
     }
     return 1;
   }
@@ -259,7 +266,7 @@ struct t8_adaptor
    * \return The number of consumed source elements.
    */
   t8_locidx_t
-  remove ([[maybe_unused]] t8_adapt_tree_context &context, [[maybe_unused]] const t8_adapt_family &family)
+  remove ([[maybe_unused]] t8_adapt_tree_context &context, [[maybe_unused]] const t8_adapt_elements &family)
   {
     element_removed = true;
     return 1;
@@ -273,7 +280,7 @@ struct t8_adaptor
    * \return The number of consumed source elements.
    */
   t8_locidx_t
-  refine_special ([[maybe_unused]] t8_adapt_tree_context &context, [[maybe_unused]] const t8_adapt_family &family,
+  refine_special ([[maybe_unused]] t8_adapt_tree_context &context, [[maybe_unused]] const t8_adapt_elements &family,
                   const int type)
   {
     SC_ABORTF ("The adapt callback returned %i, which is not supported by this forest.", type + 1);
@@ -325,28 +332,44 @@ struct t8_adaptor
    * \param [in] array   Either \a context.elements_from or \a context.elements.
    * \param [in] first   The index of the first possible family member in \a array.
    * \param [in] end     The number of elements in \a array that may be part of the family.
+   * \param [in] check_child_ids If true, stop collecting at the first element whose child id does not match its
+   *                            position. Otherwise, the caller guarantees that the child ids match.
    * \return The family starting at \a first, or this element alone.
    */
-  static t8_adapt_family
-  collect_family (const t8_adapt_tree_context &context, t8_element_array_t *array, const t8_locidx_t first,
-                  const t8_locidx_t end)
+  static t8_adapt_elements
+  collect_elements (const t8_adapt_tree_context &context, t8_element_array_t *array, const t8_locidx_t first,
+                    const t8_locidx_t end, const bool check_child_ids)
   {
-    t8_adapt_family family;
+    t8_adapt_elements family;
     const int num_siblings
       = context.scheme->element_get_num_siblings (context.tree_class, t8_element_array_index_locidx (array, first));
     T8_ASSERT (num_siblings <= T8_ECLASS_MAX_CHILDREN);
+    family.first_num_siblings = num_siblings;
     /* The number of consecutive elements whose child ids are 0, 1, ..., num_collected - 1. */
     int num_collected = 0;
     for (; num_collected < num_siblings && first + num_collected < end; num_collected++) {
       family.elements[num_collected] = t8_element_array_index_locidx_mutable (array, first + num_collected);
       /* Quick check: a family has the child ids 0, 1, ..., num_siblings - 1. This is not sufficient, therefore
        * we check with elements_are_family below. */
-      if (context.scheme->element_get_child_id (context.tree_class, family.elements[num_collected]) != num_collected) {
-        break;
+      if (check_child_ids) {
+        const int child_id = context.scheme->element_get_child_id (context.tree_class, family.elements[num_collected]);
+        if (num_collected == 0) {
+          family.first_child_id = child_id;
+        }
+        if (child_id != num_collected) {
+          break;
+        }
       }
     }
     family.is_family = num_collected == num_siblings
                        && context.scheme->elements_are_family (context.tree_class, family.elements.data ());
+#if T8_ENABLE_DEBUG
+    if (family.is_family) {
+      for (int ielement = 0; ielement < num_siblings; ielement++) {
+        T8_ASSERT (context.scheme->element_get_child_id (context.tree_class, family.elements[ielement]) == ielement);
+      }
+    }
+#endif
     family.num_elements = family.is_family ? num_siblings : 1;
     return family;
   }
@@ -373,7 +396,7 @@ struct t8_adaptor
     context.scheme->element_get_children (context.tree_class, parent, num_children, children);
 
     for (int ichild = 0; ichild < num_children; ichild++) {
-      t8_adapt_family child { { children[ichild] }, 1, false };
+      t8_adapt_elements child { { children[ichild] }, 1, false };
       const int refine_value = derived ().query (context, child);
       T8_ASSERT (refine_value != static_cast<int> (t8_adapt_action::coarsen));
       if (refine_value == static_cast<int> (t8_adapt_action::refine) && child_level < forest->maxlevel
@@ -390,7 +413,8 @@ struct t8_adaptor
     }
   }
 
-  /** Free the buffer used by \ref refine_recursive, since the next tree may have a different eclass.
+  /** Free the buffer used by \ref refine_recursive and the scratch elements used by \ref find_family_start, since
+   * the next tree may have a different eclass.
    * \param [in] context The tree that was adapted.
    */
   void
@@ -401,19 +425,27 @@ struct t8_adaptor
       context.scheme->element_destroy (context.tree_class, (int) refine_buffer.size (), refine_buffer.data ());
       refine_buffer.clear ();
     }
+    if (family_scratch[0] != nullptr) {
+      context.scheme->element_destroy (context.tree_class, 2, family_scratch.data ());
+      family_scratch = { nullptr, nullptr };
+    }
   }
 
   /** If the last element of the new tree is the last member of a family, pass the family to the callback and
    * coarsen it if requested. Repeat with the resulting parent.
    * \param [in, out] context The current tree.
+   * \param [in] known_child_id     The child id of the last element of the new tree, or -1 if it is not known.
+   * \param [in] known_num_siblings The number of siblings of the last element of the new tree, or -1 if it is not
+   *                               known. Both are only used for the first search for a family start.
    */
   void
-  coarsen_recursive (t8_adapt_tree_context &context)
+  coarsen_recursive (t8_adapt_tree_context &context, const int known_child_id = -1, const int known_num_siblings = -1)
     requires (TRecursive)
   {
-    t8_locidx_t first = find_family_start (context, (t8_locidx_t) t8_element_array_get_count (context.elements) - 1);
+    t8_locidx_t first = find_family_start (context, (t8_locidx_t) t8_element_array_get_count (context.elements) - 1,
+                                           known_child_id, known_num_siblings);
     while (first >= context.el_coarsen) {
-      t8_adapt_family family = derived ().get_new_family (context, first);
+      t8_adapt_elements family = derived ().get_new_elements (context, first);
       if (!family.is_family || derived ().query (context, family) != static_cast<int> (t8_adapt_action::coarsen)) {
         return;
       }
@@ -425,43 +457,63 @@ struct t8_adaptor
     }
   }
 
-  /** Find the first member of the family whose last member is at \a last in the new tree.
+  /** Find the first member of the family whose last member is at \a last_member in the new tree.
    * \param [in] context The current tree.
-   * \param [in] last    The index of an element in \a context.elements.
-   * \return The index of the first family member, or a negative value if the element at \a last is not the
+   * \param [in] last_member The index of an element in \a context.elements.
+   * \param [in] known_child_id     The child id of the element at \a last_member, or -1 if it has to be computed.
+   * \param [in] known_num_siblings The number of siblings of the element at \a last_member, or -1 if it has to be
+   *                                computed.
+   * \return The index of the first family member, or a negative value if the element at \a last_member is not the
    *         last member of a family that can be coarsened.
    */
   t8_locidx_t
-  find_family_start (const t8_adapt_tree_context &context, const t8_locidx_t last)
+  find_family_start (const t8_adapt_tree_context &context, const t8_locidx_t last_member, const int known_child_id = -1,
+                     const int known_num_siblings = -1)
     requires (TRecursive)
   {
     const t8_scheme *scheme = context.scheme;
     const t8_eclass_t tree_class = context.tree_class;
     const t8_locidx_t num_elements = (t8_locidx_t) t8_element_array_get_count (context.elements);
-    T8_ASSERT (0 <= last && last < num_elements);
-    const t8_element_t *element = t8_element_array_index_locidx (context.elements, last);
-    const int level = scheme->element_get_level (tree_class, element);
-    const int num_siblings = scheme->element_get_num_siblings (tree_class, element);
-    const int child_id = scheme->element_get_child_id (tree_class, element);
+    T8_ASSERT (0 <= last_member && last_member < num_elements);
+    const t8_element_t *element = t8_element_array_index_locidx (context.elements, last_member);
     /* Elements whose family consists of only one element (vertices) and elements of level 0 cannot be coarsened.
-     * Otherwise, the element has to be the last member of its family. */
-    if (!(child_id > 0 && child_id == num_siblings - 1) || level == 0) {
+     * Otherwise, the element has to be the last member of its family. The three queries have no side effects, so
+     * we ask the most selective one first and return as early as possible. */
+#if T8_ENABLE_DEBUG
+    /* Check the passed-in values, also if they lead to an early return below. */
+    T8_ASSERT (known_child_id < 0 || known_child_id == scheme->element_get_child_id (tree_class, element));
+    T8_ASSERT (known_num_siblings < 0 || known_num_siblings == scheme->element_get_num_siblings (tree_class, element));
+#endif
+    const int child_id = known_child_id >= 0 ? known_child_id : scheme->element_get_child_id (tree_class, element);
+    if (child_id <= 0) {
+      return -1;
+    }
+    const int num_siblings
+      = known_num_siblings >= 0 ? known_num_siblings : scheme->element_get_num_siblings (tree_class, element);
+    if (child_id != num_siblings - 1) {
+      return -1;
+    }
+    const int level = scheme->element_get_level (tree_class, element);
+    if (level == 0) {
       return -1;
     }
 
-    t8_element_t *parent;
-    t8_element_t *parent_compare;
-    scheme->element_new (tree_class, 1, &parent);
-    scheme->element_new (tree_class, 1, &parent_compare);
+    /* The two scratch elements are allocated once per tree, see \ref destroy_refine_buffer. They are fully
+     * overwritten by element_get_parent and element_get_nca before they are read. */
+    if (family_scratch[0] == nullptr) {
+      scheme->element_new (tree_class, 2, family_scratch.data ());
+    }
+    t8_element_t *parent = family_scratch[0];
+    t8_element_t *parent_compare = family_scratch[1];
     scheme->element_get_parent (tree_class, element, parent);
 
     /* Loop backward over all possible family members until we hit an element that is not part of the family
      * or we have reached the maximum number of members. */
     t8_locidx_t iback = 1;
-    t8_locidx_t first = last;
+    t8_locidx_t first_member = last_member;
     const t8_element_t *element_compare = nullptr;
     for (; iback < num_siblings && iback < num_elements; iback++) {
-      element_compare = t8_element_array_index_locidx (context.elements, last - iback);
+      element_compare = t8_element_array_index_locidx (context.elements, last_member - iback);
       /* Comparing the levels first may avoid the more expensive comparison of the parents. */
       if (scheme->element_get_level (tree_class, element_compare) != level) {
         break;
@@ -470,7 +522,7 @@ struct t8_adaptor
       if (!scheme->element_is_equal (tree_class, parent, parent_compare)) {
         break;
       }
-      first = last - iback;
+      first_member = last_member - iback;
     }
 
     /* If we found fewer elements than a family has, the element before them may be a descendant of the parent.
@@ -480,21 +532,19 @@ struct t8_adaptor
       scheme->element_get_nca (tree_class, element, element_compare, parent_compare);
       T8_ASSERT (scheme->element_get_level (tree_class, parent_compare) <= level - 1);
       if (scheme->element_get_level (tree_class, parent_compare) == level - 1) {
-        first = -1;
+        first_member = -1;
       }
     }
-    scheme->element_destroy (tree_class, 1, &parent);
-    scheme->element_destroy (tree_class, 1, &parent_compare);
 
 #if T8_ENABLE_MPI
     /* The first element on process rank must have child_id 0, otherwise other family members could be on
      * process rank - 1. */
-    if (first == 0 && forest->mpirank > 0
+    if (first_member == 0 && forest->mpirank > 0
         && scheme->element_get_child_id (tree_class, t8_element_array_index_locidx (context.elements, 0)) > 0) {
       return -1;
     }
 #endif
-    return first;
+    return first_member;
   }
 
   t8_forest_t forest;           /**< The forest under construction. */
@@ -503,18 +553,22 @@ struct t8_adaptor
   /** The elements used by \ref refine_recursive, one block of the maximum number of children per level.
    * Empty if no element of the current tree was refined recursively. */
   std::vector<t8_element_t *> refine_buffer;
+  /** Two scratch elements of \ref find_family_start. Both are null if they are not allocated. */
+  std::array<t8_element_t *, 2> family_scratch { nullptr, nullptr };
 
  private:
   /** Query the callback for the element at \a context.el_considered and apply the requested action.
    * \param [in, out] context The current tree, \a context.el_considered is advanced past the consumed elements.
    */
   void
-  adapt_family (t8_adapt_tree_context &context)
+  adapt_elements (t8_adapt_tree_context &context)
   {
-    t8_adapt_family family = derived ().get_family (context);
+    /* Collect the element at context.el_considered and, if possible its siblings.*/
+    t8_adapt_elements family = derived ().get_elements (context);
     T8_ASSERT (family.num_elements > 0);
     int refine_value = derived ().query (context, family);
     T8_ASSERT (family.is_family || refine_value != static_cast<int> (t8_adapt_action::coarsen));
+    /* Override refine action if refinement would be illegal. */
     if (refine_value > 0
         && (context.scheme->element_get_level (context.tree_class, family.elements[0]) >= forest->maxlevel
             || !context.scheme->element_is_refinable (context.tree_class, family.elements[0]))) {
@@ -522,10 +576,12 @@ struct t8_adaptor
       refine_value = static_cast<int> (t8_adapt_action::keep);
     }
 
+    /* Dispatch for special refinement requests, for example subelements */
     if (refine_value > static_cast<int> (t8_adapt_action::refine)) {
       context.el_considered += derived ().refine_special (context, family, refine_value - 1);
       return;
     }
+    /* Execute the adapt action*/
     switch (static_cast<t8_adapt_action> (refine_value)) {
     case t8_adapt_action::refine:
       context.el_considered += derived ().refine (context, family);

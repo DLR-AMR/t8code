@@ -49,7 +49,7 @@ struct t8_subelement_adaptor: t8_adaptor<t8_subelement_adaptor<TRecursive>, TRec
    * \return The number of consumed source elements.
    */
   t8_locidx_t
-  refine_special (t8_adapt_tree_context &context, const t8_adapt_family &family, const int type)
+  refine_special (t8_adapt_tree_context &context, const t8_adapt_elements &family, const int type)
   {
     T8_ASSERT (t8_eclass_scheme_is_subelement (context.scheme, context.tree_class));
     const int num_subelements = context.scheme->element_get_num_children (context.tree_class, family.elements[0], type);

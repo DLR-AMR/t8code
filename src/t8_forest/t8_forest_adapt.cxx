@@ -29,6 +29,7 @@
 #include <t8_forest/t8_forest_subelement.hxx>
 #include <t8_schemes/t8_scheme.hxx>
 #include <t8_schemes/t8_subelement/t8_subelement.hxx>
+#include <t8_forest/t8_forest_adapt/t8_forest_incomplete_adapt.hxx>
 #include <t8_forest/t8_forest_adapt/t8_forest_standard_adapt.hxx>
 #include <t8_forest/t8_forest_adapt/t8_forest_subelement_adapt.hxx>
 
