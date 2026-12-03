@@ -616,7 +616,10 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
   {
     // No boundary condition handler: no face has a boundary condition.
     if (!t8_forest_has_boundary_conditions (m_mesh->m_forest)) {
-      return t8_boundary_conditions<std::optional<std::string_view>> (get_num_faces (), std::nullopt);
+      const int num_faces = get_num_faces ();
+      T8_ASSERT (num_faces >= 0 && num_faces <= T8_ECLASS_MAX_FACES);
+      const auto count = std::min<std::size_t> (static_cast<std::size_t> (num_faces), T8_ECLASS_MAX_FACES);
+      return t8_boundary_conditions<std::optional<std::string_view>> (count, std::nullopt);
     }
     // The forest returns std::nullopt itself for faces without a boundary condition (e.g. internal faces).
     return t8_forest_get_boundary_conditions (m_mesh->m_forest, m_tree_id, m_element);
