@@ -69,7 +69,7 @@
  *  The bins divide the quality 1/AR in [0, 1] into equally sized intervals,
  *  as in gmsh's quality output: 0.0 <= 1/AR <0.1, 0.1 <= 1/AR <0.2, and so on.
  */
-inline constexpr int T8_FOREST_ASPECT_RATIO_HISTOGRAM_BINS = 10;
+inline constexpr int T8_FOREST_ASPECT_RATIO_NUM_BINS = 10;
 
 /** Statistics of the aspect ratios of all leaf elements of a forest.
  *  See \ref t8_forest_compute_aspect_ratio_stats.
@@ -85,7 +85,7 @@ struct t8_forest_aspect_ratio_stats
    *  The last bin also contains the elements with 1/AR >= 1 (ideal elements, and pyramids with AR slightly below 1).
    *  The sum of all bins is \a num_elements.
    */
-  std::array<t8 : gloidx_t, T8_FOREST_ASPECT_RATIO_NUM_BINS> histogram;
+  std::array<t8_gloidx_t, T8_FOREST_ASPECT_RATIO_NUM_BINS> histogram;
 };
 
 /** Compute the aspect ratio of a single element.

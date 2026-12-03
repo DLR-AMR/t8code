@@ -101,8 +101,7 @@ t8_forest_aspect_ratio_tet_volume (const t8_3D_vec &a, const t8_3D_vec &b, const
   return std::fabs (t8_dot (cross, ad)) / 6.0;
 }
 
-/** Compute the histogram bin of an aspect ratio, see \ref
- *  t8_forest_aspect_ratio_stat::histogram.
+/** Compute the histogram bin of an aspect ratio, see \ref t8_forest_aspect_ratio_stats::histogram.
  *  \param [in] aspect_ratio The aspect ratio.
  *  \return                  The bin in [0, T8_FOREST_ASPECT_RATIO_NUM_BINS - 1] that \a aspect_ratio belongs to.
  */
@@ -136,7 +135,7 @@ t8_forest_element_aspect_ratio (t8_forest_t forest, t8_locidx_t ltreeid, const t
   }
 
   /* Compute the corner coordinates and the center (mean of the corners) of the element. */
-  const int num_corners = scheme->element_num_corners (tree_class, element);
+  const int num_corners = scheme->element_get_num_corners (tree_class, element);
   T8_ASSERT (0 < num_corners && num_corners <= T8_ECLASS_MAX_CORNERS);
   std::array<t8_3D_vec, T8_ECLASS_MAX_CORNERS> corners;
   t8_3D_vec center = { 0.0, 0.0, 0.0 };
@@ -183,7 +182,7 @@ t8_forest_element_aspect_ratio (t8_forest_t forest, t8_locidx_t ltreeid, const t
       const t8_3D_vec &a = corners[face_corners[0]];
       const t8_3D_vec &b = corners[face_corners[1]];
       const t8_3D_vec &c = corners[face_corners[2]];
-      longest_edge = std::max ({ longest_edgem t8_dist (a, b), t8_dist (b, c), t8_dist (c, a) });
+      longest_edge = std::max ({ longest_edge, t8_dist (a, b), t8_dist (b, c), t8_dist (c, a) });
       boundary += t8_forest_aspect_ratio_triangle_area (a, b, c);
       measure += t8_forest_aspect_ratio_tet_volume (center, a, b, c);
       break;
@@ -231,7 +230,7 @@ t8_forest_compute_aspect_ratio_stats (t8_forest_t forest)
 
   const t8_locidx_t num_local_trees = t8_forest_get_num_local_trees (forest);
   for (t8_locidx_t itree = 0; itree < num_local_trees; ++itree) {
-    const t8_locidx_t num_elements_in_tree = t8_forest_get_tree_num_elements (forest, itree);
+    const t8_locidx_t num_elements_in_tree = t8_forest_get_tree_num_leaf_elements (forest, itree);
     for (t8_locidx_t ielement = 0; ielement < num_elements_in_tree; ++ielement) {
       const t8_element_t *element = t8_forest_get_leaf_element_in_tree (forest, itree, ielement);
       const double aspect_ratio = t8_forest_element_aspect_ratio (forest, itree, element);
@@ -253,7 +252,7 @@ t8_forest_compute_aspect_ratio_stats (t8_forest_t forest)
   mpiret = sc_MPI_Allreduce (&local_max, &stats.max, 1, sc_MPI_DOUBLE, sc_MPI_MAX, comm);
   SC_CHECK_MPI (mpiret);
   mpiret = sc_MPI_Allreduce (local_histogram.data (), stats.histogram.data (), T8_FOREST_ASPECT_RATIO_NUM_BINS,
-                             sc_MPI_UINT64_T, sc_MPI_SUM, comm);
+                             T8_MPI_GLOIDX, sc_MPI_SUM, comm);
   SC_CHECK_MPI (mpiret);
 
   stats.num_elements = 0;
