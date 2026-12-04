@@ -26,7 +26,7 @@
  * \return            A coarse mesh representing the HEALPix base grid.
  */
 t8_cmesh_t
-t8_cmesh_new_healpix_surface (sc_MPI_Comm comm, double surface_outer_radius = 1, double surface_inner_radius = 0);
+t8_cmesh_new_healpix_surface (sc_MPI_Comm comm, double surface_outer_radius, double surface_inner_radius);
 
 /** Creates a t8code cmesh consisting of 12 quadrilateral trees arranged
  * according to the HEALPix base decomposition as a sphere
