@@ -132,7 +132,7 @@ t8_cmesh_new_healpix_surface (sc_MPI_Comm comm, double surface_outer_radius, dou
  * before committing the mesh.
  *
  * @param[in] comm The MPI communicator used to manage parallel partitioning/commit.
- * @param[in] sphere_radius The radius of the sphere.
+ * @param[in] shell_radius The radius of the sphere.
  * @return t8_cmesh_t A committed coarse mesh object containing the HEALPix base structure as a sphere.
  */
 t8_cmesh_t

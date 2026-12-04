@@ -19,7 +19,7 @@
   along with t8code; if not, write to the Free Software Foundation, Inc.,
   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 */
-
+#pragma once
 #include <t8.h>
 #include <t8_geometry/t8_geometry_base.hxx>
 /**
