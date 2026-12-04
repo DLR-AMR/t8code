@@ -64,6 +64,7 @@ struct t8_healpix_join healpix_joins[24]
 
 /**
  * The main logic for the HEALPix topology.
+ * Refer to: https://healpix.sourceforge.io/credits.php
  *
  * Registers the HEALPix geometry and sets up a 12-tree base coarse mesh consisting
  * of quadrilateral faces. It explicitly establishes $O(1)$ manual
@@ -106,19 +107,19 @@ t8_healpix_init (sc_MPI_Comm comm, t8_eclass eclass, double sphere_outer_radius,
  * Creates and initializes a new coarse mesh (cmesh) with HEALPix topology.
  *
  * Registers the HEALPix geometry and sets up a 12-tree base coarse mesh consisting
- * of quadrilateral faces (`T8_ECLASS_HEX`). It explicitly establishes $O(1)$ manual
+ * of quadrilateral faces (`T8_ECLASS_QUAD`). It explicitly establishes $O(1)$ manual
  * face connectivity between neighboring trees according to the HEALPix adjacency table
  * before committing the mesh.
  *
  * @param[in] comm The MPI communicator used to manage parallel partitioning/commit.
- * @param[in] sphere_outer_radius The outer radius of the sphere.
- * @param[in] sphere_inner_radius The inner radius of the sphere
+ * @param[in] surface_outer_radius The outer radius of the sphere.
+ * @param[in] surface_inner_radius The inner radius of the sphere
  * @return t8_cmesh_t A committed coarse mesh object containing the HEALPix base structure as a surface.
  */
 t8_cmesh_t
-t8_cmesh_new_healpix_surface (sc_MPI_Comm comm, double sphere_outer_radius, double sphere_inner_radius)
+t8_cmesh_new_healpix_surface (sc_MPI_Comm comm, double surface_outer_radius, double surface_inner_radius)
 {
-  t8_cmesh_t cmesh = t8_healpix_init (comm, T8_ECLASS_HEX, sphere_outer_radius, sphere_inner_radius);
+  t8_cmesh_t cmesh = t8_healpix_init (comm, T8_ECLASS_QUAD, surface_outer_radius, surface_inner_radius);
   return cmesh;
 }
 
@@ -126,7 +127,7 @@ t8_cmesh_new_healpix_surface (sc_MPI_Comm comm, double sphere_outer_radius, doub
  * Creates and initializes a new coarse mesh (cmesh) with HEALPix topology.
  *
  * Registers the HEALPix geometry and sets up a 12-tree base coarse mesh consisting
- * of quadrilateral faces (`T8_ECLASS_QUAD`). It explicitly establishes $O(1)$ manual
+ * of quadrilateral faces (`T8_ECLASS_HEX`). It explicitly establishes $O(1)$ manual
  * face connectivity between neighboring trees according to the HEALPix adjacency table
  * before committing the mesh.
  *
@@ -135,8 +136,8 @@ t8_cmesh_new_healpix_surface (sc_MPI_Comm comm, double sphere_outer_radius, doub
  * @return t8_cmesh_t A committed coarse mesh object containing the HEALPix base structure as a sphere.
  */
 t8_cmesh_t
-t8_cmesh_new_healpix_sphere (sc_MPI_Comm comm, double sphere_radius)
+t8_cmesh_new_healpix_shell (sc_MPI_Comm comm, double shell_radius)
 {
-  t8_cmesh_t cmesh = t8_healpix_init (comm, T8_ECLASS_QUAD, sphere_radius, sphere_radius);
+  t8_cmesh_t cmesh = t8_healpix_init (comm, T8_ECLASS_HEX, shell_radius, shell_radius);
   return cmesh;
 }

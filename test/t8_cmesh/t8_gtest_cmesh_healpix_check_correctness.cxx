@@ -29,8 +29,9 @@
 #include <numbers>
 
 /** \file We cross reference our implementation with this of
-- xyf2loc from the HEALPix Julia source code. We evaluate
-- both implementation and compare them to eachother.
+- xyf2loc from the HEALPix Julia source code. See here:
+  (https://github.com/JuliaAstro/Healpix.jl/blob/master/src/xyf.jl).
+-  We evaluate both implementation and compare them to eachother.
 - if the evaluation is close enough then the test passes.
  */
 
