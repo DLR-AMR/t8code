@@ -160,6 +160,7 @@ add_t8_cpp_test( NAME t8_gtest_ghost_and_owner_parallel           SOURCES t8_for
 add_t8_cpp_test( NAME t8_gtest_balance_parallel                   SOURCES t8_forest/t8_gtest_balance.cxx )
 add_t8_cpp_test( NAME t8_gtest_forest_commit_parallel             SOURCES t8_forest/t8_gtest_forest_commit.cxx )
 add_t8_cpp_test( NAME t8_gtest_forest_face_normal_serial          SOURCES t8_forest/t8_gtest_forest_face_normal.cxx )
+add_t8_cpp_test( NAME t8_gtest_forest_profiling_parallel          SOURCES t8_forest/t8_gtest_forest_profiling.cxx )
 add_t8_cpp_test( NAME t8_gtest_leaf_face_neighbors_parallel       SOURCES t8_forest/t8_gtest_leaf_face_neighbors.cxx t8_gtest_adapt_callbacks.cxx )
 add_t8_cpp_test( NAME t8_gtest_partition_data_parallel            SOURCES t8_forest/t8_gtest_partition_data.cxx )
 add_t8_cpp_test( NAME t8_gtest_set_partition_offset_parallel      SOURCES t8_forest/t8_gtest_set_partition_offset.cxx )
@@ -256,7 +257,7 @@ endif()
 
 target_include_directories( T8 PUBLIC 
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}> 
-    $<INSTALL_INTERFACE:${CMAKE_INSTALL_PREFIX}/include/test>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/test>
 )
 
 # Install test header files
