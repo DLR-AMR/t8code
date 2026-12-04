@@ -54,6 +54,11 @@
  * Curved geometries are therefore treated as if the element had straight edges between the corner points.
  * Faces that are not flat (warped quad faces) are approximated by the average of their two possible splits into two triangles.
  *
+ * The forest itself does not store the aspect ratios. \ref t8_forest_compute_element_aspect_ratios
+ * returns them as per element data: a vector with one entry per process-local leaf element.
+ * You can pass this vector to the statistics and output functions below to avoid computing the aspect ratios again.
+ * \ref t8_forest_write_vtk_aspect_ratio writes the forest to vtu files with the aspect ratio as cell data, for visualization in ParaView.
+ *
  * In the hxx, we always declare the functions and implement them in the cxx.
  * In some files we also provide a c_interface or .c files. We do not provide them here as we only want
  * to ensure that this code is callable from C++ and not also for C.
@@ -64,6 +69,7 @@
 #include <t8.h>
 #include <t8_forest/t8_forest_general.h>
 #include <array>
+#include <vector>
 
 /** Number of bins of the aspect ratio histogram in \ref t8_forest_aspect_ratio_stats
  *  The bins divide the quality 1/AR in [0, 1] into equally sized intervals,
@@ -99,6 +105,16 @@ struct t8_forest_aspect_ratio_stats
 double
 t8_forest_element_aspect_ratio (t8_forest_t forest, t8_locidx_t ltreeid, const t8_element_t *element);
 
+/** Compute the aspect ratio of every process-local leaf element of a forest, as per element data.
+ *  Entry i of the result belongs to the i-th local leaf element. The element with index \a ielement in local tree
+ *  \a ltreeid therefore has the index t8_forest_get_tree_element_offset (forest, ltreeid) + ielement.
+ *  This function is not collective. Ghost elements are not included.
+ *  \param [in] forest  The forest. Must be committed.
+ *  \return             The aspect ratios of the local leaf elements, with t8_forest_get_local_num_leaf_elements (forest) entries.
+ */
+std::vector<double>
+t8_forest_compute_element_aspect_ratios (t8_forest_t forest);
+
 /** Compute statistics (minimum, maximum, average and a histogram) of the aspect ratios of all leaf elements of a forest.
  *  This function is collective: it must be called on all processes of the forest's communicator, and every process receives the global result.
  *  \param [in] forest  The forest. Must be committed.
@@ -106,6 +122,17 @@ t8_forest_element_aspect_ratio (t8_forest_t forest, t8_locidx_t ltreeid, const t
  */
 t8_forest_aspect_ratio_stats
 t8_forest_compute_aspect_ratio_stats (t8_forest_t forest);
+
+/** Compute statistics of the aspect ratios of all leaf elements of a forest from already computed per element data.
+ *  Use this instead of the version of \ref t8_forest_compute_aspect_ratio_stats without \a element_aspect_ratios
+ *  if you already computed the aspect ratios with \ref t8_forest_compute_element_aspect_ratios.
+ *  This function is collective.
+ *  \param [in] forest The forest. Must be committed.
+ *  \param [in] element_aspect_ratios The aspect ratios of the local leaf elements of \a forest
+ *  \return The global aspect ratios statistics of \a forest.
+ */
+t8_forest_aspect_ratio_stats
+t8_forest_compute_aspect_ratio_stats (t8_forest_t forest, const std::vector<double> &element_aspect_ratios);
 
 /** Compute the average aspect ratio of all leaf elements of a forest.
  *  This function is collective
@@ -131,3 +158,43 @@ t8_forest_max_aspect_ratio (t8_forest_t forest);
  */
 void
 t8_forest_print_aspect_ratio (t8_forest_t forest);
+
+/** Print an overview of already computed aspect ratio statistics, like the version of
+ * \ref t8_forest_print_aspect_ratio that takes a forest.
+ * The output is only printed on rank 0. This function is not collective, but \a stats is usually the result
+ * of the collective function \ref t8_forest_compute_aspect_ratio_stats.
+ * \param [in] stats    The statistics to print.
+ */
+void
+t8_forest_print_aspect_ratio (const t8_forest_aspect_ratio_stats &stats);
+
+/** Write a forest in parallel vtu format, with the aspect ratio of each element as cell data.
+ * Besides the data that \ref t8_forest_write_vtk writes (tree id, level, MPI rank and element id),
+ * two cell data fields are written:
+ *   - "aspect_ratio":         The aspect ratio AR of the element (1 = ideal, larger is worse).
+ *   - "aspect_ratio_quality": The quality 1/AR (1 = ideal, 0 = degenerate), as in the histogram.
+ * A degenerate element (AR = infinity) is written with AR = 1e30, as the Verdict library
+ * (used by ParaView's "Mesh Quality" filter) does, since vtu files cannot store infinity.
+ * This function is collective.
+ * \param [in] forest       The forest. Must be committed.
+ * \param [in] fileprefix   The prefix of the files. The master file is fileprefix.pvtu, and the process
+ *                          with rank r writes the file fileprefix_r.vtu.
+ * \return                  True if successful, false if not (process local).
+ */
+int
+t8_forest_write_vtk_aspect_ratio (t8_forest_t forest, const char *fileprefix);
+
+/** Write a forest in parallel vtu format with already computed aspect ratios as cell data.
+ * Use this instead of the version of \ref t8_forest_write_vtk_aspect_ratio without
+ * \a element_aspect_ratios if you already computed the aspect ratios with \ref t8_forest_compute_element_aspect_ratios.
+ * This function is collective.
+ * \param [in] forest                 The forest. Must be committed.
+ * \param [in] fileprefix             The prefix of the files, see \ref t8_forest_write_vtk_aspect_ratio.
+ * \param [in] element_aspect_ratios  The aspect ratios of the local leaf elements of \a forest,
+ *                                    as returned by \ref t8_forest_compute_element_aspect_ratios.
+ *                                    Values of ghost elements after the local ones are ignored.
+ * \return                            True if successful, false if not (process local).
+ */
+int
+t8_forest_write_vtk_aspect_ratio (t8_forest_t forest, const char *fileprefix,
+                                  const std::vector<double> &element_aspect_ratios);

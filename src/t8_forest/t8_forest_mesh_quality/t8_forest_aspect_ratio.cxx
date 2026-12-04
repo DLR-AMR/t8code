@@ -30,12 +30,15 @@
 #include "t8_forest_aspect_ratio.hxx"
 #include <t8_schemes/t8_scheme.hxx>
 #include <t8_forest/t8_forest_geometrical.h> /* For t8_forest_element_coordinate. */
+#include <t8_forest/t8_forest_io.h>
+#include <t8_vtk/t8_vtk.h>
 #include <t8_vector/t8_vec.hxx>
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <vector>
 
 /** Compute L_max * |boundary(E)| / (d * |E|) for the ideal element E of a given shape,
  *  with L_max the longest edge of the ideal element, |boundary(E)| the measure of the element boundary,
@@ -217,28 +220,52 @@ t8_forest_element_aspect_ratio (t8_forest_t forest, t8_locidx_t ltreeid, const t
   return longest_edge * boundary / (dim * measure * t8_forest_aspect_ratio_ideal_value (shape));
 }
 
-t8_forest_aspect_ratio_stats
-t8_forest_compute_aspect_ratio_stats (t8_forest_t forest)
+std::vector<double>
+t8_forest_compute_element_aspect_ratios (t8_forest_t forest)
 {
   T8_ASSERT (t8_forest_is_committed (forest));
+  std::vector<double> element_aspect_ratios;
+  element_aspect_ratios.reserve (t8_forest_get_local_num_leaf_elements (forest));
 
-  /* Compute the statistics of the process local elements. */
-  double local_sum = 0.0;
-  double local_min = std::numeric_limits<double>::infinity ();
-  double local_max = -std::numeric_limits<double>::infinity ();
-  std::array<t8_gloidx_t, T8_FOREST_ASPECT_RATIO_NUM_BINS> local_histogram = {};
-
+  /* Loop over the local leaf elements in the order in which they are stored in the forest. */
   const t8_locidx_t num_local_trees = t8_forest_get_num_local_trees (forest);
   for (t8_locidx_t itree = 0; itree < num_local_trees; ++itree) {
     const t8_locidx_t num_elements_in_tree = t8_forest_get_tree_num_leaf_elements (forest, itree);
     for (t8_locidx_t ielement = 0; ielement < num_elements_in_tree; ++ielement) {
       const t8_element_t *element = t8_forest_get_leaf_element_in_tree (forest, itree, ielement);
-      const double aspect_ratio = t8_forest_element_aspect_ratio (forest, itree, element);
-      local_sum += aspect_ratio;
-      local_min = std::min (local_min, aspect_ratio);
-      local_max = std::max (local_max, aspect_ratio);
-      ++local_histogram[t8_forest_aspect_ratio_bin (aspect_ratio)];
+      element_aspect_ratios.push_back (t8_forest_element_aspect_ratio (forest, itree, element));
     }
+  }
+  T8_ASSERT (element_aspect_ratios.size () == static_cast<size_t> (t8_forest_get_local_num_leaf_elements (forest)));
+  return element_aspect_ratios;
+}
+
+t8_forest_aspect_ratio_stats
+t8_forest_compute_aspect_ratio_stats (t8_forest_t forest)
+{
+  return t8_forest_compute_aspect_ratio_stats (forest, t8_forest_compute_element_aspect_ratios (forest));
+}
+
+t8_forest_aspect_ratio_stats
+t8_forest_compute_aspect_ratio_stats (t8_forest_t forest, const std::vector<double> &element_aspect_ratios)
+{
+  T8_ASSERT (t8_forest_is_committed (forest));
+  /* The vector may also contain the values of the ghost elements after the local ones. We ignore them. */
+  const size_t num_local_elements = t8_forest_get_local_num_leaf_elements (forest);
+  SC_CHECK_ABORT (element_aspect_ratios.size () >= num_local_elements,
+                  "There must be one aspect ratio for each local leaf element.");
+
+  /* Compute the statistics of the process local elements. */
+  double local_sum = 0.0;
+  double local_min = std::numeric_limits<double>::infinity ();
+  double local_max = -std::numeric_limits<double>::infinity ();
+  std::array<t8_gloidx_t, T8_FOREST_ASPECT_RATIO_NUM_BINS> local_histogram {};
+  for (size_t ielement = 0; ielement < num_local_elements; ++ielement) {
+    const double aspect_ratio = element_aspect_ratios[ielement];
+    local_sum += aspect_ratio;
+    local_min = std::min (local_min, aspect_ratio);
+    local_max = std::max (local_max, aspect_ratio);
+    ++local_histogram[t8_forest_aspect_ratio_bin (aspect_ratio)];
   }
 
   /* Combine the results of all processes. */
@@ -287,7 +314,12 @@ t8_forest_max_aspect_ratio (t8_forest_t forest)
 void
 t8_forest_print_aspect_ratio (t8_forest_t forest)
 {
-  const t8_forest_aspect_ratio_stats stats = t8_forest_compute_aspect_ratio_stats (forest);
+  t8_forest_print_aspect_ratio (t8_forest_compute_aspect_ratio_stats (forest));
+}
+
+void
+t8_forest_print_aspect_ratio (const t8_forest_aspect_ratio_stats &stats)
+{
   constexpr int num_bins = T8_FOREST_ASPECT_RATIO_NUM_BINS;
 
   t8_global_productionf ("Aspect ratio (AR) of the %" T8_GLOIDX_FORMAT
@@ -320,4 +352,51 @@ t8_forest_print_aspect_ratio (t8_forest_t forest)
     t8_global_productionf ("   %.2f <= 1/AR %s %.2f (%-18s): %10" T8_GLOIDX_FORMAT " elements (%6.2f %%)\n", lower,
                            upper_relation, upper, ar_range, stats.histogram[ibin], percentage);
   }
+}
+
+int
+t8_forest_write_vtk_aspect_ratio (t8_forest_t forest, const char *fileprefix)
+{
+  return t8_forest_write_vtk_aspect_ratio (forest, fileprefix, t8_forest_compute_element_aspect_ratios (forest));
+}
+
+int
+t8_forest_write_vtk_aspect_ratio (t8_forest_t forest, const char *fileprefix,
+                                  const std::vector<double> &element_aspect_ratios)
+{
+  T8_ASSERT (t8_forest_is_committed (forest));
+  /* The vector may also contain the values of the ghost elements after the local ones. We ignore them. */
+  const size_t num_local_elements = t8_forest_get_local_num_leaf_elements (forest);
+  SC_CHECK_ABORT (element_aspect_ratios.size () >= num_local_elements,
+                  "There must be one aspect ratio for each local leaf element.");
+
+  /* vtu files cannot store infinity. Like the Verdict library, we write 1e30 for degenerate elements instead. */
+  constexpr double max_aspect_ratio = 1e30;
+  std::vector<double> aspect_ratios (num_local_elements);
+  std::vector<double> qualities (num_local_elements);
+  for (size_t ielement = 0; ielement < num_local_elements; ++ielement) {
+    aspect_ratios[ielement] = std::min (element_aspect_ratios[ielement], max_aspect_ratio);
+    qualities[ielement] = 1.0 / element_aspect_ratios[ielement];
+  }
+
+  /* One scalar per element for each data field. */
+  std::array<t8_vtk_data_field_t, 2> data_fields;
+  data_fields[0].type = T8_VTK_SCALAR;
+  snprintf (data_fields[0].description, T8_VTK_MAX_STRING_LENGTH, "aspect_ratio");
+  data_fields[0].data = aspect_ratios.data ();
+  data_fields[1].type = T8_VTK_SCALAR;
+  snprintf (data_fields[1].description, T8_VTK_MAX_STRING_LENGTH, "aspect_ratio_quality");
+  data_fields[1].data = qualities.data ();
+
+  /* Write the same data as t8_forest_write_vtk, plus the two data fields. */
+  const int write_treeid = 1;
+  const int write_mpirank = 1;
+  const int write_level = 1;
+  const int write_element_id = 1;
+  const int write_ghosts = 0;
+  const int write_curved = 0;
+  const int do_not_use_API = 0;
+  return t8_forest_write_vtk_ext (forest, fileprefix, write_treeid, write_mpirank, write_level, write_element_id,
+                                  write_ghosts, write_curved, do_not_use_API, static_cast<int> (data_fields.size ()),
+                                  data_fields.data ());
 }
