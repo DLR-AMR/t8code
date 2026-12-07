@@ -38,6 +38,7 @@ function( add_t8_test )
 
     # Link base libraries.
     target_include_directories( ${ADD_T8_TEST_NAME} PRIVATE ${CMAKE_SOURCE_DIR} )
+
     # Include binary dir to find generated headers like t8_test_data_dir.h.
     target_include_directories( ${ADD_T8_TEST_NAME} PRIVATE ${CMAKE_CURRENT_BINARY_DIR} )
 
@@ -157,11 +158,13 @@ add_t8_cpp_test( NAME t8_gtest_ghost_and_owner_parallel           SOURCES t8_for
 add_t8_cpp_test( NAME t8_gtest_balance_parallel                   SOURCES t8_forest/t8_gtest_balance.cxx )
 add_t8_cpp_test( NAME t8_gtest_forest_commit_parallel             SOURCES t8_forest/t8_gtest_forest_commit.cxx )
 add_t8_cpp_test( NAME t8_gtest_forest_face_normal_serial          SOURCES t8_forest/t8_gtest_forest_face_normal.cxx )
+add_t8_cpp_test( NAME t8_gtest_forest_profiling_parallel          SOURCES t8_forest/t8_gtest_forest_profiling.cxx )
 add_t8_cpp_test( NAME t8_gtest_leaf_face_neighbors_parallel       SOURCES t8_forest/t8_gtest_leaf_face_neighbors.cxx t8_gtest_adapt_callbacks.cxx )
 add_t8_cpp_test( NAME t8_gtest_partition_data_parallel            SOURCES t8_forest/t8_gtest_partition_data.cxx )
 add_t8_cpp_test( NAME t8_gtest_set_partition_offset_parallel      SOURCES t8_forest/t8_gtest_set_partition_offset.cxx )
 add_t8_cpp_test( NAME t8_gtest_partition_for_coarsening_parallel  SOURCES t8_forest/t8_gtest_partition_for_coarsening.cxx )
 add_t8_cpp_test( NAME t8_gtest_weighted_partitioning_parallel     SOURCES t8_forest/t8_gtest_weighted_partitioning.cxx )
+add_t8_cpp_test( NAME t8_gtest_element_is_boundary_parallel       SOURCES t8_forest/t8_gtest_element_is_boundary.cxx t8_gtest_adapt_callbacks.cxx )
 add_t8_cpp_test( NAME t8_gtest_subelement_parallel                SOURCES t8_forest/t8_gtest_subelement.cxx t8_gtest_adapt_callbacks.cxx )
 add_t8_cpp_test( NAME t8_gtest_neighbors_of_ghosts_parallel       SOURCES t8_forest/t8_gtest_neighbors_of_ghosts.cxx t8_gtest_adapt_callbacks.cxx )
 
@@ -236,6 +239,7 @@ if( T8CODE_BUILD_MESH_HANDLE )
   add_t8_cpp_test( NAME t8_gtest_handle_ghost_parallel              SOURCES mesh_handle/t8_gtest_ghost.cxx )
   add_t8_cpp_test( NAME t8_gtest_adapt_partition_balance_parallel   SOURCES mesh_handle/t8_gtest_adapt_partition_balance.cxx )
   add_t8_cpp_test( NAME t8_gtest_interpolate_parallel               SOURCES mesh_handle/t8_gtest_interpolate.cxx )
+  add_t8_cpp_test( NAME t8_gtest_mesh_io_parallel                            SOURCES mesh_handle/t8_gtest_mesh_io.cxx )
 
   add_t8_cpp_test( NAME t8_gtest_custom_competence_serial           SOURCES mesh_handle/competences/t8_gtest_custom_competence.cxx )
   add_t8_cpp_test( NAME t8_gtest_cache_competence_serial            SOURCES mesh_handle/competences/t8_gtest_cache_element_competence.cxx )
@@ -248,3 +252,16 @@ endif()
 if(NOT APPLE)
     add_t8_cpp_test( NAME t8_gtest_compute_first_element_serial                 SOURCES t8_cmesh/t8_gtest_compute_first_element.cxx )
 endif()
+
+target_include_directories( T8 PUBLIC 
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}> 
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/test>
+)
+
+# Install test header files
+install( DIRECTORY .
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/test
+  FILES_MATCHING
+    PATTERN "*.hxx"
+    PATTERN "*.h"
+)
