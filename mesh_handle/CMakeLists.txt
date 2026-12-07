@@ -35,7 +35,8 @@ target_include_directories( T8_MESH_HANDLE PUBLIC
 ) 
 
 target_sources(T8_MESH_HANDLE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mesh.cxx
-  ${CMAKE_CURRENT_SOURCE_DIR}/internal/adapt.cxx)
+  ${CMAKE_CURRENT_SOURCE_DIR}/internal/adapt.cxx
+  ${CMAKE_CURRENT_SOURCE_DIR}/internal/interpolate.cxx)
 install( DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
          DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
          FILES_MATCHING PATTERN "*.hxx"

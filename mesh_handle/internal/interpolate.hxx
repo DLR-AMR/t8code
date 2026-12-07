@@ -34,9 +34,7 @@
 
 #include <t8.h>
 #include <t8_forest/t8_forest_general.h>
-#include <mesh_handle/mesh.hxx>
 #include <memory>
-#include <unordered_map>
 
 namespace t8_mesh_handle
 {
@@ -48,7 +46,7 @@ namespace detail
 /** Virtual base class for mesh interpolation contexts.
  * We need this base class and not only \ref mesh_interpolate_context for the \ref interpolate_registry.
  * interpolate_registry should not be templated because we need to access registered contexts in
- * \ref mesh_replace_callback_wrapper, where we do not know the type of the mesh. Therefore, we work with a map of
+ * \ref forest_replace_callback_bridge, where we do not know the type of the mesh. Therefore, we work with a map of
  * forests to instances of this (type-erased) base class to remain template free.
 ``
  */
@@ -60,7 +58,7 @@ struct mesh_interpolate_context_base
 
   /** Pure virtual callback to interpolate the element data of one set of old elements onto a set of new elements.
    * The indices refer to the flat, process local element numbering of the mesh handle (mesh handle id),
-   * not to the tree local numbering used by the forest. The conversion is done in \ref mesh_replace_callback_wrapper.
+   * not to the tree local numbering used by the forest. The conversion is done in \ref forest_replace_callback_bridge.
    * \param [in] refine    -1 if a family in the old mesh got coarsened, 0 if the element was not touched,
    *                        1 if the element got refined.
    * \param [in] num_old    The number of outgoing (old) elements.
@@ -98,7 +96,7 @@ struct mesh_interpolate_context final: public mesh_interpolate_context_base
   }
 
   /** Interpolation of one group of elements using the old and the new mesh and the user-defined callback.
-   * This function is called by \ref mesh_replace_callback_wrapper for each group.
+   * This function is called by \ref forest_replace_callback_bridge for each group.
    * \param [in] refine    -1 if a family got coarsened, 0 if the element was not touched, 1 if it got refined.
    * \param [in] num_old    The number of outgoing (old) elements.
    * \param [in] first_old  The local mesh handle id of the first outgoing element in the old mesh.
@@ -122,12 +120,11 @@ struct mesh_interpolate_context final: public mesh_interpolate_context_base
 
 /** Registry pattern is used to register contexts, which provide access to the interpolate callback and the mesh
  * handles. This globally accessible static class is required to get the meshes and the callback in the forest
- * replace callback \ref mesh_replace_callback_wrapper, as the predefined \ref t8_forest_replace_t header does not
+ * replace callback \ref forest_replace_callback_bridge, as the predefined \ref t8_forest_replace_t header does not
  * permit to pass these as function arguments. It uses the same idea as \ref adapt_registry.
  */
 struct interpolate_registry
 {
- public:
   /** Static function to register \a context using \a forest as identifier.
    * This makes the context publicly available through the registry.
    * \param [in] forest  The forest identifier. In our case, this is the old forest we interpolate data from.
@@ -136,47 +133,20 @@ struct interpolate_registry
    * \note We need the forest and not the mesh as key because this class must not be templated on the mesh type.
    */
   static void
-  register_context (t8_forest_t forest, std::unique_ptr<mesh_interpolate_context_base> context)
-  {
-    auto& map = get_map ();
-    auto [it, inserted] = map.emplace (forest, std::move (context));
-    SC_CHECK_ABORT (inserted, "ERROR: Context already registered!");
-  }
+  register_context (t8_forest_t forest, std::unique_ptr<mesh_interpolate_context_base> context);
 
   /** Static function to unregister a context using \a forest as identifier.
    * \param [in] forest The forest identifier. In our case, this is the old forest we interpolate from.
    */
   static void
-  unregister_context (t8_forest_t forest)
-  {
-    auto& map = get_map ();
-    [[maybe_unused]] const auto erased = map.erase (forest);
-    T8_ASSERT (erased == 1);
-  }
+  unregister_context (t8_forest_t forest);
 
   /** Getter for a context using \a forest as identifier.
    * \param [in] forest The forest identifier. In our case, this is the old forest we interpolate from.
    * \return Pointer to the context registered with the id \a forest if found, nullptr otherwise.
    */
   static mesh_interpolate_context_base*
-  get (t8_forest_t forest)
-  {
-    auto& map = get_map ();
-    auto it = map.find (forest);
-    return it != map.end () ? it->second.get () : nullptr;
-  }
-
- private:
-  /** Get the static map associating t8_forest_t with mesh_interpolate_context_base references.
-   * We use a getter instead of private member variable to ensure single initialization.
-   * \return Reference to the static unordered map of t8_forest_t to mesh_interpolate_context_base references.
-   */
-  static std::unordered_map<t8_forest_t, std::unique_ptr<mesh_interpolate_context_base>>&
-  get_map ()
-  {
-    static std::unordered_map<t8_forest_t, std::unique_ptr<mesh_interpolate_context_base>> map;
-    return map;
-  }
+  get (t8_forest_t forest);
 };
 
 /** Wrapper around the mesh handle interpolation functionality to be able to pass the callback to the classic replace
@@ -196,25 +166,11 @@ struct interpolate_registry
  * \param [in] first_incoming  The tree local index of the first incoming element.
  *                             0 <= first_incom < new_which_tree->num_elements
  */
-inline void
-mesh_replace_callback_wrapper (t8_forest_t forest_old, t8_forest_t forest_new, t8_locidx_t which_tree,
-                               [[maybe_unused]] const t8_eclass_t tree_class,
-                               [[maybe_unused]] const t8_scheme_c* scheme, const int refine, const int num_outgoing,
-                               const t8_locidx_t first_outgoing, const int num_incoming,
-                               const t8_locidx_t first_incoming)
-{
-  // Get the static interpolate context from the registry.
-  // Via this, we can access the old and new mesh handle and the user-defined interpolate callback.
-  auto* context = interpolate_registry::get (forest_old);
-  SC_CHECK_ABORT (context, "ERROR: Interpolate context not found. Did you forget to register it?");
-
-  // Convert the tree local indices reported by the forest to the flat, process local indices used in the mesh handle
-  // (the mesh handle id).
-  const t8_locidx_t first_old_global = t8_forest_get_tree_element_offset (forest_old, which_tree) + first_outgoing;
-  const t8_locidx_t first_new_global = t8_forest_get_tree_element_offset (forest_new, which_tree) + first_incoming;
-  // Call the actual interpolate callback stored in the context.
-  context->interpolate (refine, num_outgoing, first_old_global, num_incoming, first_new_global);
-}
+void
+forest_replace_callback_bridge (t8_forest_t forest_old, t8_forest_t forest_new, t8_locidx_t which_tree,
+                                const t8_eclass_t tree_class, const t8_scheme_c* scheme, const int refine,
+                                const int num_outgoing, const t8_locidx_t first_outgoing, const int num_incoming,
+                                const t8_locidx_t first_incoming);
 
 }  // namespace detail
 }  // namespace t8_mesh_handle
