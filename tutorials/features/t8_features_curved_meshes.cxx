@@ -137,7 +137,7 @@ t8_curved_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx
  * \param [in] curved           Decides whether the vtu contains the phrase
  *                              "curved" or "linear".
  */
-int
+void
 t8_curved_plane_refinement (t8_forest_t forest, const std::string &fileprefix, int level, int rlevel, int steps,
                             double thickness, double xmin, double xmax, int curved)
 {
@@ -183,7 +183,6 @@ t8_curved_plane_refinement (t8_forest_t forest, const std::string &fileprefix, i
   }
   /* Destroy the forest */
   t8_forest_unref (&forest);
-  return 1;
 }
 
 int
