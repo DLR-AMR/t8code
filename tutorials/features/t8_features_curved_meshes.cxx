@@ -43,6 +43,7 @@
 #include <t8_schemes/t8_default/t8_default.hxx>        /* default refinement scheme. */
 #include <t8_cmesh/t8_cmesh_io/t8_cmesh_readmshfile.h> /* msh file reader */
 #include <string>                                      /* std::string */
+#include <cmath>                                       /* std::fabs */
 
 /** Adaption parameter class used to specify the refinement in \ref t8_curved_adapt_callback. */
 struct t8_curved_adapt_data
@@ -103,7 +104,7 @@ t8_curved_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx
   const double current_x_coordinate
     = adapt_data->x_min + (adapt_data->x_max - adapt_data->x_min) * adapt_data->t / (adapt_data->steps - 1);
   t8_forest_element_centroid (forest_from, which_tree, elements[0], elem_midpoint);
-  const double distance = abs (current_x_coordinate - elem_midpoint[0]);
+  const double distance = std::fabs (current_x_coordinate - elem_midpoint[0]);
   /* If the element level is below the threshold and its distance to the plane small enough,
    * it should be refined. */
   if (distance <= adapt_data->dist && elem_level < adapt_data->level + adapt_data->rlevel) {
