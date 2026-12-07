@@ -443,7 +443,7 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
 
     // Set up the forest for adaptation using the wrapper callback.
     // Recursive adaptation is currently not supported.
-    t8_forest_set_adapt (m_uncommitted_forest, m_forest, detail::mesh_adapt_callback_wrapper, false);
+    t8_forest_set_adapt (m_uncommitted_forest, m_forest, detail::forest_adapt_callback_bridge, false);
   }
 
   /** If this function is called, the mesh will be partitioned on committing.
