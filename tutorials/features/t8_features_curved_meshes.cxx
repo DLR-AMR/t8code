@@ -100,9 +100,12 @@ t8_curved_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx
   /* And check if it was retrieved successfully. */
   T8_ASSERT (adapt_data != NULL);
 
-  /* Calculate the distance of the element to the moving plane. Refine or coarsen if necessary. */
+  /* Calculate the distance of the element to the moving plane. Refine or coarsen if necessary.
+   * With only one step, the plane stays at its starting position. */
   const double current_x_coordinate
-    = adapt_data->x_min + (adapt_data->x_max - adapt_data->x_min) * adapt_data->t / (adapt_data->steps - 1);
+    = adapt_data->steps > 1
+        ? adapt_data->x_min + (adapt_data->x_max - adapt_data->x_min) * adapt_data->t / (adapt_data->steps - 1)
+        : adapt_data->x_min;
   t8_forest_element_centroid (forest_from, which_tree, elements[0], elem_midpoint);
   const double distance = std::fabs (current_x_coordinate - elem_midpoint[0]);
   /* If the element level is below the threshold and its distance to the plane small enough,
@@ -269,9 +272,9 @@ main (int argc, char **argv)
     t8_global_productionf ("%s\n", help);
     sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
   }
-  else if (parsed < 0 || fileprefix == NULL || !geometry_valid) {
+  else if (parsed < 0 || fileprefix == NULL || steps < 1 || !geometry_valid) {
     /* wrong usage */
-    if (parsed < 0 || fileprefix == NULL) {
+    if (parsed < 0 || fileprefix == NULL || steps < 1) {
       t8_global_productionf ("\n\tERROR: Wrong usage.\n\n");
       sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
     }
