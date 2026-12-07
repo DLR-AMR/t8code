@@ -50,7 +50,7 @@ Point(1009) = {0.79740,  0.06082, 0, lc};
 Point(1010) = {0.75366,  0.07097, 0, lc};
 Point(1011) = {0.70702,  0.08079, 0, lc};
 
-/* To have a hard kink at the trailing edge we need to constriuct
+/* To have a sharp kink at the trailing edge we need to construct
  * the airfoil using two splines. This point is aligned-ish with the
  * points surrounding it so this will be our second splitting point. */
 Point(1012) = {0.65703,  0.08953, 0, lc};
@@ -105,9 +105,9 @@ Point(2025) = {0.93121,  0.00252, 0, lc};
 Point(2026) = {0.95546,  0.00129, 0, lc};
 Point(2027) = {0.97465,  0.00024, 0, lc};
 
-/* Build a splines with the points. Starting and ending with the
+/* Build two splines with the points. Starting and ending with the
  * trailing edge and the other splitting point. */
-Spline(100) = {1000:1012};
+Spline(100) = {1000, 1002:1012};
 Spline(101) = {1012:1029, 2000:2027, 1000};
 
 
@@ -125,16 +125,15 @@ Line(203) = {2033, 2030};
 
 /* Close lines to loop */
 Curve Loop(1) = {200, 201, 202, 203};
-/* Swap the next two lines to see the known issues effect. */
 Curve Loop(2) = {100, 101};
 
 /* Make surface with profile cutout */
 Plane Surface(1) = {1, 2};
-/* Due to the indexing behavior if Gmsh, we have to save the .brep file
+/* Due to the indexing behavior of Gmsh, we have to save the .brep file
  * and reopen it again. */
 Save "airfoil_windtunnel_quadrilaterals.brep";
 
-/* After creating the geometry we delete and start by loading
+/* After creating the geometry we delete everything and start by loading
  * in the brep file. This is necessary because Gmsh gives the geometries its
  * own indices and after reloading the brep file it uses the brep
  * numeration. */
@@ -144,7 +143,7 @@ Merge "airfoil_windtunnel_quadrilaterals.brep";
 
 /* We want a full-quad mesh and therefore have to use the right meshing algorithms.
  * Here we use the Frontal-Delaunay 2D meshing algorithm and the
- * simple full-quad recombination algorithm. Feel free to experiment here.
+ * blossom full-quad recombination algorithm. Feel free to experiment here.
  * The following algorithms are available with Gmsh 4.11.0:
  *
  * 2D mesh algorithms:             1: MeshAdapt, 2: Automatic, 3: Initial mesh only,
@@ -156,10 +155,10 @@ Merge "airfoil_windtunnel_quadrilaterals.brep";
  *
  * For other Gmsh versions check the Gmsh website:
  * https://gmsh.info/doc/texinfo/gmsh.html#Mesh-options */
-Mesh.MeshSizeFromCurvature = 5;
+Mesh.MeshSizeFromCurvature = 6;
 Mesh.Algorithm = 6;
 Mesh.RecombineAll = 1;
-Mesh.RecombinationAlgorithm = 2;
+Mesh.RecombinationAlgorithm = 3;
 
 /* Now we can create the two-dimensional mesh. */
 Mesh 2;
