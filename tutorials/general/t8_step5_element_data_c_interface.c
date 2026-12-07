@@ -20,7 +20,8 @@
   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 */
 
-/* See also: https://github.com/DLR-AMR/t8code/wiki/Step-5---Store-element-data
+/** \file t8_step5_element_data_c_interface.c
+ * See also: https://github.com/DLR-AMR/t8code/wiki/Step-5---Store-element-data
  *
  * This is step5 of the t8code tutorials using the C interface of t8code.
  * In the following we will store data in the individual elements of our forest.
@@ -66,7 +67,9 @@ struct t8_step5_data_per_element
 static t8_forest_t
 t8_step5_build_forest (sc_MPI_Comm comm, int level)
 {
-  t8_cmesh_t cmesh = t8_cmesh_new_hypercube_hybrid (comm, 0, 0);
+  t8_cmesh_t cmesh;
+  t8_cmesh_init (&cmesh);
+  t8_cmesh_new_hypercube_hybrid (cmesh, comm, 0);
   const t8_scheme_c *scheme = t8_scheme_new_default ();
   struct t8_step3_adapt_data adapt_data = {
     { 0.5, 0.5, 1 }, /* Midpoints of the sphere. */

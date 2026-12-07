@@ -27,8 +27,8 @@
 #include <t8_cmesh/t8_cmesh_examples.h>
 #include <t8_forest/t8_forest_general.h>
 #include <t8_forest/t8_forest_geometrical.h>
-#include <test/t8_gtest_macros.hxx>
-#include <test/t8_gtest_schemes.hxx>
+#include <t8_gtest_macros.hxx>
+#include <t8_gtest_schemes.hxx>
 
 /**
  * This file tests the face normal computation of elements.
@@ -44,7 +44,9 @@ struct class_forest_face_normal: public testing::TestWithParam<std::tuple<std::t
     scheme = create_from_scheme_id (scheme_id);
     eclass = std::get<1> (std::get<0> (GetParam ()));
     level = std::get<1> (GetParam ());
-    t8_cmesh_t cmesh = t8_cmesh_new_hypercube (eclass, sc_MPI_COMM_WORLD, 0, 0, 0);
+    t8_cmesh_t cmesh;
+    t8_cmesh_init (&cmesh);
+    t8_cmesh_new_hypercube (&cmesh, eclass, sc_MPI_COMM_WORLD, 0, 0, 0);
     const int do_face_ghost = 1;
     forest = t8_forest_new_uniform (cmesh, scheme, level, do_face_ghost, sc_MPI_COMM_WORLD);
   }

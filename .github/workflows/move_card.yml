@@ -23,8 +23,20 @@ name: "Move the Issue after workload and urgency is evaluated"
 on:
   issues:
     types: [labeled, assigned, unassigned, unlabeled, opened]
-  pull_request:
-    types: [opened, reopened, ready_for_review, review_requested, review_request_removed, closed]
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, converted_to_draft, review_requested, review_request_removed, closed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# Process the events of one PR or issue one after another, never in parallel.
+# Otherwise, e.g. the 'opened' and 'review_requested' events of a new PR without a linked issue
+# would both create an issue, and concurrent runs would read and move the same card at the same time.
+# PRs and issues share one number space, so the number identifies the PR or issue uniquely.
+concurrency:
+  group: move-card-${{ github.event.pull_request.number || github.event.issue.number }}
+  queue: max
 
 jobs:
   evaluate_issues:
@@ -111,24 +123,31 @@ jobs:
   
   evaluate_pr:
     runs-on: ubuntu-latest
-    # Don't run in parallel on the same PR. Otherwise multiple issues might be created for the same PR. 
-    concurrency:
-      group: pr-move-card-${{ github.event.pull_request.id }}
     outputs:
       NUMBER_IS_SET: ${{ steps.get_pr_issue_link.outputs.NUMBER_IS_SET }}
       CLEAN_ISSUE_NUMBER: ${{ steps.get_pr_issue_link.outputs.CLEAN_ISSUE_NUMBER }}
       REPO_NODE_ID: ${{ steps.get_pr_issue_link.outputs.REPO_NODE_ID }}
-    if: ${{ github.event_name == 'pull_request' }}
+      TARGET_COLUMN: ${{ steps.get_target_column.outputs.TARGET_COLUMN }}
+      SOURCE_COLUMNS: ${{ steps.get_target_column.outputs.SOURCE_COLUMNS }}
+    if: ${{ github.event_name == 'pull_request_target' }}
     steps:
       - name: "Get link between PR and Issue"
         id: get_pr_issue_link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
             # Extract the repository node ID from the pull request event
             REPO_NODE_ID=$(jq -r '.repository.node_id' < $GITHUB_EVENT_PATH)
             echo "REPO_NODE_ID=$REPO_NODE_ID"
             echo "REPO_NODE_ID=$REPO_NODE_ID" >> $GITHUB_OUTPUT
-            # Extract the issue number from the pull request body
-            CLEAN_ISSUE_NUMBER=$(jq -r '.pull_request.body // ""' < $GITHUB_EVENT_PATH | grep -oEi '\b([cC]lose|[cC]loses|[cC]losed|[fF]ix|[fF]ixes|[fF]ixed|[rR]esolve|[rR]esolves|[rR]esolved) #[0-9]+' | grep -oE '[0-9]+' | paste -sd ',' -)
+            # Extract the issue number from the current pull request body. The body in the event payload
+            # may be outdated, e.g. if a previous run of this workflow has linked a newly created issue.
+            # Fetch the body in a separate assignment, so that the step fails if the request fails,
+            # instead of continuing with an empty body and creating an unnecessary issue.
+            pr_body=$(gh pr view "$PR_NUMBER" --json body --jq '.body')
+            CLEAN_ISSUE_NUMBER=$(printf '%s' "$pr_body" | grep -oEi '\b([cC]lose|[cC]loses|[cC]losed|[fF]ix|[fF]ixes|[fF]ixed|[rR]esolve|[rR]esolves|[rR]esolved) #[0-9]+' | grep -oE '[0-9]+' | paste -sd ',' -)
             # Set the issue number to an empty string if no issue number is found
             CLEAN_ISSUE_NUMBER=${CLEAN_ISSUE_NUMBER:-""}
             echo "CLEAN_ISSUE_NUMBER=$CLEAN_ISSUE_NUMBER"
@@ -146,6 +165,58 @@ jobs:
             # Debug output!
             echo "NUMBER_IS_SET=$NUMBER_IS_SET"
             echo "${{ github.event.action }}"
+
+      # Determine the column of the card from the current state of the PR, not from the triggering event.
+      # Events of one PR can be delivered in any order (e.g. 'opened' and 'review_requested' of a new PR).
+      # The runs are serialized by the concurrency group, so the last run sees the final state of the PR
+      # and the card ends up in the same column, independent of the order of the events.
+      - name: "Get target column from the PR state"
+        id: get_target_column
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+            # Fetch the PR and its reviews in separate assignments, so that the step fails if a request fails
+            pr=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER")
+            reviews=$(gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/reviews")
+            state=$(jq -r '.state' <<< "$pr")
+            merged=$(jq -r '.merged' <<< "$pr")
+            draft=$(jq -r '.draft' <<< "$pr")
+            author=$(jq -r '.user.login' <<< "$pr")
+            # Number of requested reviewers, users and teams
+            num_requested=$(jq '(.requested_reviewers | length) + (.requested_teams | length)' <<< "$pr")
+            # Number of submitted reviews. A reviewer is removed from the requested reviewers once they submit
+            # a review, so the reviews are counted, too. Replies of the author to review comments also create
+            # reviews, so they are not counted. --paginate prints one array per page, -s collects them.
+            num_reviews=$(jq -s --arg author "$author" '[.[][] | select(.user.login != $author)] | length' <<< "$reviews")
+            echo "state=$state merged=$merged draft=$draft num_requested=$num_requested num_reviews=$num_reviews"
+            # TARGET_COLUMN is the column the card should be in. The card is only moved if it is currently in
+            # one of the SOURCE_COLUMNS, so cards that are e.g. already Done are not moved back.
+            # An empty TARGET_COLUMN means the card is not moved.
+            if [[ "$state" == "closed" && "$merged" == "true" ]]; then
+              # Merged PRs do not move the card here
+              TARGET_COLUMN=""
+              SOURCE_COLUMNS=""
+            elif [[ "$state" == "closed" ]]; then
+              # Closed without merging, the work on the issue is not finished
+              TARGET_COLUMN="In Progress"
+              SOURCE_COLUMNS="Needs Review,In Review"
+            elif [[ "$draft" == "true" ]]; then
+              # A draft is not ready for review, even if a reviewer is requested
+              TARGET_COLUMN="In Progress"
+              SOURCE_COLUMNS="In-Box,ToDo,Needs Review,In Review"
+            elif (( num_requested > 0 || num_reviews > 0 )); then
+              TARGET_COLUMN="In Review"
+              SOURCE_COLUMNS="In-Box,ToDo,In Progress,Needs Review"
+            else
+              TARGET_COLUMN="Needs Review"
+              SOURCE_COLUMNS="In-Box,ToDo,In Progress,In Review"
+            fi
+            echo "TARGET_COLUMN=$TARGET_COLUMN"
+            echo "SOURCE_COLUMNS=$SOURCE_COLUMNS"
+            echo "TARGET_COLUMN=$TARGET_COLUMN" >> $GITHUB_OUTPUT
+            echo "SOURCE_COLUMNS=$SOURCE_COLUMNS" >> $GITHUB_OUTPUT
 
   # Add the issue's date of creation to the project board card.
   # Triggered only if the issue was newly opened or the label 'manual_trigger_date_event' has been added.
@@ -209,91 +280,41 @@ jobs:
     secrets:
         PAT: ${{ secrets.T8DDY_PROJECTS }}
 
-  # For a PR event, move the card to Needs Review if the PR is opened, ready for review, or reopened
-  move_card_to_Needs_Review:
+  # For a PR event with a linked issue, move the card to the column that matches the current state of the PR
+  # (see the step get_target_column of evaluate_pr).
+  move_card_for_pr:
     needs: [evaluate_pr]
-    if: ${{ needs.evaluate_pr.outputs.NUMBER_IS_SET == 'true'  && (github.event.action == 'opened' || github.event.action == 'ready_for_review' || github.event.action == 'reopened') }}
+    if: ${{ needs.evaluate_pr.outputs.NUMBER_IS_SET == 'true' && needs.evaluate_pr.outputs.TARGET_COLUMN != '' }}
     uses: ./.github/workflows/pr_event_moves_card.yml
     with:
         ISSUE_NUMBER: ${{ needs.evaluate_pr.outputs.CLEAN_ISSUE_NUMBER }}
-        CURRENT_COLUMN_NAME: 'In Progress'
-        COLUMN_NAME: 'Needs Review'
+        CURRENT_COLUMN_NAME: ${{ needs.evaluate_pr.outputs.SOURCE_COLUMNS }}
+        COLUMN_NAME: ${{ needs.evaluate_pr.outputs.TARGET_COLUMN }}
         REPO_NODE_ID: ${{ needs.evaluate_pr.outputs.REPO_NODE_ID }}
     secrets:
         PAT: ${{ secrets.T8DDY_PROJECTS }}
 
-  # For a PR event move the card to In Review if a review is requested
-  move_card_to_In_Review:
-    needs: [evaluate_pr]
-    if: ${{ needs.evaluate_pr.outputs.NUMBER_IS_SET == 'true'  && github.event.action == 'review_requested' }}
-    uses: ./.github/workflows/pr_event_moves_card.yml
-    with:
-        ISSUE_NUMBER: ${{ needs.evaluate_pr.outputs.CLEAN_ISSUE_NUMBER }}
-        CURRENT_COLUMN_NAME: 'Needs Review'
-        COLUMN_NAME: 'In Review'
-        REPO_NODE_ID: ${{ needs.evaluate_pr.outputs.REPO_NODE_ID }}
-    secrets:
-        PAT: ${{ secrets.T8DDY_PROJECTS }}
-
-  # For a PR event move the card back to Needs Review if a review is removed
-  move_card_back_to_Needs_Review:
-    needs: [evaluate_pr]
-    if: ${{ needs.evaluate_pr.outputs.NUMBER_IS_SET == 'true'  && github.event.action == 'review_request_removed' }}
-    uses: ./.github/workflows/pr_event_moves_card.yml
-    with:
-        ISSUE_NUMBER: ${{ needs.evaluate_pr.outputs.CLEAN_ISSUE_NUMBER }}
-        CURRENT_COLUMN_NAME: 'In Review'
-        COLUMN_NAME: 'Needs Review'
-        REPO_NODE_ID: ${{ needs.evaluate_pr.outputs.REPO_NODE_ID }}
-    secrets:
-        PAT: ${{ secrets.T8DDY_PROJECTS }}
-
-  # For a PR event move the card back to In Progress if the PR is closed and not merged
-  move_card_back_to_In_Progress:
-    needs: [evaluate_pr]
-    if: ${{ needs.evaluate_pr.outputs.NUMBER_IS_SET == 'true'  && github.event.action == 'closed' && github.event.pull_request.merged == false }}
-    uses: ./.github/workflows/pr_event_moves_card.yml
-    with:
-        ISSUE_NUMBER: ${{ needs.evaluate_pr.outputs.CLEAN_ISSUE_NUMBER }}
-        CURRENT_COLUMN_NAME: 'Needs Review'
-        COLUMN_NAME: 'In Progress'
-        REPO_NODE_ID: ${{ needs.evaluate_pr.outputs.REPO_NODE_ID }}
-    secrets:
-        PAT: ${{ secrets.T8DDY_PROJECTS }}
-
-  # For a PR event where no issue is linked, open a new issue and add "Closes #ISSUE_NUMBER" to the PR body
+  # For a PR event where no issue is linked, open a new issue and add "Closes #ISSUE_NUMBER" to the PR body.
+  # Closing a PR does not create an issue.
   open_issue_for_quick_pr:
     needs: [evaluate_pr]
-    if: ${{ github.event_name == 'pull_request' && needs.evaluate_pr.outputs.NUMBER_IS_SET == 'false' }}
+    if: ${{ github.event_name == 'pull_request_target' && needs.evaluate_pr.outputs.NUMBER_IS_SET == 'false' && github.event.action != 'closed' }}
     uses: ./.github/workflows/quick_pr.yml
     with:
         DEFAULT_PROJECT: "t8code's Issue Landing page"
     secrets:
         PAT: ${{ secrets.T8DDY_PROJECTS }}
 
-  # After the issue has been created by open_issue_for_quick_pr, move the card to Needs Review
-  move_quick_pr_issue_to_Needs_Review:
+  # After the issue has been created by open_issue_for_quick_pr, move its card to the column that matches
+  # the current state of the PR. The new card has no column yet, so it is moved regardless of its current column.
+  move_quick_pr_issue_card:
     needs: [open_issue_for_quick_pr, evaluate_pr]
+    if: ${{ needs.evaluate_pr.outputs.TARGET_COLUMN != '' }}
     uses: ./.github/workflows/pr_event_moves_card.yml
-    if: ${{ !github.event.pull_request.draft }}
     with:
         ISSUE_NUMBER: ${{ needs.open_issue_for_quick_pr.outputs.ISSUE_NUMBER }}
         CURRENT_COLUMN_NAME: 'IGNORE'
-        COLUMN_NAME: 'Needs Review'
-        REPO_NODE_ID: ${{ needs.evaluate_pr.outputs.REPO_NODE_ID }}
-    secrets:
-        PAT: ${{ secrets.T8DDY_PROJECTS }}
-
-   # After the issue has been created by open_issue_for_quick_pr, move the card to In Progress. The triggering PR is a draft PR,
-   # therefore we don't want to move the card to Needs Review.
-  move_quick_draft_pr_issue_to_In_Progress:
-    needs: [open_issue_for_quick_pr, evaluate_pr]
-    uses: ./.github/workflows/pr_event_moves_card.yml
-    if: ${{ github.event.pull_request.draft }}
-    with:
-        ISSUE_NUMBER: ${{ needs.open_issue_for_quick_pr.outputs.ISSUE_NUMBER }}
-        CURRENT_COLUMN_NAME: 'IGNORE'
-        COLUMN_NAME: 'In Progress'
+        COLUMN_NAME: ${{ needs.evaluate_pr.outputs.TARGET_COLUMN }}
         REPO_NODE_ID: ${{ needs.evaluate_pr.outputs.REPO_NODE_ID }}
     secrets:
         PAT: ${{ secrets.T8DDY_PROJECTS }}

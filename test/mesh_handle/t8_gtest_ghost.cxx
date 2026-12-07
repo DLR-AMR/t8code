@@ -26,20 +26,23 @@ along with t8code; if not, write to the Free Software Foundation, Inc.,
  */
 
 #include <gtest/gtest.h>
-#include <test/t8_gtest_macros.hxx>
+#include <t8_gtest_macros.hxx>
 #include <t8.h>
 
 #include <mesh_handle/mesh.hxx>
-#include <mesh_handle/competences.hxx>
+#include <mesh_handle/competences/cache_element_competences.hxx>
 #include <mesh_handle/competence_pack.hxx>
 #include <mesh_handle/constructor_wrappers.hxx>
+#include "t8_gtest_common.hxx"
 #include <t8_cmesh/t8_cmesh.h>
 #include <t8_cmesh/t8_cmesh_examples.h>
 #include <t8_forest/t8_forest_general.h>
 #include <t8_forest/t8_forest_balance.h>
-#include <t8_forest/t8_forest_ghost.h>
+#include <t8_forest/t8_forest_ghost/t8_forest_ghost.h>
 #include <t8_schemes/t8_default/t8_default.hxx>
+#include <t8_forest/t8_forest_subelement.hxx>
 #include <vector>
+#include <algorithm>
 
 /** Parametrized test fixture for the ghost tests. */
 struct t8_mesh_ghost_test: public testing::TestWithParam<std::tuple<t8_eclass_t, int>>
@@ -59,33 +62,43 @@ struct t8_mesh_ghost_test: public testing::TestWithParam<std::tuple<t8_eclass_t,
 /** Check the implementation of ghosts and all functions accessible by ghosts. */
 TEST_P (t8_mesh_ghost_test, check_ghosts)
 {
-  using mesh_class = t8_mesh_handle::mesh<t8_mesh_handle::all_cache_competences>;
-  auto mesh = t8_mesh_handle::handle_hypercube_uniform_default<mesh_class> (eclass, level, sc_MPI_COMM_WORLD, true,
-                                                                            false, false);
+  using mesh_class = t8_mesh_handle::mesh<t8_mesh_handle::all_cache_element_competences>;
+  auto mesh
+    = t8_mesh_handle::handle_hypercube_uniform_default<mesh_class> (eclass, level, sc_MPI_COMM_WORLD, false, false);
 
   EXPECT_EQ (mesh->get_num_ghosts (), 0);
   mesh->set_ghost ();
   mesh->commit ();
-  EXPECT_EQ (mesh->get_num_ghosts (), t8_forest_get_num_ghosts (mesh->get_forest ()));
-  if ((mesh->get_dimension () > 1) && (mesh->get_num_local_elements () > 1)) {
-    // Ensure that we actually have ghost elements in this test.
-    EXPECT_GT (mesh->get_num_ghosts (), 0);
-  }
-  else {
-    GTEST_SKIP () << "Skipping test as no ghost elements are created for 1D or single element meshes.";
-  }
 
-  // Check functions for ghost elements.
+  // Test does not make sense without ghosts. Also ensure that we have at least one element per process.
+  int mpisize;
+  int mpiret = sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &mpisize);
+  SC_CHECK_MPI (mpiret);
+  if (!(mpisize > 1) || !(mesh->get_dimension () > 1) || (mesh->get_num_global_elements () < mpisize)) {
+    GTEST_SKIP () << "Skipping test as no ghost elements are created.";
+  }
+  // Ensure that we actually test with ghost elements.
   const t8_locidx_t num_local_elements = mesh->get_num_local_elements ();
   const t8_locidx_t num_ghost_elements = mesh->get_num_ghosts ();
+  ASSERT_GT (num_ghost_elements, 0);
+  EXPECT_EQ (num_ghost_elements, t8_forest_get_num_ghosts (mesh->get_forest ()));
+
+  // Check functions for ghost elements.
+
   for (t8_locidx_t ighost = num_local_elements; ighost < num_local_elements + num_ghost_elements; ++ighost) {
     EXPECT_EQ (ighost, (*mesh)[ighost].get_element_handle_id ());
     EXPECT_TRUE ((*mesh)[ighost].is_ghost_element ());
+    EXPECT_TRUE ((*mesh)[ighost].is_equal ((*mesh)[ighost]));
     EXPECT_EQ (level, (*mesh)[ighost].get_level ());
     EXPECT_LE (0, (*mesh)[ighost].get_num_faces ());
     EXPECT_LE (0, (*mesh)[ighost].get_num_vertices ());
     EXPECT_LE (0, (*mesh)[ighost].get_volume ());
     EXPECT_LE (0, (*mesh)[ighost].get_diameter ());
+    t8_3D_vec reference_coordinates = { 0.2, 0.3, 1 };
+    auto coarse_ref_coords = (*mesh)[ighost].get_reference_coordinates (reference_coordinates);
+    for (const auto& coordinate : coarse_ref_coords) {
+      EXPECT_TRUE (coordinate >= 0.0 && coordinate <= 1.0);
+    }
     for (const auto& coordinate : (*mesh)[ighost].get_centroid ()) {
       EXPECT_TRUE (coordinate >= 0.0 && coordinate <= 1.0);
     }
@@ -102,6 +115,9 @@ TEST_P (t8_mesh_ghost_test, check_ghosts)
     for (const auto& coordinate : (*mesh)[ighost].get_face_normal (0)) {
       EXPECT_TRUE (coordinate >= -1 && coordinate <= 1);
     }
+    EXPECT_LT (0, (*mesh)[ighost].get_num_vertices_of_face (0));
+    EXPECT_LE (0, (*mesh)[ighost].face_vertex_to_element_vertex (0, 0));
+    EXPECT_GE ((*mesh)[ighost].get_face_orientation (0), 0);
     // Check exemplary that caches work for ghost elements.
     EXPECT_TRUE ((*mesh)[ighost].volume_cache_filled ());
     EXPECT_LE (0, (*mesh)[ighost].get_volume ());
@@ -112,15 +128,13 @@ TEST_P (t8_mesh_ghost_test, check_ghosts)
 TEST_P (t8_mesh_ghost_test, compare_neighbors_to_forest)
 {
   const t8_scheme* scheme = t8_scheme_new_default ();
-  t8_forest_t forest = t8_forest_new_uniform (t8_cmesh_new_hypercube (eclass, sc_MPI_COMM_WORLD, 0, 1, 0), scheme,
-                                              level, 1, sc_MPI_COMM_WORLD);
+  t8_cmesh_t cmesh;
+  t8_cmesh_init (&cmesh);
+  t8_cmesh_new_hypercube (&cmesh, eclass, sc_MPI_COMM_WORLD, 0, 1, 0);
+  t8_forest_t forest = t8_forest_new_uniform (cmesh, scheme, level, 1, sc_MPI_COMM_WORLD);
 
   const t8_mesh_handle::mesh<> mesh (forest);
   EXPECT_EQ (mesh.get_num_ghosts (), t8_forest_get_num_ghosts (forest));
-  if ((mesh.get_dimension () > 1) && (mesh.get_num_local_elements () > 1)) {
-    // Ensure that we have ghost elements in this test.
-    EXPECT_GT (mesh.get_num_ghosts (), 0);
-  }
 
   // Iterate over the elements of the forest and of the mesh handle simultaneously and compare results.
   auto mesh_iterator = mesh.cbegin ();
@@ -168,6 +182,38 @@ TEST_P (t8_mesh_ghost_test, compare_neighbors_to_forest)
   }
 }
 
+/** Check the conformity check of the elements and the mesh. The mesh version is compared to the forest. */
+TEST_P (t8_mesh_ghost_test, test_is_conformal)
+{
+  using mesh_class = t8_mesh_handle::mesh<t8_mesh_handle::all_cache_element_competences>;
+  auto mesh = t8_mesh_handle::handle_hypercube_uniform_default<mesh_class> (eclass, level, sc_MPI_COMM_WORLD, true);
+
+  /* A uniform mesh is always conformal. After this, the neighbor cache is also filled. */
+  EXPECT_TRUE (mesh->is_conformal ());
+  for (const auto& element : *mesh) {
+    EXPECT_FALSE (element.has_hanging_node ());
+    for (int iface = 0; iface < element.get_num_faces (); ++iface) {
+      EXPECT_TRUE (element.neighbor_cache_filled (iface));
+    }
+  }
+
+  /* Refining every second element should create hanging nodes (except 0D and 1D, where each face has at most one point). */
+  mesh->set_adapt (adapt_callback_refine_second<mesh_class>);
+  mesh->set_ghost ();
+  mesh->commit ();
+  EXPECT_EQ (mesh->is_conformal (), t8_forest_is_conforming (mesh->get_forest ()));
+  if (mesh->get_dimension () > 1) {
+    EXPECT_FALSE (mesh->is_conformal ());
+    const bool any_element_not_conformal
+      = std::any_of (mesh->cbegin (), mesh->cend (), [] (const auto& element) { return element.has_hanging_node (); });
+    int local = any_element_not_conformal ? 1 : 0;
+    int global = 0;
+    const int mpiret = sc_MPI_Allreduce (&local, &global, 1, sc_MPI_INT, sc_MPI_LOR, sc_MPI_COMM_WORLD);
+    SC_CHECK_MPI (mpiret);
+    EXPECT_TRUE (global != 0);
+  }
+}
+
 /** Child of \ref t8_mesh_handle::cache_neighbors that allows to modify the cache variables for test purposes. */
 template <typename TUnderlying>
 struct cache_neighbors_overwrite: public t8_mesh_handle::cache_neighbors<TUnderlying>
@@ -186,16 +232,16 @@ struct cache_neighbors_overwrite: public t8_mesh_handle::cache_neighbors<TUnderl
   }
 };
 
-/** Use child of \ref t8_mesh_handle::cache_neighbors to check that the cache is actually set 
- * and accessed correctly. This is done by modifying the cache variables to a unrealistic values and 
+/** Use child of \ref t8_mesh_handle::cache_neighbors to check that the cache is actually set
+ * and accessed correctly. This is done by modifying the cache variables to a unrealistic values and
  * checking that the functionality actually outputs this unrealistic value.
  */
 TEST_P (t8_mesh_ghost_test, cache_neighbors)
 {
-  using mesh_class = t8_mesh_handle::mesh<t8_mesh_handle::competence_pack<cache_neighbors_overwrite>>;
+  using mesh_class = t8_mesh_handle::mesh<t8_mesh_handle::element_competence_pack<cache_neighbors_overwrite>>;
   using element_class = typename mesh_class::element_class;
-  const auto mesh = t8_mesh_handle::handle_hypercube_uniform_default<const mesh_class> (
-    eclass, level, sc_MPI_COMM_WORLD, true, true, false);
+  const auto mesh = t8_mesh_handle::handle_hypercube_uniform_default<const mesh_class> (eclass, level,
+                                                                                        sc_MPI_COMM_WORLD, true, false);
   EXPECT_TRUE (element_class::has_face_neighbor_cache ());
 
   if (mesh->get_num_local_elements () == 0) {

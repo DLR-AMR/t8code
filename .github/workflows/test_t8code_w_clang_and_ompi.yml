@@ -66,7 +66,7 @@ jobs:
   #
   # Part 1: Preparation and sanity checks
   # -------------------------------------
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 0
     - name: Show Clang version
@@ -153,6 +153,8 @@ jobs:
     - name: tests (if MPI is disabled)
       run: cd build && ctest $MAKEFLAGS
       if: ${{ inputs.MPI == 'OFF' }}
+    - name: post-install tests
+      run: cd build && ninja post_install_tests
     # On failure, upload logs
     - name: OnFailUploadLog
       if: failure()

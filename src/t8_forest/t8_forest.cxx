@@ -26,16 +26,16 @@
 
 #include <sc_statistics.h>
 #include <t8_helper_functions/t8_refcount.h>
-#include <t8_types/t8_vec.h>
+#include <t8_vector/t8_vec.h>
+#include <t8_vector/t8_vec.hxx>
 #include <t8_forest/t8_forest_general.h>
 #include <t8_forest/t8_forest_geometrical.h>
 #include <t8_forest/t8_forest_types.h>
 #include <t8_forest/t8_forest_partition.h>
 #include <t8_forest/t8_forest_private.h>
-#include <t8_forest/t8_forest_ghost.h>
+#include <t8_forest/t8_forest_ghost/t8_forest_ghost.h>
 #include <t8_forest/t8_forest_balance.h>
 #include <t8_forest/t8_forest_iterate.h>
-#include <t8_forest/t8_forest_ghost.h>
 #include <t8_schemes/t8_scheme.hxx>
 #include <t8_cmesh/t8_cmesh_internal/t8_cmesh_trees.h>
 #include <t8_cmesh/t8_cmesh_internal/t8_cmesh_offset.h>
@@ -44,13 +44,17 @@
 #include <t8_forest/t8_forest_adapt.h>
 #include <t8_vtk/t8_vtk_writer.h>
 #include <t8_geometry/t8_geometry_base.hxx>
+#include <t8_forest/t8_forest_ghost/t8_forest_ghost_definition_base.hxx>
+#include <t8_forest/t8_forest_ghost/t8_forest_ghost_implementations/t8_forest_ghost_definition_face.hxx>
 #if T8_ENABLE_DEBUG
 #include <t8_geometry/t8_geometry_implementations/t8_geometry_linear.h>
 #include <t8_geometry/t8_geometry_implementations/t8_geometry_linear_axis_aligned.h>
+#include <t8_schemes/t8_subelement/t8_subelement.hxx>
 #endif
 #include <t8_data/t8_element_array_iterator.hxx>
 
 #include <algorithm>
+#include <span>
 #include <vector>
 
 /* We want to export the whole implementation to be callable from "C" */
@@ -514,6 +518,33 @@ t8_forest_element_centroid (t8_forest_t forest, t8_locidx_t ltreeid, const t8_el
                                      coordinates);
 }
 
+/* Compute the center of mass of an element. We can use the element reference
+ * coordinates of the centroid.*/
+void
+t8_forest_element_linear_centroid (const t8_forest_t forest, const t8_locidx_t ltreeid, const t8_element_t *element,
+                                   double *coordinates_c)
+{
+  T8_ASSERT (t8_forest_is_committed (forest));
+  const t8_scheme *scheme = t8_forest_get_scheme (forest);
+  const t8_eclass_t tree_class = t8_forest_get_tree_class (forest, ltreeid);
+  std::span<double, 3> coordinates = std::span<double, 3> (coordinates_c, 3);
+  std::fill (coordinates.begin (), coordinates.end (), 0);
+
+  /* Get the tree's eclass and scheme. */
+  T8_ASSERT (scheme->element_is_valid (tree_class, element));
+
+  /* Get the element class and calculate the centroid using its corners. The centroid is
+    the sum of all corner coordinates divided by the number of corners. */
+  const t8_element_shape_t element_shape = scheme->element_get_shape (tree_class, element);
+  const int num_corners = t8_eclass_num_vertices[element_shape];
+  std::array<double, 3> corner {};
+  for (int icorner = 0; icorner < num_corners; ++icorner) {
+    t8_forest_element_coordinate (forest, ltreeid, element, icorner, corner.data ());
+    t8_axpy (corner.data (), coordinates.data (), 1);
+  }
+  t8_ax (coordinates.data (), 1.0 / num_corners);
+}
+
 /* Compute the length of the line from one corner to a second corner in an element */
 static double
 t8_forest_element_line_length (t8_forest_t forest, t8_locidx_t ltreeid, const t8_element_t *element, int corner_a,
@@ -874,52 +905,6 @@ t8_forest_element_face_centroid (t8_forest_t forest, t8_locidx_t ltreeid, const 
   }
 }
 
-#if T8_ENABLE_DEBUG
-/* Test whether four given points in 3D are coplanar up to a given tolerance.
- */
-static int
-t8_four_points_coplanar (const double p_0[3], const double p_1[3], const double p_2[3], const double p_3[3],
-                         const double tolerance)
-{
-  /* Let p0, p1, p2, p3 be the four points.
-   * The four points are coplanar if the normal vectors to the triangles
-   * p0, p1, p2 and p0, p2, p3 are pointing in the same direction.
-   *
-   * We build the vectors A = p1 - p0, B = p2 - p0 and C = p3 - p0.
-   * The normal vectors to the triangles are n1 = A x B and n2 = A x C.
-   * These are pointing in the same direction if their cross product is 0.
-   * Hence we check if || n1 x n2 || < tolerance. */
-
-  /* A = p1 - p0 */
-  double A[3];
-  t8_axpyz (p_0, p_1, A, -1);
-
-  /* B = p2 - p0 */
-  double B[3];
-  t8_axpyz (p_0, p_2, B, -1);
-
-  /* C = p3 - p0 */
-  double C[3];
-  t8_axpyz (p_0, p_3, C, -1);
-
-  /* n1 = A x B */
-  double A_cross_B[3];
-  t8_cross_3D (A, B, A_cross_B);
-
-  /* n2 = A x C */
-  double A_cross_C[3];
-  t8_cross_3D (A, C, A_cross_C);
-
-  /* n1 x n2 */
-  double n1_cross_n2[3];
-  t8_cross_3D (A_cross_B, A_cross_C, n1_cross_n2);
-
-  /* || n1 x n2 || */
-  const double norm = t8_norm (n1_cross_n2);
-  return norm < tolerance;
-}
-#endif
-
 void
 t8_forest_element_face_normal (t8_forest_t forest, t8_locidx_t ltreeid, const t8_element_t *element, int face,
                                double normal[3])
@@ -987,7 +972,7 @@ t8_forest_element_face_normal (t8_forest_t forest, t8_locidx_t ltreeid, const t8
     t8_forest_element_coordinate (forest, ltreeid, element, corner_a, vertex_a);
     t8_forest_element_coordinate (forest, ltreeid, element, corner_b, vertex_b);
     /* Compute the center */
-    t8_forest_element_centroid (forest, ltreeid, element, center);
+    t8_forest_element_linear_centroid (forest, ltreeid, element, center);
 
     /* Compute the difference with V_a.
        * Compute the dot products */
@@ -1034,13 +1019,13 @@ t8_forest_element_face_normal (t8_forest_t forest, t8_locidx_t ltreeid, const t8
 #if T8_ENABLE_DEBUG
     /* Issue a warning if the points of the quad do not lie in the same plane */
     {
-      double p_0[3], p_1[3], p_2[3], p_3[3];
+      t8_3D_vec points[4];
       /* Compute the vertex coordinates of the quad */
-      t8_forest_element_coordinate (forest, ltreeid, element, 0, p_0);
-      t8_forest_element_coordinate (forest, ltreeid, element, 1, p_1);
-      t8_forest_element_coordinate (forest, ltreeid, element, 2, p_2);
-      t8_forest_element_coordinate (forest, ltreeid, element, 3, p_3);
-      if (!t8_four_points_coplanar (p_0, p_1, p_2, p_3, 1e-16)) {
+      for (int ipoint = 0; ipoint < 4; ipoint++) {
+        const int corner = scheme->element_get_face_corner (tree_class, element, face, ipoint);
+        t8_forest_element_coordinate (forest, ltreeid, element, corner, points[ipoint].data ());
+      }
+      if (!t8_four_points_coplanar (points[0], points[1], points[2], points[3], T8_PRECISION_SQRT_EPS)) {
         t8_debugf ("WARNING: Computing normal to a quad that is not coplanar. This computation will be inaccurate.\n");
       }
     }
@@ -1069,7 +1054,7 @@ t8_forest_element_face_normal (t8_forest_t forest, t8_locidx_t ltreeid, const t8
     norm = t8_norm (normal);
     T8_ASSERT (norm > 1e-14);
     /* Compute the coordinates of the center of the element */
-    t8_forest_element_centroid (forest, ltreeid, element, center);
+    t8_forest_element_linear_centroid (forest, ltreeid, element, center);
     /* Compute center = center - vertex_0 */
     t8_axpy (corner_vertices[0], center, -1);
     /* Compute the dot-product of normal and center */
@@ -1614,7 +1599,7 @@ t8_forest_leaf_face_orientation (t8_forest_t forest, const t8_locidx_t ltreeid, 
 /** Internal data used for t8_forest_leaf_face_neighbors_iterate
  * to buffer face neighbor information during leaf face neighbor search
  * \ref t8_forest_leaf_face_neighbors_ext
- * 
+ *
  * Given an element and a face, the search iterates through all leaves
  * at that face and stores their information in this buffer.
  * After the search the entries of the buffer are used and the
@@ -1672,10 +1657,10 @@ t8_forest_leaf_face_neighbors_iterate (const t8_forest_t forest, const t8_locidx
   return 1;
 }
 
-/** 
+/**
  * Set the proper return values of the leaf face neighbor computation
  * in case that no neighbors are found.
- * 
+ *
  * \param [out]   pneighbor_leaves If not NULL, will be set to NULL.
  * \param [out]   dual_faces Will be set to NULL.
  * \param [out]   num_neighbors Will be set to 0.
@@ -1829,8 +1814,6 @@ t8_forest_leaf_face_neighbors_ext (const t8_forest_t forest, const t8_locidx_t l
     }
   }
 
-  struct t8_lfn_user_data user_data;
-
   // Now we iterate over the leaf arrays of the neighbor tree
   // or neighbor ghost tree and find all leaf face neighbors of the element.
   *num_neighbors = 0;
@@ -1847,12 +1830,13 @@ t8_forest_leaf_face_neighbors_ext (const t8_forest_t forest, const t8_locidx_t l
   *pelement_indices = NULL;
   *dual_faces = NULL;
   for (auto &leaf_array : leaf_arrays) {
+    struct t8_lfn_user_data user_data;
     auto &tree_leaves = leaf_array->first;
     const bool leaf_array_is_ghost = leaf_array->second;
     T8_ASSERT (tree_leaves != NULL);
     const t8_element_t *first_descendant;
     /*
-    * Compute the index of the first leaf in tree_leaves that is an ancestor or descendant of 
+    * Compute the index of the first leaf in tree_leaves that is an ancestor or descendant of
     * the same_level_neighbor (might be the neighbor itself).
     * Such an element might not exist in which case there are no neighbors in this tree_leaves
     * array.
@@ -1896,7 +1880,7 @@ t8_forest_leaf_face_neighbors_ext (const t8_forest_t forest, const t8_locidx_t l
       else {
         /* We need to compute the first element that is not longer contained in the same_level_neighbor.
          * To do so, we compute the successor of the same_level_neighbor and do
-         * an upper search for it in the leaf array. 
+         * an upper search for it in the leaf array.
          * The found element (if existing) is the first leaf that is not a descendant of same_level_neighbor. */
         /* The successor might not exist because the same level neighbor is the last
          * element of its level in the tree.
@@ -1961,20 +1945,17 @@ t8_forest_leaf_face_neighbors_ext (const t8_forest_t forest, const t8_locidx_t l
           *pneighbor_leaves = T8_REALLOC (*pneighbor_leaves, const t8_element_t *, total_num_neighbors);
           T8_ASSERT (*pneighbor_leaves != NULL);
           // Copy the pointers to pneighbor_leaves
-          for (t8_locidx_t ielem = 0; ielem < num_neighbors_current_tree; ++ielem) {
-            (*pneighbor_leaves)[ielem] = user_data.neighbors.data ()[*num_neighbors + ielem];
-          }
+          std::copy_n (user_data.neighbors.begin (), num_neighbors_current_tree, *pneighbor_leaves + *num_neighbors);
         }
         // Copy element indices
         *pelement_indices = T8_REALLOC (*pelement_indices, t8_locidx_t, total_num_neighbors);
         T8_ASSERT (*pelement_indices != NULL);
-        memcpy (*pelement_indices + *num_neighbors, user_data.element_indices.data () + *num_neighbors,
-                num_neighbors_current_tree * sizeof (t8_locidx_t));
+        std::copy_n (user_data.element_indices.begin (), num_neighbors_current_tree,
+                     *pelement_indices + *num_neighbors);
         // Copy dual face
         *dual_faces = T8_REALLOC (*dual_faces, int, total_num_neighbors);
         T8_ASSERT (*dual_faces != NULL);
-        memcpy (*dual_faces + *num_neighbors, user_data.dual_faces.data () + *num_neighbors,
-                num_neighbors_current_tree * sizeof (int));
+        std::copy_n (user_data.dual_faces.begin (), num_neighbors_current_tree, *dual_faces + *num_neighbors);
         *num_neighbors = total_num_neighbors;
       }
     }  // End if neighbors exist (first_leaf_index > 0)
@@ -2076,6 +2057,60 @@ t8_forest_same_level_leaf_face_neighbor_index (const t8_forest_t forest, const t
   return neigh_index;
 }
 
+int
+t8_forest_leaf_neighbor_subface (t8_forest_t forest, t8_locidx_t ltreeid, const t8_element_t *leaf, int face,
+                                 t8_eclass_t neighbor_tree_class, const t8_element_t *neighbor_leaf, int neighbor_face)
+{
+
+  t8_scheme const *scheme = t8_forest_get_scheme (forest);
+
+#if T8_ENABLE_DEBUG
+  // Sanity check: Ensure neighbor leaf is one level coarser than leaf.
+  const t8_eclass_t tree_class = t8_forest_get_tree_class (forest, ltreeid);
+  const int leaf_level = scheme->element_get_level (tree_class, leaf);
+  const int neighbor_leaf_level = scheme->element_get_level (neighbor_tree_class, neighbor_leaf);
+  T8_ASSERTF (leaf_level == neighbor_leaf_level + 1,
+              "t8_forest_leaf_neighbor_subface requires leaf neighbor to be one level coarser!\n");
+#endif
+
+  // Determine the virtual face neighbor of leaf along face.
+  // Note 1: Since neighbor leaf is one level coarser, the virtual neighbor is a direct child of neighbor_leaf.
+  // Note 2: The virtual neighbor is required because the subface ID is defined to use the same ordering
+  //         as the leaf neighbor's children at the considered face.
+  t8_element_t *target_virtual_face_neighbor = nullptr;
+  scheme->element_new (neighbor_tree_class, 1, &target_virtual_face_neighbor);
+  t8_forest_element_face_neighbor (forest, ltreeid, leaf, target_virtual_face_neighbor, neighbor_tree_class, face,
+                                   nullptr);
+
+  int const num_neighbor_face_children
+    = scheme->element_get_num_face_children (neighbor_tree_class, neighbor_leaf, neighbor_face);
+
+  // Determine the neighbor_leaf's children at neighbor_face (i.e., at the dual face of face).
+  // Note: The array neigh_children_at_face is statically allocated with the maximum size T8_ECLASS_MAX_FACE_CHILDREN,
+  //       but we will only fill it with the actually required number num_neighbor_face_children
+  //       (since this allocation is dynamic anyway).
+  std::array<t8_element_t *, T8_ECLASS_MAX_FACE_CHILDREN>
+    neigh_children_at_face;  // assumes the forest is (locally) 2:1 balanced
+  scheme->element_new (neighbor_tree_class, num_neighbor_face_children, neigh_children_at_face.begin ());
+  scheme->element_get_children_at_face (neighbor_tree_class, neighbor_leaf, neighbor_face,
+                                        neigh_children_at_face.begin (), num_neighbor_face_children, nullptr);
+
+  // Find out which entry of neigh_children_at_face is equal to target_virtual_face_neighbor.
+  auto search_end_it = neigh_children_at_face.begin () + num_neighbor_face_children;
+  auto iter = std::find_if (neigh_children_at_face.begin (), search_end_it, [&] (t8_element *candidate) -> bool {
+    return scheme->element_compare (neighbor_tree_class, target_virtual_face_neighbor, candidate) == 0;
+  });
+  T8_ASSERT (iter != search_end_it);  // make sure target_virtual_face_neighbor was found
+
+  // Extract the neighbor leaf's subface ID, i.e., the local child index (at the face).
+  int neighbor_subface_index = iter - neigh_children_at_face.begin ();
+
+  // Free memory and return subface index.
+  scheme->element_destroy (neighbor_tree_class, num_neighbor_face_children, neigh_children_at_face.begin ());
+  scheme->element_destroy (neighbor_tree_class, 1, &target_virtual_face_neighbor);
+  return neighbor_subface_index;
+}
+
 void
 t8_forest_print_all_leaf_neighbors (t8_forest_t forest)
 {
@@ -2148,6 +2183,8 @@ t8_forest_element_is_leaf (const t8_forest_t forest, const t8_element_t *element
 {
   bool check_ghost = false;
   T8_ASSERT (t8_forest_tree_is_local (forest, local_tree));
+  T8_ASSERT (element != NULL);
+
   return t8_forest_element_is_leaf_or_ghost (forest, element, local_tree, check_ghost);
 }
 
@@ -2176,6 +2213,75 @@ t8_forest_element_is_leaf_or_ghost (const t8_forest_t forest, const t8_element_t
   // Search for the element in the array, return true if it was found,
   // false if not.
   return t8_element_array_find (elements, element) >= 0;
+}
+
+int
+t8_forest_leaf_is_boundary (const t8_forest_t forest, const t8_locidx_t local_tree, const t8_element_t *leaf,
+                            const int face)
+{
+  T8_ASSERT (t8_forest_is_committed (forest));
+  T8_ASSERT (t8_forest_element_is_leaf (forest, leaf, local_tree));
+  T8_ASSERT (leaf != NULL);
+
+  const t8_eclass_t tree_class = t8_forest_get_tree_class (forest, local_tree);
+  const t8_scheme_c *scheme = t8_forest_get_scheme (forest);
+
+  /* Check whether this leaf is at the boundary of its tree. */
+  const int is_root_boundary = scheme->element_is_root_boundary (tree_class, leaf, face);
+
+  if (is_root_boundary) {
+    /* This leaf is at a tree's boundary.
+     * If the respective tree face is at the domain boundary,
+     * then the element is as well.
+     * If the tree face is not at the domain boundary, the element's face
+     * could still be at an inner boundary. */
+    const int cmesh_face = scheme->element_get_tree_face (tree_class, leaf, face);
+    const t8_cmesh_t cmesh = t8_forest_get_cmesh (forest);
+    const t8_locidx_t cmesh_local_tree = t8_forest_ltreeid_to_cmesh_ltreeid (forest, local_tree);
+    const int tree_boundary = t8_cmesh_tree_face_is_boundary (cmesh, cmesh_local_tree, cmesh_face);
+    if (tree_boundary) {
+      return 1;
+    }
+  }
+
+  /* This leaf is not at the tree's boundary.
+    * If the forest has holes, we need to check whether this leaf is at an internal boundary.*/
+
+  if (!forest->incomplete_trees) {
+    /* The forest has no holes, thus the leaf cannot be a boundary leaf. */
+    return 0;
+  }
+
+  /*
+   * The remaining code handles the case that the forest has holes and the element may thus
+   * be an inner boundary.
+   * This case is not yet support due to issue #825. Hence, we currently abort.
+   * Once the issue is resolved, the abort message can be removed and the code should work.
+   * */
+
+  SC_ABORT ("This forest has holes and a computation of boundary elements is not supported. Once "
+            "https://github.com/DLR-AMR/t8code/issues/825 is resolved, the function will be available.\n");
+
+  /* we need to compute the face neighbors to know whether the element is a boundary element. */
+  int num_neighbors;
+  const t8_element_t **neighbor_leaves;
+  t8_locidx_t *pelement_indices;
+  t8_eclass_t neighbor_eclass;
+  /* The forest has holes, the leaf could lie inside a tree but its neighbor was deleted. */
+  t8_forest_leaf_face_neighbors (forest, local_tree, leaf, &neighbor_leaves, face, NULL, &num_neighbors,
+                                 &pelement_indices, &neighbor_eclass);
+
+  if (num_neighbors == 0) {
+    /* The element has no neighbors, it is a boundary element. */
+    return 1;
+  }
+  else {
+    /* If neighbors were found, these arrays were allocated and need clean-up. */
+    T8_FREE (neighbor_leaves);
+    T8_FREE (pelement_indices);
+    /* This leaf is not a boundary leaf. */
+    return 0;
+  }
 }
 
 /* Check if an element is owned by a specific rank */
@@ -2919,6 +3025,14 @@ t8_forest_is_committed (const t8_forest_t forest)
   return forest != nullptr && t8_refcount_is_active (&forest->rc) && forest->committed;
 }
 
+int
+t8_forest_has_incomplete_trees (const t8_forest_t forest)
+{
+  T8_ASSERT (t8_forest_is_committed (forest));
+  T8_ASSERT (forest->incomplete_trees == 0 || forest->incomplete_trees == 1);
+  return forest->incomplete_trees;
+}
+
 static void
 t8_forest_set_mpicomm (t8_forest_t forest, sc_MPI_Comm mpicomm, int do_dup)
 {
@@ -3008,6 +3122,13 @@ t8_forest_set_copy (t8_forest_t forest, const t8_forest_t set_from)
   forest->set_for_coarsening = -1;
 }
 
+t8_forest_t
+t8_forest_get_set_from (const t8_forest_t forest)
+{
+  T8_ASSERT (t8_forest_is_initialized (forest));
+  return forest->set_from;
+}
+
 void
 t8_forest_set_partition (t8_forest_t forest, const t8_forest_t set_from, int set_for_coarsening)
 {
@@ -3032,6 +3153,30 @@ t8_forest_set_partition (t8_forest_t forest, const t8_forest_t set_from, int set
   else {
     forest->from_method |= T8_FOREST_FROM_PARTITION;
   }
+}
+
+int
+t8_forest_partition_is_set (const t8_forest_t forest, int *set_for_coarsening)
+{
+  T8_ASSERT (t8_forest_is_initialized (forest));
+  const int partition_is_set = (forest->from_method & T8_FOREST_FROM_PARTITION) != 0;
+  if (set_for_coarsening != NULL) {
+    *set_for_coarsening = partition_is_set ? forest->set_for_coarsening : 0;
+  }
+  return partition_is_set;
+}
+
+void
+t8_forest_unset_partition (t8_forest_t forest)
+{
+  T8_ASSERT (t8_forest_is_initialized (forest));
+  if (!t8_forest_partition_is_set (forest, NULL)) {
+    return;
+  }
+  /* Remove PARTITION from the from_method.
+   * Since T8_FOREST_FROM_COPY is zero, a forest that was only set to be partitioned is copied instead. */
+  forest->from_method &= ~T8_FOREST_FROM_PARTITION;
+  forest->set_for_coarsening = 0;
 }
 
 void
@@ -3063,15 +3208,61 @@ t8_forest_set_balance (t8_forest_t forest, const t8_forest_t set_from, int no_re
   }
 }
 
-void
-t8_forest_set_ghost_ext (t8_forest_t forest, int do_ghost, t8_ghost_type_t ghost_type, int ghost_version)
+int
+t8_forest_balance_is_set (const t8_forest_t forest, int *no_repartition)
 {
   T8_ASSERT (t8_forest_is_initialized (forest));
-  /* We currently only support face ghosts */
+  const int balance_is_set = (forest->from_method & T8_FOREST_FROM_BALANCE) != 0;
+  if (no_repartition != NULL) {
+    *no_repartition = balance_is_set ? forest->set_balance == T8_FOREST_BALANCE_NO_REPART : 0;
+  }
+  return balance_is_set;
+}
+
+void
+t8_forest_set_ghost_ext (t8_forest_t forest, const int do_ghost, t8_forest_ghost_definition *ghost_definition)
+{
+  T8_ASSERT (t8_forest_is_initialized (forest));
+
+  if (do_ghost != 0) {
+    if (ghost_definition == nullptr) {
+      /* If forest has a ghost_definition, activate ghost, otherwise abort. */
+      if (forest->ghost_definition != nullptr) {
+        forest->do_ghost = 1;
+      }
+      else {
+        SC_ABORT ("Tried to enable ghost, but no ghost definition was provided\n");
+      }
+    }
+    else {
+      /* Unref the old ghost_definition (if it exists) and set the new one. */
+      if (forest->ghost_definition != nullptr) {
+        forest->ghost_definition->unref ();
+      }
+      forest->do_ghost = 1;
+      forest->ghost_definition = ghost_definition;
+    }
+  }
+  else {
+    /* Deactivate ghost for the forest. */
+    forest->do_ghost = 0;
+    /* The documentation states that the forest takes ownership of the definition. This also has to happen
+     * if do_ghost is 0. */
+    if (ghost_definition != nullptr) {
+      /* Unref the old ghost_definition (if it exists) and set the new one. */
+      if (forest->ghost_definition != nullptr) {
+        forest->ghost_definition->unref ();
+      }
+      forest->ghost_definition = ghost_definition;
+    }
+  }
+}
+
+void
+t8_forest_set_ghost (t8_forest_t forest, int do_ghost, t8_ghost_type_t ghost_type)
+{
   SC_CHECK_ABORT (do_ghost == 0 || ghost_type == T8_GHOST_FACES,
                   "Ghost neighbors other than face-neighbors are not supported.\n");
-  SC_CHECK_ABORT (1 <= ghost_version && ghost_version <= 3, "Invalid choice for ghost version. Choose 1, 2, or 3.\n");
-
   if (ghost_type == T8_GHOST_NONE) {
     /* none type disables ghost */
     forest->do_ghost = 0;
@@ -3080,16 +3271,22 @@ t8_forest_set_ghost_ext (t8_forest_t forest, int do_ghost, t8_ghost_type_t ghost
     forest->do_ghost = (do_ghost != 0); /* True if and only if do_ghost != 0 */
   }
   if (forest->do_ghost) {
-    forest->ghost_type = ghost_type;
-    forest->ghost_algorithm = ghost_version;
+    t8_forest_set_ghost_ext (forest, do_ghost, new t8_forest_ghost_definition_face ());
   }
 }
 
-void
-t8_forest_set_ghost (t8_forest_t forest, int do_ghost, t8_ghost_type_t ghost_type)
+int
+t8_forest_ghost_is_set (const t8_forest_t forest)
 {
-  /* Use ghost version 3, top-down search and for unbalanced forests. */
-  t8_forest_set_ghost_ext (forest, do_ghost, ghost_type, 3);
+  T8_ASSERT (t8_forest_is_initialized (forest));
+  return forest->do_ghost;
+}
+
+t8_forest_ghost_definition *
+t8_forest_get_ghost_definition (const t8_forest_t forest)
+{
+  T8_ASSERT (t8_forest_is_initialized (forest) || t8_forest_is_committed (forest));
+  return forest->ghost_definition;
 }
 
 void
@@ -3303,6 +3500,11 @@ t8_forest_commit (t8_forest_t forest)
     forest->scheme = forest->set_from->scheme;
     forest->global_num_trees = forest->set_from->global_num_trees;
 
+    if (forest->ghost_definition == nullptr && forest->set_from->ghost_definition != nullptr) {
+      forest->ghost_definition = forest->set_from->ghost_definition;
+      forest->ghost_definition->ref ();
+    }
+
     /* Compute the maximum allowed refinement level */
     t8_forest_compute_maxlevel (forest);
     if (forest->from_method == T8_FOREST_FROM_COPY) {
@@ -3456,20 +3658,7 @@ t8_forest_commit (t8_forest_t forest)
     sc_MPI_Barrier (forest->mpicomm);
     /* Construct a ghost layer, if desired */
     if (forest->do_ghost) {
-      /* TODO: ghost type */
-      switch (forest->ghost_algorithm) {
-      case 1:
-        t8_forest_ghost_create_balanced_only (forest);
-        break;
-      case 2:
-        t8_forest_ghost_create (forest);
-        break;
-      case 3:
-        t8_forest_ghost_create_topdown (forest);
-        break;
-      default:
-        SC_ABORT ("Invalid choice of ghost algorithm");
-      }
+      t8_forest_ghost_create (forest);
     }
     forest->do_ghost = 0;
   }
@@ -3504,6 +3693,13 @@ t8_forest_get_num_ghosts (const t8_forest_t forest)
     return 0;
   }
   return forest->ghosts->num_ghosts_elements;
+}
+
+int
+t8_forest_has_ghosts (const t8_forest_t forest)
+{
+  T8_ASSERT (t8_forest_is_committed (forest));
+  return forest->ghosts != nullptr;
 }
 
 /* Currently this function is not used */
@@ -3560,6 +3756,22 @@ t8_forest_get_mpicomm (const t8_forest_t forest)
 {
   T8_ASSERT (t8_forest_is_committed (forest));
   return forest->mpicomm;
+}
+
+int
+t8_forest_get_mpirank (const t8_forest_t forest)
+{
+  T8_ASSERT (forest != nullptr);
+  T8_ASSERT (forest->mpirank >= 0);
+  return forest->mpirank;
+}
+
+int
+t8_forest_get_mpisize (const t8_forest_t forest)
+{
+  T8_ASSERT (forest != nullptr);
+  T8_ASSERT (forest->mpisize > 0);
+  return forest->mpisize;
 }
 
 t8_gloidx_t
@@ -3992,9 +4204,9 @@ t8_forest_compute_profile (t8_forest_t forest)
     sc_stats_set1 (&forest->stats[11], profile->ghost_waittime, "forest: Ghost waittime.");
     sc_stats_set1 (&forest->stats[12], profile->balance_runtime, "forest: Balance runtime.");
     sc_stats_set1 (&forest->stats[13], profile->balance_rounds, "forest: Balance rounds.");
-    sc_stats_set1 (&forest->stats[14], profile->balance_rounds, "forest: Tree offset runtime.");
-    sc_stats_set1 (&forest->stats[15], profile->balance_rounds, "forest: offset runtime.");
-    sc_stats_set1 (&forest->stats[16], profile->balance_rounds, "forest: first descendant runtime.");
+    sc_stats_set1 (&forest->stats[14], profile->cmesh_offsets_runtime, "forest: Tree offset runtime.");
+    sc_stats_set1 (&forest->stats[15], profile->forest_offsets_runtime, "forest: Offset runtime.");
+    sc_stats_set1 (&forest->stats[16], profile->first_descendant_runtime, "forest: First descendant runtime.");
     /* compute stats */
     sc_stats_compute (sc_MPI_COMM_WORLD, T8_PROFILE_NUM_STATS, forest->stats);
     forest->stats_computed = 1;
@@ -4340,6 +4552,11 @@ t8_forest_reset (t8_forest_t *pforest)
   /* Destroy the ghost layer if it exists */
   if (forest->ghosts != nullptr) {
     t8_forest_ghost_unref (&forest->ghosts);
+  }
+  /* Unref the ghost_definition class if it exist */
+  if (forest->ghost_definition != nullptr) {
+    forest->ghost_definition->unref ();
+    forest->ghost_definition = nullptr;
   }
   /* we have taken ownership on calling t8_forest_set_* */
   if (forest->scheme != nullptr) {

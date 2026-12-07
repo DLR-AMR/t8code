@@ -40,9 +40,10 @@
 #include <string_view>
 #include <t8_cmesh/t8_cmesh.h>
 /**
- * This class manages OpenCASCADE shapes and implements helper functions for working with the shapes.
+ * This struct manages OpenCASCADE shapes and implements helper functions for working with the shapes.
 */
-class t8_cad_handle {
+struct t8_cad_handle
+{
  public:
   /**
     * Constructor of the cad shape handle.
@@ -137,14 +138,14 @@ class t8_cad_handle {
    * \param [in] index      The index of the curve in the cad_shape.
    * \return                The cad curve.
    */
-  const Handle_Geom_Curve
+  const Handle (Geom_Curve)
   get_cad_curve (const int index) const;
 
   /** Get a cad surface from the cad_shape.
    * \param [in] index      The index of the surface in the cad_shape.
    * \return                The cad surface.
    */
-  const Handle_Geom_Surface
+  const Handle (Geom_Surface)
   get_cad_surface (const int index) const;
 
   /** Get the cad_shape_vertex2edge_map.

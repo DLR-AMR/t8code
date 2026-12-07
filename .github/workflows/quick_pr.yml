@@ -41,22 +41,19 @@ jobs:
         runs-on: ubuntu-latest
         outputs:
             ISSUE_NUMBER: ${{ steps.create_issue_and_output_number.outputs.ISSUE_NUMBER }}
+        env:
+            GH_TOKEN: ${{ secrets.PAT }}
+            GH_REPO: ${{ github.repository }}
         steps:
-        - uses: actions/checkout@v6
-          with:
-                fetch-depth: 0
-
-        - name: "Set up environment"
-          run: echo "GH_TOKEN=${{ secrets.PAT }}" >> $GITHUB_ENV
-
         - name: "Create Issue"
           id: create_issue_and_output_number
+          env:
+            TITLE: ${{ github.event.pull_request.title }}
+            AUTHOR: ${{ github.event.pull_request.user.login }}
+            DRAFT: ${{ github.event.pull_request.draft }}
+            DEFAULT_PROJECT: ${{ inputs.DEFAULT_PROJECT }}
           run: |
-                # Get the title of the triggering PR
-                TITLE="${{ github.event.pull_request.title }}"
-                AUTHOR="${{ github.event.pull_request.user.login }}"
                 ISSUE_BODY=""
-                DRAFT=$([[ "${{ github.event.pull_request.draft }}" == "true" ]] && echo "true" || echo "false")
                 if [[ "$DRAFT" == "true" ]]; then
                   ISSUE_BODY="This Issue was created because the draft PR did not reference an Issue. Please @${AUTHOR} describe the Issue that you are solving."
                 else
@@ -64,25 +61,24 @@ jobs:
                 fi
                 echo "TITLE=$TITLE"
                 echo "AUTHOR=$AUTHOR"
-                # Create the new issue. Use the DEFAULT_PROJECT to directly add it to the project. 
-                # Letting GH add the Issue to the project by automatization can lead to a delay, 
-                # and the following worfkflows will try to move a card that doesn't exist yet.
-                # Only assign the issue if the author is not a bot
-                if [[ "$AUTHOR" == *"[bot]"* ]]; then
-                  new_issue_url=$(gh issue create \
+                # Create the new issue exactly once. The project and the assignee are added afterwards in
+                # separate, non-fatal calls: gh can create the issue and still fail while adding them,
+                # and creating the issue again in that case would produce a duplicate.
+                new_issue_url=$(gh issue create \
                   --title "$TITLE" \
-                  --body "$ISSUE_BODY" \
-                  --project "${{ inputs.DEFAULT_PROJECT }}"
-                  )
-                else
-                  new_issue_url=$(gh issue create \
-                  --title "$TITLE" \
-                  --assignee "$AUTHOR" \
-                  --body "$ISSUE_BODY" \
-                  --project "${{ inputs.DEFAULT_PROJECT }}"
-                  )
-                fi
+                  --body "$ISSUE_BODY")
                 echo "new_issue_url=$new_issue_url"
+                # Use the DEFAULT_PROJECT to directly add the issue to the project.
+                # Letting GH add the Issue to the project by automatization can lead to a delay,
+                # and the following workflows will try to move a card that doesn't exist yet.
+                if ! gh issue edit "$new_issue_url" --add-project "$DEFAULT_PROJECT"; then
+                  echo "::warning::Could not add $new_issue_url to the project '$DEFAULT_PROJECT'."
+                fi
+                # Only assign the issue if the author is not a bot.
+                # The assignment can fail, e.g. for an outside contributor without repo access.
+                if [[ "$AUTHOR" != *"[bot]"* ]] && ! gh issue edit "$new_issue_url" --add-assignee "$AUTHOR"; then
+                  echo "::warning::Could not assign $AUTHOR to $new_issue_url."
+                fi
                 # Extract the issue number from the URL. 
                 # The URL is in the format https://github.com/orga-name/repo-name/issues/issues_number
                 ISSUE_NUMBER=$(echo "$new_issue_url" | awk -F'/' '{print $NF}')
@@ -91,14 +87,16 @@ jobs:
 
         - name: "Link Issue to PR"
           id: link_issue
+          env:
+            PR_NUMBER: ${{ github.event.pull_request.number }}
           run: |
                 # Add "Closes #ISSUE_NUMBER" to the PR body
                 ISSUE_NUMBER="${{ steps.create_issue_and_output_number.outputs.ISSUE_NUMBER }}"
-                PR_NUMBER="${{ github.event.pull_request.number }}"
                 echo "ISSUE_NUMBER=$ISSUE_NUMBER"
                 echo "PR_NUMBER=$PR_NUMBER"
-                # Get the PR body
-                pr_body=$(jq -r '.pull_request.body // ""' < $GITHUB_EVENT_PATH)
+                # Get the current PR body. The body in the event payload may be outdated by now,
+                # writing it back would discard edits made in the meantime.
+                pr_body=$(gh pr view "$PR_NUMBER" --json body --jq '.body')
                 echo "pr_body=$pr_body"
                 # Add the issue number to the PR body
                 # Add "Closes #ISSUE_NUMBER" to the top of the PR body

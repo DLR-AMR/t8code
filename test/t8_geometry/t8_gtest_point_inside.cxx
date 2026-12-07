@@ -20,8 +20,9 @@
   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 */
 
+#include <array>
 #include <gtest/gtest.h>
-#include <test/t8_gtest_memory_macros.hxx>
+#include <t8_gtest_memory_macros.hxx>
 #include <sc_functions.h>
 #include <t8_eclass/t8_eclass.h>
 #include <t8_cmesh/t8_cmesh.hxx>
@@ -45,8 +46,8 @@ TEST (t8_point_inside, test_point_inside_specific_triangle)
   t8_cmesh_t cmesh;
 
   /* clang-format off */
-  double vertices[9] = { 0., 0., 0., 
-                         1., 0., 0., 
+  double vertices[9] = { 0., 0., 0.,
+                         1., 0., 0.,
                          1., 1., 0. };
   /* clang-format on */
   double test_point[3] = { 0.3, 0.3, 1 };
@@ -85,9 +86,9 @@ TEST (t8_point_inside, test_point_inside_specific_quad)
   t8_cmesh_t cmesh;
 
   /* clang-format off */
-  double vertices[12] = { 0., 0., 0., 
-                          1., 0., 0., 
-                          0., 1., 0., 
+  double vertices[12] = { 0., 0., 0.,
+                          1., 0., 0.,
+                          0., 1., 0.,
                           1., 1., 0. };
   /* clang-format on */
   double test_point[3] = { 0.3, 0.3, 1 };
@@ -130,21 +131,23 @@ struct geometry_point_inside: public testing::TestWithParam<std::tuple<t8_eclass
     /* Construct a cube coarse mesh */
     if (use_axis_aligned_geom && (eclass == T8_ECLASS_LINE || eclass == T8_ECLASS_QUAD || eclass == T8_ECLASS_HEX)) {
       /* clang-format off */
-      const double boundaries[24] = { 
-        0, 0, 0, 
-        1, 0, 0, 
-        0, 1, 0, 
-        1, 1, 0, 
-        0, 0, 1, 
-        1, 0, 1, 
+      const double boundaries[24] = {
+        0, 0, 0,
+        1, 0, 0,
+        0, 1, 0,
+        1, 1, 0,
+        0, 0, 1,
+        1, 0, 1,
         0, 1, 1,
-        1, 1, 1 
+        1, 1, 1
       };
       /* clang-format on */
-      cmesh = t8_cmesh_new_hypercube_pad (eclass, sc_MPI_COMM_WORLD, boundaries, 1, 1, 1, use_axis_aligned_geom);
+      t8_cmesh_init (&cmesh);
+      t8_cmesh_new_hypercube_pad (cmesh, eclass, sc_MPI_COMM_WORLD, boundaries, 1, 1, 1, use_axis_aligned_geom);
     }
     else {
-      cmesh = t8_cmesh_new_from_class (eclass, sc_MPI_COMM_WORLD);
+      t8_cmesh_init (&cmesh);
+      t8_cmesh_new_from_class (cmesh, eclass, sc_MPI_COMM_WORLD);
     }
   }
   void
@@ -164,7 +167,7 @@ TEST_P (geometry_point_inside, test_point_inside)
   const double barycentric_range_upper_bound = 1.1; /* Should be > 1 */
   /* Numerical tolerance that we allow in the point inside check */
   const double tolerance = 1e-12;
-  const int num_points_to_generate = 64; /* Desired number of test points per element. 
+  const int num_points_to_generate = 64; /* Desired number of test points per element.
                                                          * The actual number is computed to be close to this and
                                                          * will always be >= 2^num_corners (thus >= 128 for hex). */
 
@@ -301,7 +304,7 @@ TEST_P (geometry_point_inside, test_point_inside)
 
         num_in += point_is_inside ? 1 : 0;
       }
-      /* Create a set of points that are outside of the cube. 
+      /* Create a set of points that are outside of the cube.
        * The coordinates are given by the corner points except for one coordinate. For each side of the cube
        * we place one point outside of it. */
       for (int side = 0; side < min_points_outside; ++side) {
@@ -355,3 +358,89 @@ INSTANTIATE_TEST_SUITE_P (t8_gtest_point_inside, geometry_point_inside,
                                             testing::Range (0, 2)),
                           print_test);
 #endif
+
+/* Test that the tolerance is respected for 3D elements.
+ * The tolerance is an absolute distance to the faces of the element: Points on the inner side of a face
+ * and points on the outer side with a distance of at most tolerance are inside,
+ * points further outside are not. */
+struct geometry_point_inside_tolerance: public testing::TestWithParam<t8_eclass_t>
+{
+ protected:
+  void
+  SetUp () override
+  {
+    eclass = GetParam ();
+    t8_cmesh_init (&cmesh);
+    t8_cmesh_new_from_class (cmesh, eclass, sc_MPI_COMM_WORLD);
+  }
+  t8_eclass_t eclass;
+  t8_cmesh_t cmesh;
+};
+
+TEST_P (geometry_point_inside_tolerance, points_near_faces)
+{
+  t8_forest_t forest = t8_forest_new_uniform (cmesh, t8_scheme_new_default (), 0, 0, sc_MPI_COMM_WORLD);
+
+  if (t8_forest_get_local_num_leaf_elements (forest) <= 0) {
+    /* Skip empty forests (can occur when executed in parallel) */
+    t8_forest_unref (&forest);
+    GTEST_SKIP ();
+  }
+
+  const t8_scheme *scheme = t8_forest_get_scheme (forest);
+  const t8_element_t *element = t8_forest_get_leaf_element (forest, 0, NULL);
+  const int num_faces = scheme->element_get_num_faces (eclass, element);
+
+  /* Tolerance 0 is allowed, too. In this case we skip the points exactly on a face plane, since they may be
+   * slightly outside due to rounding errors. */
+  for (const double tolerance : { 0.0, 1e-3, 1e-8 }) {
+    /** Distance used to move points off a face. */
+    const double offset = (tolerance > 0) ? tolerance : 1e-3;
+
+    /* The centroid is inside, independent of the tolerance. */
+    std::array<double, 3> centroid;
+    t8_forest_element_centroid (forest, 0, element, centroid.data ());
+    int centroid_is_inside;
+    t8_forest_element_points_inside (forest, 0, element, centroid.data (), 1, &centroid_is_inside, tolerance);
+    EXPECT_TRUE (centroid_is_inside) << "The centroid of the " << t8_eclass_to_string[eclass]
+                                     << " element is not detected as inside, tolerance " << tolerance;
+
+    for (int iface = 0; iface < num_faces; ++iface) {
+      std::array<double, 3> face_centroid;
+      std::array<double, 3> face_normal;
+      t8_forest_element_face_centroid (forest, 0, element, iface, face_centroid.data ());
+      t8_forest_element_face_normal (forest, 0, element, iface, face_normal.data ());
+
+      /** Points are moved along the outer normal of the face by these factors times offset. A negative factor moves
+       * a point to the inside. */
+      const std::array<double, 4> factors = { -0.5, 0.0, 0.5, 2.0 };
+      std::array<double, 12> points;
+      for (size_t ipoint = 0; ipoint < factors.size (); ++ipoint) {
+        for (int icoord = 0; icoord < 3; ++icoord) {
+          points[3 * ipoint + icoord] = face_centroid[icoord] + factors[ipoint] * offset * face_normal[icoord];
+        }
+      }
+      std::array<int, 4> is_inside;
+      t8_forest_element_points_inside (forest, 0, element, points.data (), factors.size (), is_inside.data (),
+                                       tolerance);
+      for (size_t ipoint = 0; ipoint < factors.size (); ++ipoint) {
+        if (tolerance == 0 && factors[ipoint] == 0) {
+          /* A point exactly on the plane may come out outside due to rounding. */
+          continue;
+        }
+        /** True if the point is at most tolerance away from the plane on the outer side (or on the inner side). */
+        const bool expected_inside = factors[ipoint] * offset <= tolerance;
+        EXPECT_EQ (is_inside[ipoint] != 0, expected_inside)
+          << t8_eclass_to_string[eclass] << " face " << iface << ", tolerance " << tolerance << ": point moved by "
+          << factors[ipoint] * offset << " along the outer normal.";
+      }
+    }
+  }
+  t8_forest_unref (&forest);
+}
+
+INSTANTIATE_TEST_SUITE_P (t8_gtest_point_inside_tolerance, geometry_point_inside_tolerance,
+                          testing::Values (T8_ECLASS_TET, T8_ECLASS_HEX, T8_ECLASS_PRISM, T8_ECLASS_PYRAMID),
+                          [] (const testing::TestParamInfo<t8_eclass_t> &info) {
+                            return std::string (t8_eclass_to_string[info.param]);
+                          });
