@@ -37,10 +37,12 @@ jobs:
         uses: crate-ci/typos@master
       - name: check macros and error messages
         run: |
-          for file in $(git diff --name-only --diff-filter=A); do
-            ./scripts/internal/check_macros.sh "$file" &>> error.txt
-            ./scripts/internal/check_error_messages.sh "$file" &>> error.txt
+          fail=0
+          for file in $(git ls-files '*.c' '*.h' '*.cxx' '*.hxx'); do
+            ./scripts/internal/check_macros.sh "$file" &>> error.txt || fail=1
+            ./scripts/internal/check_error_messages.sh "$file" &>> error.txt || fail=1
           done
+          exit $fail
       - name: Archive script output
         if: failure()
         uses: actions/upload-artifact@v7
