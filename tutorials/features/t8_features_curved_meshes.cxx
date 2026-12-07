@@ -269,16 +269,16 @@ main (int argc, char **argv)
     t8_global_productionf ("%s\n", help);
     sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
   }
-  else if (parsed == 0 || fileprefix == NULL || !geometry_valid) {
+  else if (parsed < 0 || fileprefix == NULL || !geometry_valid) {
     /* wrong usage */
-    if (!geometry_valid) {
+    if (parsed < 0 || fileprefix == NULL) {
+      t8_global_productionf ("\n\tERROR: Wrong usage.\n\n");
+      sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
+    }
+    else {
       t8_global_productionf ("%s\n", help);
       t8_global_productionf ("\n\tERROR: Wrong usage.\n"
                              "\tt8code not linked to OCC. To use the cad mode, t8code must be linked with OCC.\n\n");
-    }
-    else {
-      t8_global_productionf ("\n\tERROR: Wrong usage.\n\n");
-      sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
     }
   }
   else {
