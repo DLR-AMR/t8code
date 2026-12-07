@@ -50,7 +50,7 @@ main (int argc, char **argv)
     /* Usage string was truncated. */
     /* Note: gcc >= 7.1 prints a warning if we
      * do not check the return value of snprintf. */
-    t8_debugf ("Warning: Truncated usage string to '%s'\n", usage);
+    t8_debugf ("WARNING: Truncated usage string to '%s'\n", usage);
   }
 
   /* long help message */
@@ -59,7 +59,7 @@ main (int argc, char **argv)
     /* help message was truncated. */
     /* Note: gcc >= 7.1 prints a warning if we
      * do not check the return value of snprintf. */
-    t8_debugf ("Warning: Truncated help message to '%s'\n", help);
+    t8_debugf ("WARNING: Truncated help message to '%s'\n", help);
   }
 
   /* initialize command line argument parser */

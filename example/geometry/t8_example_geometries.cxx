@@ -1148,7 +1148,7 @@ t8_analytic_geom (int level, t8_example_geom_type geom_type)
         /* The vtu name message was truncated */
         /* Note: gcc >= 7.1 prints a warning if we
          * do not check the return value of snprintf. */
-        t8_debugf ("Warning: Truncated vtu name to '%s'\n", vtuname_with_timestep);
+        t8_debugf ("WARNING: Truncated vtu name to '%s'\n", vtuname_with_timestep);
       }
 
       t8_forest_write_vtk (forest, vtuname_with_timestep);
@@ -1188,7 +1188,7 @@ main (int argc, char **argv)
     /* The help message was truncated */
     /* Note: gcc >= 7.1 prints a warning if we
      * do not check the return value of snprintf. */
-    t8_debugf ("Warning: Truncated help message to '%s'\n", help);
+    t8_debugf ("WARNING: Truncated help message to '%s'\n", help);
   }
 
   mpiret = sc_MPI_Init (&argc, &argv);

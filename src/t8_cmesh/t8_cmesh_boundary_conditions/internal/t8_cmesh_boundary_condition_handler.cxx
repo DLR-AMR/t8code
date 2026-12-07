@@ -158,7 +158,7 @@ t8_cmesh_boundary_condition_handler::synchronize (sc_MPI_Comm comm)
   sc_MPI_Allreduce (&local_size, &total_size, 1, sc_MPI_INT, sc_MPI_SUM, comm);
 
   /* The received data is the same on each process. Hence, we store it in shared memory. */
-  SC_CHECK_ABORT (t8_shmem_init (comm) > 0, "Error in shared memory setup.");
+  SC_CHECK_ABORT (t8_shmem_init (comm) > 0, "ERROR in shared memory setup.");
   t8_shmem_set_type (comm, T8_SHMEM_BEST_TYPE);
   t8_shmem_array_t recv_buffer;
   t8_shmem_array_init (&recv_buffer, sizeof (char), total_size, comm);

@@ -1118,7 +1118,7 @@ t8_advect_write_vtk (t8_advect_problem_t *problem)
   snprintf (vtk_data[1].description, T8_VTK_MAX_STRING_LENGTH, "Ana. Solution");
   vtk_data[1].type = T8_VTK_SCALAR;
   vtk_data[1].data = u_and_phi_array[1];
-  snprintf (vtk_data[2].description, T8_VTK_MAX_STRING_LENGTH, "Error");
+  snprintf (vtk_data[2].description, T8_VTK_MAX_STRING_LENGTH, "ERROR");
   vtk_data[2].type = T8_VTK_SCALAR;
   vtk_data[2].data = u_and_phi_array[2];
   snprintf (vtk_data[3].description, T8_VTK_MAX_STRING_LENGTH, "Flow");
