@@ -29,6 +29,7 @@
 #define T8_GEOMETRY_HELPERS_H
 
 #include <t8.h>
+#include <t8_eclass/t8_eclass.h>
 
 T8_EXTERN_C_BEGIN ();
 
@@ -216,12 +217,15 @@ t8_triangle_point_inside (const double p_0[3], const double v[3], const double w
 /** Check if a point lays on the inner side of a plane of a bilinearly interpolated volume element.
  * the plane is described by a point and the normal of the face.
  * \param[in] point_on_face   A point on the plane
- * \param[in] face_normal     The normal of the face
+ * \param[in] face_normal     The outer unit normal of the face
  * \param[in] point           The point to check
+ * \param[in] tolerance       A double >= 0. Points on the outer side of the plane with a distance <= \a tolerance
+ *                            are considered inside.
  * \return                    0 if the point is outside, 1 otherwise.
  */
 int
-t8_plane_point_inside (const double point_on_face[3], const double face_normal[3], const double point[3]);
+t8_plane_point_inside (const double point_on_face[3], const double face_normal[3], const double point[3],
+                       const double tolerance);
 
 T8_EXTERN_C_END ();
 
