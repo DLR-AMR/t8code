@@ -91,26 +91,6 @@ struct t8_default_scheme_quad: public t8_default_scheme_common<T8_ECLASS_QUAD, t
   /** The element type of this eclass scheme. */
   using element_type = t8_pquad_t;
 
-  /** Allocate memory for an array of quadrilaterals and initialize them.
-   * \param [in] length   The number of quad elements to be allocated.
-   * \param [in,out] elem On input an array of \b length many unallocated
-   *                      element pointers.
-   *                      On output all these pointers will point to an allocated
-   *                      and initialized element.
-   * \note Not every element that is created in t8code will be created by a call
-   * to this function. However, if an element is not created using \ref element_new,
-   * then it is guaranteed that \ref element_init is called on it.
-   * \note In debugging mode, an element that was created with \ref element_new
-   * must pass \ref element_is_valid.
-   * \note If an element was created by \ref element_new then \ref element_init
-   * may not be called for it. Thus, \ref element_new should initialize an element
-   * in the same way as a call to \ref element_init would.
-   * \see element_init
-   * \see element_is_valid
-   */
-  void
-  element_new (int length, t8_element_t **elem) const;
-
   /** Initialize an array of allocated quad elements.
    * \param [in] length   The number of quad elements to be initialized.
    * \param [in,out] elem On input an array of \b length many allocated
@@ -119,11 +99,11 @@ struct t8_default_scheme_quad: public t8_default_scheme_common<T8_ECLASS_QUAD, t
    * must pass \ref element_is_valid.
    * \note In every build type, the toplevel dimension of the quads is set to 2. In debugging mode, the
    * quads are additionally set to the root.
-   * \note If an element was created by \ref element_new then \ref element_init
-   * may not be called for it. Thus, \ref element_new should initialize an element
+   * \note If an element was created by \ref t8_scheme::element_new then \ref element_init
+   * may not be called for it. Thus, \ref t8_scheme::element_new should initialize an element
    * in the same way as a call to \ref element_init would.
    * Thus, if \a called_new is true this function should usually do nothing.
-   * \see element_new
+   * \see t8_scheme::element_new
    * \see element_is_valid
    */
   void
@@ -592,7 +572,7 @@ struct t8_default_scheme_quad: public t8_default_scheme_common<T8_ECLASS_QUAD, t
    *  safe to perform any of the above algorithms on it.
    * \param [in]      element  The element to be checked.
    * \return          True if \a element is safe to use. False otherwise.
-   * \note            An element that is constructed with \ref element_new
+   * \note            An element that is constructed with \ref t8_scheme::element_new
    *                  must pass this test.
    * \note            An element for which \ref element_init was called must pass
    *                  this test.

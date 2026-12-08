@@ -709,21 +709,6 @@ t8_default_scheme_quad::element_get_reference_coords (const t8_element_t *elem, 
 }
 
 void
-t8_default_scheme_quad::element_new (int length, t8_element_t **elem) const
-{
-  /* allocate memory for a quad */
-  t8_default_scheme_common::element_new (length, elem);
-
-  /* in debug mode, set sensible default values. */
-  {
-    for (int i = 0; i < length; i++) {
-      set_to_root (elem[i]);
-      T8_QUAD_SET_TDIM ((p4est_quadrant_t *) elem[i], 2);
-    }
-  }
-}
-
-void
 t8_default_scheme_quad::element_init (int length, t8_element_t *elem) const
 {
   p4est_quadrant_t *quads = (p4est_quadrant_t *) elem;

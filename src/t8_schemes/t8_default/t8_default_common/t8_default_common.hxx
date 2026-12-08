@@ -38,45 +38,6 @@
  * implementation of a child class (TYPE). */
 #define T8_COMMON_IS_TYPE(VAR, TYPE) ((dynamic_cast<TYPE> (VAR)) != NULL)
 
-/** This class independent function assumes an sc_mempool_t as context.
- * It is suitable as the element_new callback in \ref t8_default_scheme_common..
- * We assume that the mempool has been created with the correct element size.
- * \param [in,out] scheme_context   An element is allocated in this sc_mempool_t.
- * \param [in]     length       Non-negative number of elements to allocate.
- * \param [in,out] elem         Array of correct size whose members are filled.
- */
-inline static void
-t8_default_mempool_alloc (sc_mempool_t *scheme_context, int length, t8_element_t **elem)
-{
-  T8_ASSERT (scheme_context != NULL);
-  T8_ASSERT (0 <= length);
-  T8_ASSERT (elem != NULL);
-
-  for (int i = 0; i < length; ++i) {
-    elem[i] = (t8_element_t *) sc_mempool_alloc (scheme_context);
-  }
-}
-
-/** This class independent function assumes an sc_mempool_t as context.
- * It is suitable as the element_destroy callback in \ref t8_default_scheme_common.
- * We assume that the mempool has been created with the correct element size.
- * \param [in,out] scheme_context   An element is returned to this sc_mempool_t.
- * \param [in]     length       Non-negative number of elements to destroy.
- * \param [in,out] elem         Array whose members are returned to the mempool.
- */
-inline static void
-t8_default_mempool_free (sc_mempool_t *scheme_context, int length, t8_element_t **elem)
-{
-
-  T8_ASSERT (scheme_context != NULL);
-  T8_ASSERT (0 <= length);
-  T8_ASSERT (elem != NULL);
-
-  for (int i = 0; i < length; ++i) {
-    sc_mempool_free (scheme_context, elem[i]);
-  }
-}
-
 /* Given an element's level and dimension, return the number of leaves it
  * produces at a given uniform refinement level */
 static inline t8_gloidx_t
@@ -212,23 +173,6 @@ struct t8_default_scheme_common: public t8_scheme_helpers<TEclass, TUnderlyingEc
 
     // If both elements have the same linear ID at level_A then A is an ancestor of B.
     return id_A == id_B;
-  }
-
-  /** Allocate space for a bunch of elements.
-   * \param [in] length The number of elements to allocate.
-   * \param [out] elem  The elements to allocate.
-  */
-  inline void
-  element_new (const int length, t8_element_t **elem) const
-  {
-    t8_default_mempool_alloc ((sc_mempool_t *) scheme_context, length, elem);
-  }
-
-  /** Deallocate space for a bunch of elements. */
-  inline void
-  element_destroy (const int length, t8_element_t **elem) const
-  {
-    t8_default_mempool_free ((sc_mempool_t *) scheme_context, length, elem);
   }
 
   /** Deinitialize an array of allocated elements.

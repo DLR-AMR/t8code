@@ -612,23 +612,6 @@ t8_default_scheme_hex::refines_irregular () const
 }
 
 void
-t8_default_scheme_hex::element_new (const int length, t8_element_t **elem) const
-{
-  /* allocate memory for a hex */
-  t8_default_scheme_common::element_new (length, elem);
-
-  /* in debug mode, set sensible default values. */
-#if T8_ENABLE_DEBUG
-  {
-    for (int i = 0; i < length; i++) {
-      set_to_root (elem[i]);
-      T8_QUAD_SET_TDIM ((p8est_quadrant_t *) elem[i], 3);
-    }
-  }
-#endif
-}
-
-void
 t8_default_scheme_hex::element_init ([[maybe_unused]] const int length, [[maybe_unused]] t8_element_t *elem) const
 {
 #if T8_ENABLE_DEBUG
