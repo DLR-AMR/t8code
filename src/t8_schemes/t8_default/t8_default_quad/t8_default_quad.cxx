@@ -724,17 +724,18 @@ t8_default_scheme_quad::element_new (int length, t8_element_t **elem) const
 }
 
 void
-t8_default_scheme_quad::element_init ([[maybe_unused]] int length, [[maybe_unused]] t8_element_t *elem) const
+t8_default_scheme_quad::element_init (int length, t8_element_t *elem) const
 {
-#if T8_ENABLE_DEBUG
   p4est_quadrant_t *quads = (p4est_quadrant_t *) elem;
-  /* Set all values to 0 */
   for (int i = 0; i < length; i++) {
+#if T8_ENABLE_DEBUG
+    /* In debug mode, set sensible default values. */
     p4est_quadrant_set_morton (quads + i, 0, 0);
+#endif
+    /* The toplevel dimension is needed in every build type. */
     T8_QUAD_SET_TDIM (quads + i, 2);
     T8_ASSERT (p4est_quadrant_is_extended (quads + i));
   }
-#endif
 }
 
 /** Returns true, if there is one element in the tree, that does not refine into 2^dim children.

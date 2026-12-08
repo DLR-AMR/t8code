@@ -117,6 +117,8 @@ struct t8_default_scheme_quad: public t8_default_scheme_common<T8_ECLASS_QUAD, t
    *                       elements.
    * \note In debugging mode, an element that was passed to \ref element_init
    * must pass \ref element_is_valid.
+   * \note In every build type, the toplevel dimension of the quads is set to 2. In debugging mode, the
+   * quads are additionally set to the root.
    * \note If an element was created by \ref element_new then \ref element_init
    * may not be called for it. Thus, \ref element_new should initialize an element
    * in the same way as a call to \ref element_init would.
