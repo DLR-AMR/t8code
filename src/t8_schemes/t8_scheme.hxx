@@ -134,6 +134,27 @@ struct t8_scheme
                                 >;
   /* clang-format on */
 
+  /* Every eclass scheme is stateless: It is a type that can be created by T {} at compile time, copied bytewise and
+   * needs no destruction. We do not check std::is_empty_v, since the schemes may hold other stateless schemes. */
+  static_assert (
+    []<typename... TSchemes> (std::type_identity<std::variant<TSchemes...>>) {
+      return ((std::is_trivially_copyable_v<TSchemes> && std::is_trivially_destructible_v<TSchemes>) &&...);
+    }(std::type_identity<scheme_var> {}),
+    "Eclass schemes must be stateless: trivially copyable and trivially destructible.");
+  static_assert (
+    []<typename... TSchemes> (std::type_identity<std::variant<TSchemes...>>) {
+      return (t8_is_brace_constructible_v<TSchemes> && ...);
+    }(std::type_identity<scheme_var> {}),
+    "Every eclass scheme needs a public default constructor so that TEclassScheme {} compiles.");
+  /* If a scheme has no constexpr default constructor, the message below is not printed. Instead, the failure is a
+   * compile error inside t8_is_constexpr_brace_constructible, since that function is consteval and declares a
+   * constexpr variable of the scheme. */
+  static_assert (
+    []<typename... TSchemes> (std::type_identity<std::variant<TSchemes...>>) {
+      return (t8_is_constexpr_brace_constructible<TSchemes> () && ...);
+    }(std::type_identity<scheme_var> {}),
+    "Every eclass scheme needs a constexpr default constructor.");
+
   using scheme_container = std::vector<scheme_var>; /**< Container type for holding eclass schemes. */
 
  private:
