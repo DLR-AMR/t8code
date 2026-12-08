@@ -30,6 +30,41 @@
 #include <t8_element/t8_element.h>
 #include <t8_types/t8_crtp.hxx>
 #include <t8_eclass/t8_eclass.h>
+#include <type_traits>
+
+/** Requirements on the value type of an eclass scheme's elements: Elements are plain
+ * data that can be copied bytewise, need no destruction and may be accessed through a
+ * pointer to their first byte.
+ * \tparam TElement The element type to check.
+ */
+template <typename TElement>
+concept T8ElementValue = std::is_trivially_copyable_v<TElement> && std::is_trivially_destructible_v<TElement>
+                         && std::is_standard_layout_v<TElement>;
+
+/** Convert a pointer to a typed element to the type-erased element handle \ref t8_element_t.
+ * \tparam TElement The element type, which must satisfy \ref T8ElementValue.
+ * \param [in] element Pointer to an element.
+ * \return The same address as a \ref t8_element_t pointer.
+ */
+template <T8ElementValue TElement>
+  requires (!std::is_const_v<TElement>)
+[[nodiscard]] inline t8_element_t *
+t8_element_handle (TElement *element) noexcept
+{
+  return static_cast<t8_element_t *> (static_cast<void *> (element));
+}
+
+/** Convert a pointer to a const typed element to the type-erased const element handle.
+ * \tparam TElement The element type, which must satisfy \ref T8ElementValue.
+ * \param [in] element Pointer to a const element.
+ * \return The same address as a const \ref t8_element_t pointer.
+ */
+template <T8ElementValue TElement>
+[[nodiscard]] inline const t8_element_t *
+t8_element_handle (const TElement *element) noexcept
+{
+  return static_cast<const t8_element_t *> (static_cast<const void *> (element));
+}
 
 /**
   * Class which provides helper functions and default implementations for different schemes.
@@ -47,6 +82,18 @@ struct t8_scheme_helpers: public t8_crtp_basic<TUnderlyingEclassScheme>
   t8_scheme_helpers () noexcept {};
 
  public:
+  /** Return the size of an element of this scheme in bytes.
+   * \return The size of an element of the underlying eclass scheme's \a element_type.
+   */
+  static constexpr size_t
+  get_element_size () noexcept
+  {
+    static_assert (T8ElementValue<typename TUnderlyingEclassScheme::element_type>,
+                   "The element type of an eclass scheme must be trivially copyable, trivially destructible and "
+                   "standard layout.");
+    return sizeof (typename TUnderlyingEclassScheme::element_type);
+  }
+
   /** Return the tree dimension of this scheme.
    * \return The tree dimension of this scheme.
    */

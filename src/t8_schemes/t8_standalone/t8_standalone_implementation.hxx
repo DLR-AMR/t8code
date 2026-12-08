@@ -42,6 +42,9 @@ template <t8_eclass TEclass>
 struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_scheme<TEclass>>
 {
  public:
+  /** The element type of this eclass scheme. */
+  using element_type = t8_standalone_element<TEclass>;
+
   /** Constructor
   */
   t8_standalone_scheme () noexcept
@@ -108,15 +111,6 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
   }
 
   // ################################################____GENERAL INFO____################################################
-
-  /** Return the size of any element of a given class.
-   * \return                      The size of an element.
-   */
-  static constexpr size_t
-  get_element_size (void) noexcept
-  {
-    return sizeof (t8_standalone_element<TEclass>);
-  }
 
   /** Returns true, if there is one element in the tree, that does not refine into 2^dim children.
    * Returns false otherwise.

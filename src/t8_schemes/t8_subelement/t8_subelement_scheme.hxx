@@ -55,6 +55,9 @@ struct t8_subelement_scheme_common:
   /** The subelement type used by this subelement scheme defined by a trait. */
   using TSubelementType = typename t8_subelement_traits<TSubelementSchemeSpecialization>::SubelementType;
 
+  /** The element type of this eclass scheme. */
+  using element_type = TSubelementType;
+
  protected:
   size_t element_size;  /**< The size in bytes of an element. */
   void *scheme_context; /**< Anonymous implementation context. */
@@ -119,15 +122,6 @@ struct t8_subelement_scheme_common:
   }
 
   // ################################################____GENERAL INFO____###############################################
-
-  /** Return the size of any element.
-   * \return The size of an element.
-   */
-  static constexpr size_t
-  get_element_size () noexcept
-  {
-    return sizeof (TSubelementType);
-  }
 
   /** Returns true, if there is one element in the tree, that does not refine into 2^dim children, false otherwise.
    * \return Always true as subelements may occur.
