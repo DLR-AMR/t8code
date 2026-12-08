@@ -394,11 +394,11 @@ struct vtk_writer
     const int grid_dim = grid_get_dim (grid);
     const int maximum_cell_size = curved_flag ? t8_curved_dim_max_nodes[grid_dim] : t8_dim_max_nodes[grid_dim];
     cellArray->AllocateEstimate (num_cells, maximum_cell_size);
-    points_store->Allocate (num_cells * maximum_cell_size);
-    vtk_treeid->Allocate (num_cells);
-    vtk_mpirank->Allocate (num_cells);
-    vtk_level->Allocate (num_cells);
-    vtk_element_id->Allocate (num_cells);
+    points_store->Reserve (num_cells * maximum_cell_size);
+    vtk_treeid->ReserveValues (num_cells);
+    vtk_mpirank->ReserveValues (num_cells);
+    vtk_level->ReserveValues (num_cells);
+    vtk_element_id->ReserveValues (num_cells);
 
     /* Initialize vtkMergePoints for insertion. It needs the bounds to create the internal acceleration structure */
     points->InitPointInsertion (points_store, bounds);
