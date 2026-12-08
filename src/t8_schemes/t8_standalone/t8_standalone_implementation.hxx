@@ -604,8 +604,6 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     return 1;
   }
 
-  // Note to devs: element_is_ancestor currently cannot be static
-  //               since it uses the non-static function element_new
   /** Query whether element A is an ancestor of the element B.
    * An element A is ancestor of an element B if A == B or if B can
    * be obtained from A via successive refinement.
@@ -613,8 +611,8 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
    * \param [in] element_B An element of class \a eclass in scheme \a scheme.
    * \return     True if and only if \a element_A is an ancestor of \a element_B.
   */
-  bool
-  element_is_ancestor (const t8_element_t *element_A, const t8_element_t *element_B) const noexcept
+  static bool
+  element_is_ancestor (const t8_element_t *element_A, const t8_element_t *element_B) noexcept
   {
     /* We compute whether A is an ancestor of B by
 
@@ -636,20 +634,12 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     }
 
     // Compute the ancestor of B at level_A and compare it with A
-    t8_element_t *ancestor;
-    element_new (1, &ancestor);
-
-    t8_standalone_element<TEclass> *ancestor_casted = (t8_standalone_element<TEclass> *) ancestor;
-
-    element_get_ancestor (el_B, level_A, ancestor_casted);
-
-    const bool is_ancestor = element_is_equal (ancestor, element_A);
-
-    element_destroy (1, &ancestor);
+    t8_standalone_element<TEclass> ancestor;
+    element_get_ancestor (el_B, level_A, &ancestor);
 
     // Return true if A == ancestor
     // Return false if A != ancestor
-    return is_ancestor;
+    return element_is_equal (t8_element_handle (&ancestor), element_A);
   }
 
   /** Compute the nearest common ancestor of two elements. That is,

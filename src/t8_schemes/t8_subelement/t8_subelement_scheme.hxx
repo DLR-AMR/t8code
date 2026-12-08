@@ -34,6 +34,7 @@
 #include <t8_schemes/t8_scheme_helpers.hxx>
 #include <t8_eclass/t8_eclass.h>
 #include "t8_subelement_traits.hxx"
+#include <array>
 #include <utility>
 #include <algorithm>
 
@@ -439,15 +440,15 @@ struct t8_subelement_scheme_common:
     T8_ASSERT (element_is_valid (elem));
     const auto *subelement = as_subelement (elem);
 
-    t8_element_t **standalone_children_ptrs = T8_ALLOC (t8_element_t *, length);
+    T8_ASSERT (length <= T8_ECLASS_MAX_CHILDREN);
+    std::array<t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs;
     for (int ichild = 0; ichild < length; ++ichild) {
       auto *child = as_subelement (c[ichild]);
       standalone_children_ptrs[ichild] = subelement_to_standalone (child);
       unset_subelement_values (child);
     }
     derived ().underlying_scheme.element_get_children (subelement_to_standalone (subelement), length,
-                                                       standalone_children_ptrs);
-    T8_FREE (standalone_children_ptrs);
+                                                       standalone_children_ptrs.data ());
   }
 
   /** This defines how an element is refined in subelements using a specified subelement type.
@@ -522,18 +523,16 @@ struct t8_subelement_scheme_common:
     }
     /* If the first element is no subelement, the remaining elements should not be subelements and
      * they must form a family. */
-    const t8_element_t **standalone_children_ptrs = T8_ALLOC (const t8_element_t *, num_siblings);
+    T8_ASSERT (num_siblings <= T8_ECLASS_MAX_CHILDREN);
+    std::array<const t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs;
     for (int isib = 0; isib < num_siblings; ++isib) {
       if (element_is_subelement (fam[isib])) {
-        T8_FREE (standalone_children_ptrs);
         return 0;
       }
       standalone_children_ptrs[isib] = element_to_standalone (fam[isib]);
     }
 
-    bool are_family = derived ().underlying_scheme.elements_are_family (standalone_children_ptrs);
-    T8_FREE (standalone_children_ptrs);
-    return are_family;
+    return derived ().underlying_scheme.elements_are_family (standalone_children_ptrs.data ());
   }
 
   /** Query whether element A is an ancestor of the element B.
@@ -643,15 +642,15 @@ struct t8_subelement_scheme_common:
   {
     SC_CHECK_ABORT (!element_is_subelement (elem),
                     "element_get_children_at_face is not implemented for subelements yet.\n");
-    t8_element_t **standalone_children_ptrs = T8_ALLOC (t8_element_t *, num_children);
+    T8_ASSERT (num_children <= T8_ECLASS_MAX_CHILDREN);
+    std::array<t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs;
     for (int ichild = 0; ichild < num_children; ++ichild) {
       auto *child = as_subelement (children[ichild]);
       standalone_children_ptrs[ichild] = subelement_to_standalone (child);
       unset_subelement_values (child);
     }
-    derived ().underlying_scheme.element_get_children_at_face (element_to_standalone (elem), face,
-                                                               standalone_children_ptrs, num_children, child_indices);
-    T8_FREE (standalone_children_ptrs);
+    derived ().underlying_scheme.element_get_children_at_face (
+      element_to_standalone (elem), face, standalone_children_ptrs.data (), num_children, child_indices);
   }
 
   /** Given a face of an element and a child number of a child of that face, return the face number

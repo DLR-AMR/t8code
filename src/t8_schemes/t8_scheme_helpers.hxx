@@ -134,9 +134,10 @@ struct t8_scheme_helpers: public t8_crtp_basic<TUnderlyingEclassScheme>
       // On the same level, the return value is the face itself
       return face;
     }
-    // Allocate memory for a temporary element.
-    t8_element_t *parent;
-    underlying_impl.element_new (1, &parent);
+    // A temporary element on the stack, which stores the parents while moving up the refinement hierarchy.
+    typename TUnderlyingEclassScheme::element_type parent_value;
+    t8_element_t *const parent = t8_element_handle (&parent_value);
+    underlying_impl.element_init (1, parent);
     // Pointer to a temporary element, that will move up the refinement hierarchy
     const t8_element_t *temp_element = element;
     int temp_face = face;
@@ -145,13 +146,12 @@ struct t8_scheme_helpers: public t8_crtp_basic<TUnderlyingEclassScheme>
       temp_face = underlying_impl.element_face_get_parent_face (temp_element, temp_face);
       if (temp_face == -1) {
         // This face is not a subface of an ancestor face.
-        underlying_impl.element_destroy (1, &parent);
-        return -1;
+        break;
       }
       underlying_impl.element_get_parent (temp_element, parent);
       temp_element = parent;
     }
-    underlying_impl.element_destroy (1, &parent);
+    underlying_impl.element_deinit (1, parent);
     return temp_face;
   }
 };
