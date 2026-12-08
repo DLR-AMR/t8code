@@ -43,11 +43,8 @@ struct t8_scheme;
 struct t8_default_scheme_pyramid: public t8_default_scheme_common<T8_ECLASS_PYRAMID, t8_default_scheme_pyramid>
 {
  public:
-  /** Constructor which calls the specialized constructor for the base. */
-  t8_default_scheme_pyramid () noexcept: t8_default_scheme_common (sizeof (t8_dpyramid_t)) {};
-
-  /** Destructor */
-  ~t8_default_scheme_pyramid () {};
+  /** Default constructor. */
+  constexpr t8_default_scheme_pyramid () noexcept = default;
 
   /** The element type of this eclass scheme. */
   using element_type = t8_dpyramid_t;

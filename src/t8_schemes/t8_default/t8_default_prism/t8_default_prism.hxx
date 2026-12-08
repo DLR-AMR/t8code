@@ -45,11 +45,8 @@ struct t8_scheme;
 struct t8_default_scheme_prism: public t8_default_scheme_common<T8_ECLASS_PRISM, t8_default_scheme_prism>
 {
  public:
-  /** Constructor which calls the specialized constructor for the base. */
-  t8_default_scheme_prism () noexcept: t8_default_scheme_common (sizeof (t8_dprism_t)) {};
-
-  /** Destructor */
-  ~t8_default_scheme_prism () {};
+  /** Default constructor. */
+  constexpr t8_default_scheme_prism () noexcept = default;
 
   /** The element type of this eclass scheme. */
   using element_type = t8_dprism_t;

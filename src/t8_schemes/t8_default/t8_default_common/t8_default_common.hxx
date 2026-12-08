@@ -31,8 +31,6 @@
 #include <t8_types/t8_operators.hxx>
 #include <t8_schemes/t8_scheme_helpers.hxx>
 #include <sc_functions.h>
-#include <sc_containers.h>
-#include <utility>
 
 /** Macro to check whether a pointer (VAR) to a base class, comes from an
  * implementation of a child class (TYPE). */
@@ -52,74 +50,7 @@ count_leaves_from_level (const int element_level, const int refinement_level, co
 template <t8_eclass_t TEclass, class TUnderlyingEclassScheme>
 struct t8_default_scheme_common: public t8_scheme_helpers<TEclass, TUnderlyingEclassScheme>
 {
- private:
-  friend TUnderlyingEclassScheme;
-  /** Private constructor which can only be used by derived schemes.
-   * \param [in] elem_size  The size of the elements this scheme holds.
-   */
-  t8_default_scheme_common (const size_t elem_size) noexcept
-    : element_size (elem_size), scheme_context (sc_mempool_new (elem_size)) {};
-
- protected:
-  size_t element_size;  /**< The size in bytes of an element of class \a eclass */
-  void *scheme_context; /**< Anonymous implementation context. */
-
  public:
-  /** Destructor for all default schemes */
-  ~t8_default_scheme_common ()
-  {
-    T8_ASSERT (scheme_context != NULL);
-    SC_ASSERT (((sc_mempool_t *) scheme_context)->elem_count == 0);
-    sc_mempool_destroy ((sc_mempool_t *) scheme_context);
-  }
-
-  /** Move constructor */
-  t8_default_scheme_common (t8_default_scheme_common &&other) noexcept
-    : element_size (other.element_size), scheme_context (std::exchange (other.scheme_context, nullptr))
-  {
-  }
-
-  /** Move assignment operator */
-  t8_default_scheme_common &
-  operator= (t8_default_scheme_common &&other) noexcept
-  {
-    if (this != &other) {
-      // Free existing resources of moved-to object
-      if (scheme_context) {
-        sc_mempool_destroy ((sc_mempool_t *) scheme_context);
-      }
-
-      // Transfer ownership of resources
-      element_size = other.element_size;
-      scheme_context = other.scheme_context;
-
-      // Leave the source object in a valid state
-      other.scheme_context = nullptr;
-    }
-    return *this;
-  }
-
-  /** Copy constructor */
-  t8_default_scheme_common (const t8_default_scheme_common &other)
-    : element_size (other.element_size), scheme_context (sc_mempool_new (other.element_size)) {};
-
-  /** Copy assignment operator */
-  t8_default_scheme_common &
-  operator= (const t8_default_scheme_common &other)
-  {
-    if (this != &other) {
-      // Free existing resources of assigned-to object
-      if (scheme_context) {
-        sc_mempool_destroy ((sc_mempool_t *) scheme_context);
-      }
-
-      // Copy the values from the source object
-      element_size = other.element_size;
-      scheme_context = sc_mempool_new (other.element_size);
-    }
-    return *this;
-  }
-
   /** Compute the number of corners of a given element.
    * \return The number of corners of the element.
    * \note This function is overwritten by the pyramid implementation.
