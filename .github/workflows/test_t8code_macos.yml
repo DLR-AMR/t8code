@@ -135,7 +135,7 @@ jobs:
   # Part 3: Run t8code tests
   # ------------------------
     - name: tests
-      run: cd build && ctest
+      run: cd build && ctest $MAKEFLAGS
     # On failure, upload logs
     - name: OnFailUploadLog
       if: failure()
