@@ -66,6 +66,48 @@ t8_element_handle (const TElement *element) noexcept
   return static_cast<const t8_element_t *> (static_cast<const void *> (element));
 }
 
+/** Detect whether \a T can be constructed by value-initialization with braces, \a T {}.
+ * This is the fallback, which is chosen if \a T {} is not a valid expression.
+ * \tparam T The type to check.
+ */
+template <typename T>
+constexpr std::false_type
+t8_is_brace_constructible_impl (...)
+{
+  return {};
+}
+
+/** Detect whether \a T can be constructed by value-initialization with braces, \a T {}.
+ * This overload is chosen if \a T {} is a valid expression.
+ * \tparam T The type to check.
+ */
+template <typename T>
+constexpr auto
+t8_is_brace_constructible_impl (int) -> decltype (T {}, std::true_type {})
+{
+  return {};
+}
+
+/** True if \a T {} is a valid expression. Eclass schemes must satisfy this to be used as template parameters.
+ * \note We do not use `requires { T {}; }` here, since GCC 13 evaluates it incorrectly in some cases.
+ * \tparam T The type to check.
+ */
+template <typename T>
+inline constexpr bool t8_is_brace_constructible_v = decltype (t8_is_brace_constructible_impl<T> (0))::value;
+
+/** Check at compile time that \a T {} can be used in a constant expression.
+ * The function is only valid to call (and compiles) if \a T has a constexpr default constructor.
+ * \tparam T The type to check.
+ * \return Always true.
+ */
+template <typename T>
+consteval bool
+t8_is_constexpr_brace_constructible ()
+{
+  [[maybe_unused]] constexpr T scheme {};
+  return true;
+}
+
 /**
   * Class which provides helper functions and default implementations for different schemes.
   * Functions defined here are overridden by functions implemented in the schemes themselves.
@@ -77,9 +119,9 @@ struct t8_scheme_helpers: public t8_crtp_basic<TUnderlyingEclassScheme>
  protected:
   /**
    * Default constructor which is only accessible by derived classes.
-   * This class cannot be constructed on its own.
+   * This class cannot be constructed on its own. It holds no data.
    */
-  t8_scheme_helpers () noexcept {};
+  constexpr t8_scheme_helpers () noexcept = default;
 
  public:
   /** Return the size of an element of this scheme in bytes.
