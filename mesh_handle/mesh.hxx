@@ -37,6 +37,7 @@
 #include <t8_forest/t8_forest_general.h>
 #include <t8_forest/t8_forest_ghost/t8_forest_ghost.h>
 #include <t8_forest/t8_forest_ghost/t8_forest_ghost_definition_base.hxx>
+#include <t8_forest/t8_forest_boundary_conditions/t8_forest_boundary_conditions.hxx>
 #include <t8_forest/t8_forest_iterate.h>
 #include <t8_forest/t8_forest_subelement.hxx>
 #include <vector>
@@ -778,6 +779,15 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
   has_competence ()
   {
     return std::is_base_of_v<TCompetence<SelfType>, SelfType>;
+  }
+
+  /** Check whether the mesh has boundary conditions assigned.
+   *  \return True if the underlying forest has boundary conditions, false otherwise.
+   */
+  bool
+  has_boundary_conditions () const
+  {
+    return t8_forest_has_boundary_conditions (m_forest);
   }
 
   t8_forest_t m_forest;                  /**< The forest the mesh should be defined for. */

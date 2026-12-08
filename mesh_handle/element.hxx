@@ -609,15 +609,17 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
    *  Boundary conditions are stored per face of the coarse mesh trees. Thus, only element faces that lie on
    *  a tree face with an assigned boundary condition have one. All other faces, in particular all faces in
    *  the interior of a tree have none.
+   *  If the mesh has no boundary conditions, std::nullopt is always returned.
    * \return The boundary conditions of the element's faces. Faces without boundary condition have std::nullopt.
    */
   t8_boundary_conditions<std::optional<std::string_view>>
   get_boundary_conditions () const
   {
     // No boundary condition handler: no face has a boundary condition.
-    if (!t8_forest_has_boundary_conditions (m_mesh->m_forest)) {
+    if (!m_mesh->has_boundary_conditions ()) {
       const int num_faces = get_num_faces ();
       T8_ASSERT (num_faces >= 0 && num_faces <= T8_ECLASS_MAX_FACES);
+      // This silences a GCC -Wstringop-overflow false positive in Release (-DNDEBUG) builds where T8_ASSERT is stripped.
       const auto count = std::min<std::size_t> (static_cast<std::size_t> (num_faces), T8_ECLASS_MAX_FACES);
       return t8_boundary_conditions<std::optional<std::string_view>> (count, std::nullopt);
     }
@@ -627,6 +629,7 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
 
   /** Getter for the boundary condition of one face of the element.
    *  See \ref get_boundary_conditions for which faces can have a boundary condition.
+   *  If the mesh has no boundary conditions, std::nullopt is always returned.
    * \param [in] face Index of a face of the element.
    * \return The boundary condition of the face with id \a face, or std::nullopt if the face has none.
    */
@@ -636,7 +639,7 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
     T8_ASSERT ((face >= 0) && (face < get_num_faces ()));
 
     // No boundary condition handler: no face has a boundary condition.
-    if (!t8_forest_has_boundary_conditions (m_mesh->m_forest)) {
+    if (!m_mesh->has_boundary_conditions ()) {
       return std::nullopt;
     }
     // The forest returns std::nullopt itself for faces without a boundary condition (e.g. internal faces).
