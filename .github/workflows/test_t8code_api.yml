@@ -103,6 +103,8 @@ jobs:
       run: cd build_api && ninja install $MAKEFLAGS
     - name: tests
       run: cd build_api && ctest $MAKEFLAGS
+    - name: post-install tests
+      run: cd build_api && ninja post_install_tests
     - name: OnFailUploadLog
       if: failure()
       uses: actions/upload-artifact@v7

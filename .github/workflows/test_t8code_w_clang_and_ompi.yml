@@ -147,6 +147,8 @@ jobs:
           OMPI_MCA_rmaps_base_oversubscribe: 1
           OMPI_MCA_btl: self,tcp
           OMPI_MCA_pml: ob1
+      - name: post-install tests
+        run: cd build && ninja post_install_tests
       # On failure, upload logs
       - name: OnFailUploadLog
         if: failure()

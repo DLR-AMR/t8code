@@ -64,7 +64,7 @@ set_target_properties( T8 PROPERTIES OUTPUT_NAME t8 )
 
 target_include_directories( T8 PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>
-  $<INSTALL_INTERFACE:${CMAKE_INSTALL_PREFIX}/include>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
 target_link_libraries( T8 PUBLIC P4EST::P4EST SC::SC )
@@ -103,19 +103,26 @@ if( T8CODE_ENABLE_VTK )
 endif()
 
 if( T8CODE_ENABLE_OCC )
-    string (REGEX MATCH "^[0-9]+\\.[0-9]+"
-  T8CODE_OCC_VERSION_USED "${OCC_VERSION_STRING}")
+    set( T8CODE_OCC_VERSION_USED "${OpenCASCADE_MAJOR_VERSION}.${OpenCASCADE_MINOR_VERSION}" )
     # Define T8_OCC_VERSION_USED for internal and external use in source files.
     # Note, external libraries linking against t8code (i.e. using find_package ( T8CODE REQUIRED )) can
     # use T8_OCC_VERSION_USED in source code and T8CODE_OCC_VERSION_USED (defined in config.cmake.in) in their CMake scripts.
     target_compile_definitions( T8 PUBLIC T8_OCC_VERSION_USED="${T8CODE_OCC_VERSION_USED}" )
     target_compile_definitions( T8 PUBLIC T8_ENABLE_OCC=1 )
-    target_include_directories( T8 SYSTEM PUBLIC ${OpenCASCADE_INCLUDE_DIR} )
-    target_link_libraries( T8 PUBLIC ${OpenCASCADE_LIBRARIES} )
+    target_link_libraries( T8 PUBLIC TKBO TKPrim TKTopAlgo TKGeomAlgo TKBRep TKShHealing TKG3d TKG2d TKMath TKernel )
+    # Some OCCT packages, such as the one in Ubuntu 24.04, do not add the include directory to OpenCASCADE's targets.
+    get_target_property( T8CODE_OCC_TARGET_INCLUDE_DIRS TKernel INTERFACE_INCLUDE_DIRECTORIES )
+    if( NOT T8CODE_OCC_TARGET_INCLUDE_DIRS )
+        find_path( T8CODE_OCC_INCLUDE_DIR Standard.hxx
+            HINTS "${OpenCASCADE_INCLUDE_DIR}"
+            PATH_SUFFIXES opencascade
+            DOC "Directory containing the OpenCASCADE headers"
+            REQUIRED )
+        target_include_directories( T8 SYSTEM PUBLIC ${T8CODE_OCC_INCLUDE_DIR} )
+    endif()
     target_sources(T8 PRIVATE
       t8_geometry/t8_geometry_implementations/t8_geometry_cad.cxx
       t8_cad/t8_cad_handle.cxx
-      t8_cmesh/t8_cmesh_mesh_deformation/t8_cmesh_mesh_deformation.cxx
     )
     install( FILES
       t8_geometry/t8_geometry_implementations/t8_geometry_cad.hxx
@@ -125,6 +132,24 @@ if( T8CODE_ENABLE_OCC )
     install( FILES
       t8_cad/t8_cad_handle.hxx
       DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/t8_cad
+    )
+endif()
+
+if( T8CODE_ENABLE_EIGEN )
+    target_compile_definitions( T8 PUBLIC T8_ENABLE_EIGEN=1 )
+    target_link_libraries( T8 PRIVATE Eigen3::Eigen )
+    target_sources(T8 PRIVATE
+      t8_cmesh/t8_cmesh_mesh_deformation/t8_rbf.cxx
+    )
+    install( FILES
+      t8_cmesh/t8_cmesh_mesh_deformation/t8_rbf.hxx
+      DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/t8_cmesh/t8_cmesh_mesh_deformation/
+    )
+endif()
+
+if( T8CODE_ENABLE_OCC AND T8CODE_ENABLE_EIGEN )
+    target_sources(T8 PRIVATE
+      t8_cmesh/t8_cmesh_mesh_deformation/t8_cmesh_mesh_deformation.cxx
     )
     install( FILES
       t8_cmesh/t8_cmesh_mesh_deformation/t8_cmesh_mesh_deformation.hxx
@@ -291,6 +316,8 @@ install( DIRECTORY t8_cmesh
     PATTERN "t8_cmesh/t8_cmesh_internal*"      EXCLUDE
     PATTERN "t8_cmesh/t8_cmesh_vertex_connectivity/t8_cmesh_vertex_connectivity.hxx" EXCLUDE
     PATTERN "t8_cmesh/t8_cmesh_vertex_connectivity/t8_cmesh_vertex_conn_*.hxx" EXCLUDE
+   # Requires OpenCASCADE and Eigen, installed above if both are enabled.
+    PATTERN "t8_cmesh/t8_cmesh_mesh_deformation/t8_cmesh_mesh_deformation.hxx" EXCLUDE
 )
 
 # t8_cmesh_geometry_handler_internal.hxx is included by the public t8_cmesh_geometry.hxx
@@ -340,18 +367,28 @@ install( DIRECTORY t8_misc
   FILES_MATCHING
     PATTERN "*.h"
     PATTERN "*.hxx"
+    # Internal replacements for POSIX functions, only used on Windows.
+    PATTERN "t8_misc/t8_windows.h" EXCLUDE
 )
 install( DIRECTORY t8_schemes
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
   FILES_MATCHING
     PATTERN "*.h"
     PATTERN "*.hxx"
+    # Internal: redefines the triangle macros and types to compile the triangle code for tets.
+    PATTERN "t8_schemes/t8_default/t8_default_tet/t8_dtri_to_dtet.h" EXCLUDE
 )
 install( DIRECTORY t8_types
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
   FILES_MATCHING
     PATTERN "*.hxx"
     PATTERN "*.h"
+)
+install( DIRECTORY t8_vector
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+  FILES_MATCHING
+    PATTERN "*.h"
+    PATTERN "*.hxx"
 )
 install( DIRECTORY t8_vtk
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
@@ -361,8 +398,7 @@ install( DIRECTORY t8_vtk
     PATTERN "t8_vtk/t8_with_vtk/t8_vtk_parallel.hxx"      EXCLUDE
     PATTERN "t8_vtk/t8_with_vtk/t8_vtk_polydata.hxx"      EXCLUDE
     PATTERN "t8_vtk/t8_with_vtk/t8_vtk_unstructured.hxx"  EXCLUDE
-    PATTERN "t8_vtk/t8_vtk_write_ASCII.hxx"   EXCLUDE
-    PATTERN "t8_vtk/t8_vtk_writer_helper.hxx" EXCLUDE
+    PATTERN "t8_vtk/t8_with_vtk/t8_vtk_reader.hxx"        EXCLUDE
 )
 
 install( DIRECTORY t8_openfoam

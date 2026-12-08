@@ -136,6 +136,8 @@ jobs:
   # ------------------------
     - name: tests
       run: cd build && ctest $MAKEFLAGS
+    - name: post-install tests
+      run: cd build && ninja post_install_tests
     # On failure, upload logs
     - name: OnFailUploadLog
       if: failure()

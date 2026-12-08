@@ -135,6 +135,8 @@ jobs:
       run: cd build_tar && ninja install
     - name: check
       run: cd build_tar && ctest
+    - name: post-install tests
+      run: cd build_tar && ninja post_install_tests
     - name: OnFailUploadLog
       if: failure()
       uses: actions/upload-artifact@v7
@@ -156,6 +158,3 @@ jobs:
         body: "Automated release of t8code version ${{ inputs.RELEASE_VERSION }}."
         generate_release_notes: true
         token: ${{ secrets.T8DDY_TOKEN }}
-
-
-

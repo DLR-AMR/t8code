@@ -102,6 +102,8 @@ jobs:
       run: cd build && ninja install $MAKEFLAGS
     - name: tests
       run: cd build && ctest $MAKEFLAGS
+    - name: post-install tests
+      run: cd build && ninja post_install_tests
     - name: OnFailUploadLog
       if: failure()
       uses: actions/upload-artifact@v7

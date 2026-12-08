@@ -25,6 +25,7 @@
 #include <t8_cmesh/t8_cmesh_examples.h>
 #include <t8_cmesh/t8_cmesh_helpers.h>
 #include <t8_cmesh/t8_cmesh_geometry.hxx>
+#include <t8_cmesh/t8_cmesh_internal/t8_cmesh_types.h>
 #include <t8_geometry/t8_geometry_base.h>
 #include <t8_geometry/t8_geometry_implementations/t8_geometry_linear.hxx>
 #include <t8_geometry/t8_geometry_implementations/t8_geometry_linear_axis_aligned.hxx>
@@ -458,18 +459,6 @@ t8_cmesh_new_from_class (t8_cmesh_t cmesh, const t8_eclass_t eclass, const sc_MP
   default:
     SC_ABORT ("Invalid eclass\n");
   }
-}
-
-void
-t8_cmesh_new_empty (t8_cmesh_t cmesh, sc_MPI_Comm comm)
-{
-  T8_ASSERT (cmesh != NULL);
-  T8_ASSERT (t8_cmesh_is_initialized (cmesh));
-  T8_ASSERT (!t8_cmesh_is_committed (cmesh, 0));
-  T8_ASSERT (t8_cmesh_stash_is_empty (cmesh));
-
-  t8_cmesh_commit (cmesh, comm);
-  T8_ASSERT (t8_cmesh_is_empty (cmesh));
 }
 
 void
