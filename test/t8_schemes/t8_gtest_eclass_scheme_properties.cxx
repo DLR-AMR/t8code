@@ -34,7 +34,9 @@
 #include <t8_schemes/t8_default/t8_default.hxx>
 #include <t8_schemes/t8_standalone/t8_standalone.hxx>
 #include <t8_schemes/t8_subelement/t8_subelement.hxx>
+#include <cstring>
 #include <variant>
+#include <vector>
 
 /** Typed test fixture over all eclass schemes. */
 template <typename TEclassScheme>
@@ -237,4 +239,95 @@ TEST (gtest_subelement_scheme_non_subelements, children_match_underlying_triangl
   ref->element_destroy (T8_ECLASS_TRIANGLE, 1, &root_ref);
   sub->unref ();
   ref->unref ();
+}
+
+/** Parameterized test over the scheme collections and eclasses for the element memory of t8_scheme. */
+class gtest_scheme_element_memory: public ::testing::TestWithParam<std::tuple<int, t8_eclass_t>> {
+ protected:
+  void
+  SetUp () override
+  {
+    scheme = create_collection (std::get<0> (GetParam ()));
+    eclass = std::get<1> (GetParam ());
+  }
+
+  void
+  TearDown () override
+  {
+    /* All elements were destroyed, so deleting the scheme must not abort. */
+    scheme->unref ();
+  }
+
+  const t8_scheme *scheme; /**< The scheme collection. */
+  t8_eclass_t eclass;      /**< The eclass to test. */
+};
+
+/** Test that destroying zero elements works for an eclass for which element_new was never called, so that no pool
+ * exists yet. Catches an assertion on a missing pool or an access out of range.
+ */
+TEST_P (gtest_scheme_element_memory, destroy_zero_elements_without_new)
+{
+  /* No pool exists yet for this eclass, destroying zero elements must still work. */
+  t8_element_t *none[1] = { nullptr };
+  scheme->element_destroy (eclass, 0, none);
+}
+
+/** Test element_new and element_destroy for 1 and 10 elements, repeated three times so that the pool memory is reused.
+ * In debug mode the new elements must be valid, and new quads and triangles must not be subelements. The fixture
+ * deletes the scheme at the end, which aborts in debug mode if elements were leaked.
+ */
+TEST_P (gtest_scheme_element_memory, new_and_destroy_reuse_pool)
+{
+  for (int irepeat = 0; irepeat < 3; ++irepeat) {
+    for (const int num_elements : { 1, 10 }) {
+      std::vector<t8_element_t *> elements (num_elements);
+      scheme->element_new (eclass, num_elements, elements.data ());
+      for (t8_element_t *element : elements) {
+        ASSERT_NE (element, nullptr);
+#if T8_ENABLE_DEBUG
+        EXPECT_TRUE (scheme->element_is_valid (eclass, element));
+#endif
+        if (eclass == T8_ECLASS_QUAD || eclass == T8_ECLASS_TRIANGLE) {
+          EXPECT_FALSE (t8_element_is_subelement (scheme, eclass, element));
+        }
+      }
+      scheme->element_destroy (eclass, num_elements, elements.data ());
+    }
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P (t8_gtest_eclass_scheme_properties, gtest_scheme_element_memory,
+                          ::testing::Combine (::testing::Range (0, 3),
+                                              ::testing::Range (T8_ECLASS_ZERO, T8_ECLASS_COUNT)),
+                          [] (const testing::TestParamInfo<std::tuple<int, t8_eclass_t>> &info) {
+                            return std::string (collection_names[std::get<0> (info.param)]) + "_"
+                                   + t8_eclass_to_string[std::get<1> (info.param)];
+                          });
+
+/** Test that the default quad has toplevel dimension 2 after element_init on a raw buffer filled with garbage, after
+ * element_new, and after element_new reuses pool memory that held a quad with toplevel dimension 3. Catches a missing
+ * TDIM in release mode, where element_init used to do nothing.
+ */
+TEST (gtest_default_quad_element_init, sets_toplevel_dimension)
+{
+  const t8_scheme *scheme = t8_scheme_new_default ();
+
+  /* Garbage in the memory of a raw buffer must not survive element_init. */
+  alignas (8) unsigned char buffer[sizeof (t8_pquad_t)];
+  std::memset (buffer, 0xAB, sizeof (buffer));
+  scheme->element_init (T8_ECLASS_QUAD, 1, reinterpret_cast<t8_element_t *> (buffer));
+  EXPECT_EQ (T8_QUAD_GET_TDIM (reinterpret_cast<const t8_pquad_t *> (buffer)), 2);
+  scheme->element_deinit (T8_ECLASS_QUAD, 1, reinterpret_cast<t8_element_t *> (buffer));
+
+  /* A quad from the pool, which gets reused, has toplevel dimension 2 as well. */
+  t8_element_t *quad;
+  scheme->element_new (T8_ECLASS_QUAD, 1, &quad);
+  EXPECT_EQ (T8_QUAD_GET_TDIM (reinterpret_cast<const t8_pquad_t *> (quad)), 2);
+  T8_QUAD_SET_TDIM (reinterpret_cast<t8_pquad_t *> (quad), 3);
+  scheme->element_destroy (T8_ECLASS_QUAD, 1, &quad);
+  scheme->element_new (T8_ECLASS_QUAD, 1, &quad);
+  EXPECT_EQ (T8_QUAD_GET_TDIM (reinterpret_cast<const t8_pquad_t *> (quad)), 2);
+  scheme->element_destroy (T8_ECLASS_QUAD, 1, &quad);
+
+  scheme->unref ();
 }
