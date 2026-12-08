@@ -88,7 +88,7 @@ TEST (t8_test_forest_profiling_test, test_forest_profiling)
   const sc_statinfo_t* commit_stats = t8_forest_profile_get_commit_stats (profiling_forest);
   const sc_statinfo_t* balance_stats = t8_forest_profile_get_balance_stats (profiling_forest);
   const sc_statinfo_t* balance_rounds_stats = t8_forest_profile_get_balance_rounds_stats (profiling_forest);
-  [[maybe_unused]] const sc_statinfo_t* ghost_stats = t8_forest_profile_get_ghost_stats (profiling_forest);
+  const sc_statinfo_t* ghost_stats = t8_forest_profile_get_ghost_stats (profiling_forest);
 
   // Integers
   int balance_rounds, procs_sent;
@@ -105,7 +105,7 @@ TEST (t8_test_forest_profiling_test, test_forest_profiling)
   const double time_first_descendant = t8_forest_profile_get_first_descendant_runtime (profiling_forest);
 
   t8_debugf ("time cmesh offsets: %.3e\n", time_cmesh_offsets);
-  t8_debugf ("time_forest_offsets: %.3e\n", time_cmesh_offsets);
+  t8_debugf ("time_forest_offsets: %.3e\n", time_forest_offsets);
   t8_debugf ("time_first_descendant: %.3e\n", time_first_descendant);
   t8_debugf ("time_ghost: %.3e\n", time_ghost);
   t8_debugf ("time_ghost_wait: %.3e\n", time_ghost_wait);
@@ -130,18 +130,18 @@ TEST (t8_test_forest_profiling_test, test_forest_profiling)
   // Stats
   EXPECT_GT (commit_stats->average, 0.0);
 
-  // For the following timings, we only check for >= 0 because depending on the setup,
-  // e.g., without MPI or on Mac OS, the timer resolution might be so low it might
-  // measure zero runtime for these fast tasks.
+  // The following operations can be faster than the timer resolution, so a runtime
+  // of zero is valid: without MPI, sc_MPI_Wtime uses gettimeofday (1 microsecond),
+  // and Open MPI on macOS uses CLOCK_MONOTONIC, which also only ticks in microseconds.
   EXPECT_GE (time_cmesh_offsets, 0.0);
   EXPECT_GE (time_first_descendant, 0.0);
   EXPECT_GE (time_forest_offsets, 0.0);
+  EXPECT_GE (time_ghost_wait, 0.0);
 
   // The following statistics are only ensured to be non-zero for parallel execution.
   if (mpisize > 1) {
     EXPECT_GT (ghosts_sent, 0);
     EXPECT_GT (time_ghost, 0.0);
-    EXPECT_GT (time_ghost_wait, 0.0);
   }
 
   // (6) Sanity checks comparing stats and times.
