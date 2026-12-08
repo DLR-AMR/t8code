@@ -1,3 +1,23 @@
+# Stateless eclass schemes
+The eclass schemes (for example `t8_default_scheme_quad`, `t8_standalone_scheme<TEclass>` and the subelement schemes) no longer hold any data. This is a preparation for using them as template parameters of the scheme, where they have to be constructible by `TEclassScheme {}`.
+
+## What has changed?
+- The memory pools for the elements moved from the eclass schemes into `t8_scheme`, which now holds one pool per eclass. The pools are created on the first call of `t8_scheme::element_new` for the eclass. `t8_scheme::element_new` calls `element_init` on the new elements, and `t8_scheme::element_destroy` calls `element_deinit` before it returns the memory to the pool. Therefore, `t8_scheme` can neither be copied nor moved anymore.
+- The eclass schemes do not provide `element_new` and `element_destroy` anymore. Elements are created and destroyed through `t8_scheme::element_new`, `t8_scheme::element_destroy` or the C interface (`t8_element_new`, `t8_element_destroy`).
+- Every eclass scheme has an `element_type`, the type of its elements. `get_element_size` is a static `constexpr` function, which returns `sizeof (element_type)` and is provided by `t8_scheme_helpers`.
+- Every eclass scheme has a public `constexpr` default constructor and follows the Rule of 0: no destructor, copy or move members.
+- The `element_init` of the default quad scheme sets the toplevel dimension to 2 in all build types. Before, only `element_new` did this.
+- `t8_scheme::element_new` (and `t8_element_new`) only allocates the memory and calls `element_init`. In Release builds, `element_init` of most schemes does nothing, so `element_new` does not guarantee a root element anymore. This includes the quad, for which `element_new` used to set the root; now only the toplevel dimension is set. If you need a root element, call `set_to_root`.
+- `t8_scheme::element_destroy` (and `t8_element_destroy`) calls `element_deinit` on the elements. In Debug builds, the subelement `element_deinit` asserts `element_is_valid`.
+- `t8_scheme` asserts at compile time that every eclass scheme is trivially copyable, trivially destructible and default-constructible at compile time.
+
+## What do I have to change?
+If you only use `t8_scheme` or the C interface and create elements with `element_new`, you now have to call `set_to_root` (or set the element in another way) if you relied on `element_new` returning the root element in Release builds. Otherwise, you do not have to change anything.
+If you implemented an own eclass scheme in C++, you have to
+- add `using element_type = <your element type>;` and remove your `get_element_size` if you derive from `t8_scheme_helpers`,
+- remove `element_new` and `element_destroy` and make sure that `element_init` and `element_deinit` work for the memory of `t8_scheme::element_new`,
+- remove all data members, the destructor, and the copy and move members, and provide `constexpr MyScheme () noexcept = default;`.
+
 # Ghost interface restructuring
 The ghost interface is one of the oldest parts of t8code and needed a restructuring to be fit for future changes. Until now, only face-neighbor ghosts communication was allowed. The new modular interface allows for arbitrary ghost definitions and is designed similar to the already known geometry and scheme interfaces.
 
