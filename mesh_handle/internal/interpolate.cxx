@@ -22,8 +22,10 @@
 
 /** \file interpolate.cxx
  * Implementation of the non-templated interpolation helpers of the mesh handle declared in \ref interpolate.hxx.
- * These are compiled into the mesh handle library such that the interpolate registry exists exactly once
- * and the callback wrapper is not defined in every translation unit including the header.
+ * These are compiled into the mesh handle library such that the registry
+ * \ref t8_mesh_handle::detail::interpolate_registry exists exactly once and the forest callback bridge
+ * \ref t8_mesh_handle::detail::forest_replace_callback_bridge is not defined in every translation unit
+ * including the header.
  */
 
 #include <mesh_handle/internal/interpolate.hxx>
@@ -73,10 +75,9 @@ interpolate_registry::get (t8_forest_t forest)
 
 void
 forest_replace_callback_bridge (t8_forest_t forest_old, t8_forest_t forest_new, t8_locidx_t which_tree,
-                                [[maybe_unused]] const t8_eclass_t tree_class,
-                                [[maybe_unused]] const t8_scheme_c* scheme, const int refine, const int num_outgoing,
-                                const t8_locidx_t first_outgoing, const int num_incoming,
-                                const t8_locidx_t first_incoming)
+                                [[maybe_unused]] const t8_eclass_t tree_class, [[maybe_unused]] const t8_scheme* scheme,
+                                const int refine, const int num_outgoing, const t8_locidx_t first_outgoing,
+                                const int num_incoming, const t8_locidx_t first_incoming)
 {
   // Get the static interpolate context from the registry.
   // Via this, we can access the old and new mesh handle and the user-defined interpolate callback.
