@@ -91,6 +91,66 @@ create_collection (const int collection)
 /** Names of the scheme collections. */
 static const char *collection_names[] = { "default", "standalone", "subelement" };
 
+/** Test that every eclass scheme is trivially copyable, trivially destructible and brace constructible at compile
+ * time, and that a constexpr default-constructed scheme can be copied. Catches schemes that own resources.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, is_stateless)
+{
+  static_assert (std::is_trivially_copyable_v<TypeParam>);
+  static_assert (std::is_trivially_destructible_v<TypeParam>);
+  static_assert (t8_is_brace_constructible_v<TypeParam>);
+  static_assert (t8_is_constexpr_brace_constructible<TypeParam> ());
+
+  constexpr TypeParam scheme {};
+  TypeParam copy = scheme;
+  EXPECT_EQ (copy.get_eclass (), TypeParam::get_eclass ());
+}
+
+/** Test that a default-constructed eclass scheme gives the same maxlevel and maximum number of children as the
+ * t8_scheme collection that holds this scheme. Catches schemes that depend on state set by the collection.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, default_constructed_matches_scheme_collection)
+{
+  const TypeParam scheme {};
+  int num_found = 0;
+  for (int collection = 0; collection < 3; ++collection) {
+    const t8_scheme *held = create_collection (collection);
+    const t8_eclass_t eclass = TypeParam::get_eclass ();
+    if (held->check_eclass_scheme_type<TypeParam> (eclass)) {
+      ++num_found;
+      EXPECT_EQ (scheme.get_maxlevel (), held->get_maxlevel (eclass));
+      EXPECT_EQ (scheme.get_max_num_children (), held->get_max_num_children (eclass));
+    }
+    held->unref ();
+  }
+  EXPECT_GE (num_found, 1) << "The eclass scheme is not held by any of the scheme collections.";
+}
+
+/** A type without a default constructor. */
+struct no_default_constructor
+{
+  /** Constructor with an argument. */
+  explicit no_default_constructor (int) {};
+};
+
+/** A type with a default constructor that is not constexpr. */
+struct runtime_default_constructor
+{
+  /** A default constructor that cannot be used at compile time. */
+  runtime_default_constructor () {};
+};
+
+/** Test the detector t8_is_brace_constructible_v: true for a default scheme and a type with a (non-constexpr) default
+ * constructor, false for a type without default constructor.
+ */
+TEST (gtest_scheme_detectors, brace_constructible)
+{
+  static_assert (t8_is_brace_constructible_v<t8_default_scheme_quad>);
+  static_assert (!t8_is_brace_constructible_v<no_default_constructor>);
+  static_assert (t8_is_brace_constructible_v<runtime_default_constructor>);
+  SUCCEED ();
+}
+
 /** Return sizeof (element_type) of the eclass scheme that \a scheme holds for \a eclass.
  * Fails the test if not exactly one alternative of the scheme variant is held.
  */
