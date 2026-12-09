@@ -123,7 +123,7 @@ struct class_test_pack: public TestDFS
   }
   t8_element_t *element_compare;
   sc_MPI_Comm comm;
-  int rank;
+  t8_procidx_t rank;
   int mpiret;
 };
 

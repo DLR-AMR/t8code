@@ -455,7 +455,8 @@ t8_cmesh_save_header (const t8_cmesh_t cmesh, FILE *fp)
 static int
 t8_cmesh_load_header (const t8_cmesh_t cmesh, FILE *fp)
 {
-  int file_format, save_rank, save_mpisize;
+  t8_procidx_t save_rank, save_mpisize;
+  int file_format;
   int ieclass;
   int ret;
   long long global_num_trees, tree_per_class, first_local_tree;
@@ -687,11 +688,12 @@ t8_cmesh_load ([[maybe_unused]] const char *filename, [[maybe_unused]] sc_MPI_Co
  * it stores the number of the file in file_to_load.
  */
 static int
-t8_cmesh_load_proc_loads (const int mpirank, const int mpisize, const int num_files, sc_MPI_Comm comm,
-                          const t8_load_mode_t mode, int *file_to_load, int num_procs_per_node)
+t8_cmesh_load_proc_loads (const t8_procidx_t mpirank, const t8_procidx_t mpisize, const int num_files, sc_MPI_Comm comm,
+                          const t8_load_mode_t mode, int *file_to_load, t8_procidx_t num_procs_per_node)
 {
   sc_MPI_Comm inter = sc_MPI_COMM_NULL, intra = sc_MPI_COMM_NULL;
-  int mpiret, interrank, intrarank, intersize;
+  t8_procidx_t interrank, intrarank, intersize;
+  int mpiret;
 
   if (num_procs_per_node <= 0 && mode == T8_LOAD_STRIDE) {
     t8_global_infof ("number of processes per node set to 16\n");
@@ -771,14 +773,15 @@ t8_cmesh_load_proc_loads (const int mpirank, const int mpisize, const int num_fi
  * the next bigger nonloading process.
  */
 static int
-t8_cmesh_load_bigger_nonloading (const int mpirank, const int mpisize, const int num_files, const t8_load_mode_t mode,
-                                 sc_MPI_Comm comm, const int num_procs_per_node)
+t8_cmesh_load_bigger_nonloading (const t8_procidx_t mpirank, const t8_procidx_t mpisize, const int num_files, const t8_load_mode_t mode,
+                                 sc_MPI_Comm comm, const t8_procidx_t num_procs_per_node)
 {
-  int next_bigger_nonloading;
+  t8_procidx_t next_bigger_nonloading;
   sc_MPI_Comm inter = sc_MPI_COMM_NULL, intra = sc_MPI_COMM_NULL;
   sc_MPI_Group intragroup, commgroup;
-  int mpiret, interrank, intrarank, intrasize, commrank;
-  int rankzero;
+  t8_procidx_t interrank, intrarank, intrasize, commrank;
+  int mpiret;
+  t8_procidx_t rankzero;
 
   switch (mode) {
   case T8_LOAD_SIMPLE:
@@ -850,7 +853,7 @@ t8_cmesh_load_bigger_nonloading (const int mpirank, const int mpisize, const int
 t8_cmesh_t
 t8_cmesh_load_and_distribute ([[maybe_unused]] const char *fileprefix, [[maybe_unused]] const int num_files,
                               [[maybe_unused]] sc_MPI_Comm comm, [[maybe_unused]] const t8_load_mode_t mode,
-                              [[maybe_unused]] const int procs_per_node)
+                              [[maybe_unused]] const t8_procidx_t procs_per_node)
 {
   SC_ABORT ("The function t8_cmesh_load_and_distribute is currently not supported, because it's functionality is not "
             "up-to-date!\n");
@@ -858,9 +861,10 @@ t8_cmesh_load_and_distribute ([[maybe_unused]] const char *fileprefix, [[maybe_u
 
 #if 0   // Beginning of deactivated code section.
   char buffer[BUFSIZ];
-  int mpiret, mpirank, mpisize;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   int file_to_load;
-  int next_bigger_nonloading;
+  t8_procidx_t next_bigger_nonloading;
   int did_load;
 
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);

@@ -88,7 +88,7 @@ t8_test_gao_check (t8_forest_t forest)
   int pos = 0;
 
   t8_locidx_t num_ghost_trees = t8_forest_ghost_num_trees (forest);
-  int *remotes = t8_forest_ghost_get_remotes (forest, &num_remotes);
+  t8_procidx_t *remotes = t8_forest_ghost_get_remotes (forest, &num_remotes);
 
   /* remote stores the remote process of the current ghost element */
   if (num_remotes > 0) {
@@ -116,7 +116,7 @@ t8_test_gao_check (t8_forest_t forest)
       t8_element_t *ghost_element = t8_forest_ghost_get_leaf_element (forest, itree, ielem);
       int is_owner = t8_forest_element_check_owner (forest, ghost_element, gtreeid, eclass, remote, 0);
       ASSERT_TRUE (is_owner) << "Owner check for ghost element failed.\n";
-      int owner = t8_forest_element_find_owner (forest, gtreeid, ghost_element, eclass);
+      t8_procidx_t owner = t8_forest_element_find_owner (forest, gtreeid, ghost_element, eclass);
       ASSERT_EQ (owner, remote) << "Found wrong owner for ghost element.\n";
     }
   }

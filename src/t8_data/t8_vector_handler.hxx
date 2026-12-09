@@ -97,7 +97,7 @@ struct t8_abstract_vector_handler
    * \return An integer indicating the status of the send operation.
    */
   virtual int
-  send (const int dest, const int tag, sc_MPI_Comm comm)
+  send (const t8_procidx_t dest, const int tag, sc_MPI_Comm comm)
     = 0;
 
   /**
@@ -115,7 +115,7 @@ struct t8_abstract_vector_handler
    * \return An integer indicating the success or failure of the receive operation.
    */
   virtual int
-  recv (const int source, const int tag, sc_MPI_Comm comm, sc_MPI_Status *status, int &outcount)
+  recv (const t8_procidx_t source, const int tag, sc_MPI_Comm comm, sc_MPI_Status *status, int &outcount)
     = 0;
 
   /**
@@ -134,7 +134,8 @@ struct t8_abstract_vector_handler
    * \return An integer indicating the status of the send operation.
    */
   virtual int
-  sendrecv (const int dest, const int source, const int tag, sc_MPI_Comm comm, sc_MPI_Status *status, int &outcount)
+  sendrecv (const t8_procidx_t dest, const t8_procidx_t source, const int tag, sc_MPI_Comm comm, sc_MPI_Status *status,
+            int &outcount)
     = 0;
 
   /**
@@ -271,7 +272,7 @@ struct t8_vector_handler: public t8_abstract_vector_handler
    * \return An integer indicating the status of the send operation.
    */
   int
-  send (const int dest, const int tag, sc_MPI_Comm comm) override
+  send (const t8_procidx_t dest, const int tag, sc_MPI_Comm comm) override
   {
     int pos = 0;
     const int num_bytes = buffer_size (comm);
@@ -298,7 +299,7 @@ struct t8_vector_handler: public t8_abstract_vector_handler
    * \return An integer indicating the success or failure of the receive operation.
    */
   int
-  recv (const int source, const int tag, sc_MPI_Comm comm, sc_MPI_Status *status, int &outcount) override
+  recv (const t8_procidx_t source, const int tag, sc_MPI_Comm comm, sc_MPI_Status *status, int &outcount) override
   {
     int pos = 0;
     int mpiret = sc_MPI_Probe (source, tag, comm, status);
@@ -330,8 +331,8 @@ struct t8_vector_handler: public t8_abstract_vector_handler
    * \return An integer indicating the status of the send operation.
    */
   int
-  sendrecv ([[maybe_unused]] const int dest, [[maybe_unused]] const int source, [[maybe_unused]] const int tag,
-            [[maybe_unused]] sc_MPI_Comm comm, [[maybe_unused]] sc_MPI_Status *status,
+  sendrecv ([[maybe_unused]] const t8_procidx_t dest, [[maybe_unused]] const t8_procidx_t source,
+            [[maybe_unused]] const int tag, [[maybe_unused]] sc_MPI_Comm comm, [[maybe_unused]] sc_MPI_Status *status,
             [[maybe_unused]] int &outcount) override
   {
     {

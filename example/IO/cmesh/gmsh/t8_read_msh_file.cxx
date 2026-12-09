@@ -33,7 +33,8 @@
 static void
 t8_read_msh_file_vtk (t8_cmesh_t cmesh, const char *prefix)
 {
-  int mpirank, mpiret;
+  t8_procidx_t mpirank;
+  int mpiret;
   char fileprefix[BUFSIZ];
 
   mpiret = sc_MPI_Comm_rank (sc_MPI_COMM_WORLD, &mpirank);
@@ -105,7 +106,8 @@ t8_read_msh_file_build_cmesh (const char *prefix, int do_partition, int dim, int
 int
 main (int argc, char *argv[])
 {
-  int mpiret, parsed, partition, dim, master, mpisize;
+  t8_procidx_t mpisize;
+  int mpiret, parsed, partition, dim, master;
   int helpme;
   sc_options_t *opt;
   const char *prefix;

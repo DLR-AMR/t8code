@@ -195,7 +195,7 @@ main (int argc, char **argv)
     t8_global_productionf ("meshfile = %s\n", meshfile);
 
     const int dim = 3;
-    const int main_proc = 0;
+    const t8_procidx_t main_proc = 0;
     const int partition = 0;
     const int use_cad_geometry = 0;
 

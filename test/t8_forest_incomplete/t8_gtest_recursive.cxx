@@ -75,7 +75,7 @@ struct recursive_tree: public testing::TestWithParam<std::tuple<int, t8_eclass_t
       scheme->unref ();
     }
   }
-  int MPI_size;
+  t8_procidx_t MPI_size;
   t8_eclass_t tree_class;
   const t8_scheme *scheme;
   t8_cmesh_t cmesh;

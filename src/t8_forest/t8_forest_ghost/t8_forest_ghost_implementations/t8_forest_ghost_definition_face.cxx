@@ -32,7 +32,7 @@
 
 t8_forest_ghost_definition_face::face_search_data::face_search_data ()
 {
-  sc_array_init (&face_owners, sizeof (int));
+  sc_array_init (&face_owners, sizeof (t8_procidx_t));
   /* This is a dummy init, since we call sc_array_reset in ghost_search_boundary
    * and we should not call sc_array_reset on a non-initialized array */
   sc_array_init (&bounds_per_level, 1);
@@ -63,9 +63,10 @@ t8_forest_ghost_definition_face::t8_forest_ghost_search_boundary (t8_forest_t fo
   face_search_data *data = (face_search_data *) t8_forest_ghost_get_search_data (forest);
   int num_faces, iface, faces_totally_owned, level;
   int parent_face;
-  int lower, upper, *bounds, *new_bounds, parent_lower, parent_upper;
-  int el_lower, el_upper;
-  int element_is_owned, iproc, remote_rank;
+  t8_procidx_t lower, upper, *bounds, *new_bounds, parent_lower, parent_upper;
+  t8_procidx_t el_lower, el_upper;
+  t8_procidx_t iproc, remote_rank;
+  int element_is_owned;
 
   /* First part: the search enters a new tree, we need to reset the user_data */
   if (t8_forest_global_tree_id (forest, ltreeid) != data->gtreeid) {
@@ -78,9 +79,9 @@ t8_forest_ghost_definition_face::t8_forest_ghost_search_boundary (t8_forest_t fo
     data->max_num_faces = data->scheme->element_get_max_num_faces (data->eclass, element);
     max_num_faces = data->max_num_faces;
     sc_array_reset (&data->bounds_per_level);
-    sc_array_init_size (&data->bounds_per_level, 2 * (max_num_faces + 1) * sizeof (int), 1);
+    sc_array_init_size (&data->bounds_per_level, 2 * (max_num_faces + 1) * sizeof (t8_procidx_t), 1);
     /* Set the (imaginary) owner bounds for the parent of the root element */
-    bounds = (int *) sc_array_index (&data->bounds_per_level, 0);
+    bounds = (t8_procidx_t *) sc_array_index (&data->bounds_per_level, 0);
     for (iface = 0; iface < max_num_faces + 1; iface++) {
       bounds[iface * 2] = 0;
       bounds[iface * 2 + 1] = forest->mpisize - 1;
@@ -94,14 +95,14 @@ t8_forest_ghost_definition_face::t8_forest_ghost_search_boundary (t8_forest_t fo
   T8_ASSERT (level >= data->level_nca);
   if (data->bounds_per_level.elem_count <= (size_t) level - data->level_nca + 1) {
     T8_ASSERT (data->bounds_per_level.elem_count == (size_t) level - data->level_nca + 1);
-    new_bounds = (int *) sc_array_push (&data->bounds_per_level);
+    new_bounds = (t8_procidx_t *) sc_array_push (&data->bounds_per_level);
   }
   else {
-    new_bounds = (int *) sc_array_index (&data->bounds_per_level, level - data->level_nca + 1);
+    new_bounds = (t8_procidx_t *) sc_array_index (&data->bounds_per_level, level - data->level_nca + 1);
   }
 
   /* Get a pointer to the owner bounds of the parent */
-  bounds = (int *) sc_array_index (&data->bounds_per_level, level - data->level_nca);
+  bounds = (t8_procidx_t *) sc_array_index (&data->bounds_per_level, level - data->level_nca);
   /* Get bounds for the element's parent's owners */
   parent_lower = bounds[2 * data->max_num_faces];
   parent_upper = bounds[2 * data->max_num_faces + 1];
@@ -153,11 +154,11 @@ t8_forest_ghost_definition_face::t8_forest_ghost_search_boundary (t8_forest_t fo
        * and add the element as a remote element to all of them. */
       sc_array_resize (&data->face_owners, 2);
       /* The first and second entry in the face_owners array serve as lower and upper bound */
-      *(int *) sc_array_index (&data->face_owners, 0) = lower;
-      *(int *) sc_array_index (&data->face_owners, 1) = upper;
+      *(t8_procidx_t *) sc_array_index (&data->face_owners, 0) = lower;
+      *(t8_procidx_t *) sc_array_index (&data->face_owners, 1) = upper;
       t8_forest_element_owners_at_neigh_face (forest, ltreeid, element, iface, &data->face_owners);
       for (iproc = 0; iproc < (int) data->face_owners.elem_count; iproc++) {
-        remote_rank = *(int *) sc_array_index (&data->face_owners, iproc);
+        remote_rank = *(t8_procidx_t *) sc_array_index (&data->face_owners, iproc);
         if (remote_rank != forest->mpirank) {
           t8_ghost_add_remote (forest, forest->ghosts, remote_rank, ltreeid, element, tree_leaf_index);
         }

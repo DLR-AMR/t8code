@@ -33,7 +33,7 @@
 void
 t8_cmesh_create_partitioned (sc_MPI_Comm comm)
 {
-  int mpisize, mpirank;
+  t8_procidx_t mpisize, mpirank;
   t8_cmesh_t cmesh;
 
   t8_cmesh_init (&cmesh);

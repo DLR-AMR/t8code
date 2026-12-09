@@ -37,7 +37,7 @@ t8_glo_kl0 (const t8_gloidx_t A)
 
 /* The first tree of a given process in a partition */
 t8_gloidx_t
-t8_offset_first (const int proc, const t8_gloidx_t *offset)
+t8_offset_first (const t8_procidx_t proc, const t8_gloidx_t *offset)
 {
   T8_ASSERT (proc >= 0);
   T8_ASSERT (offset != NULL);
@@ -57,7 +57,7 @@ t8_offset_first_tree_to_entry (const t8_gloidx_t first_tree, const int shared)
 
 /* The number of trees of a given process in a partition */
 t8_gloidx_t
-t8_offset_num_trees (const int proc, const t8_gloidx_t *offset)
+t8_offset_num_trees (const t8_procidx_t proc, const t8_gloidx_t *offset)
 {
   t8_gloidx_t num_global_trees;
   T8_ASSERT (proc >= 0);
@@ -73,7 +73,7 @@ t8_offset_num_trees (const int proc, const t8_gloidx_t *offset)
 
 /* The last local tree of a given process in a partition */
 t8_gloidx_t
-t8_offset_last (const int proc, const t8_gloidx_t *offset)
+t8_offset_last (const t8_procidx_t proc, const t8_gloidx_t *offset)
 {
   T8_ASSERT (proc >= -1);
   T8_ASSERT (offset != NULL);
@@ -84,7 +84,7 @@ t8_offset_last (const int proc, const t8_gloidx_t *offset)
 #if T8_ENABLE_DEBUG
 /* Query whether a given global tree is in a valid range of a partition */
 static int
-t8_offset_valid_tree (const t8_gloidx_t gtree, const int mpisize, const t8_gloidx_t *offset)
+t8_offset_valid_tree (const t8_gloidx_t gtree, const t8_procidx_t mpisize, const t8_gloidx_t *offset)
 {
   T8_ASSERT (offset != NULL);
 
@@ -95,7 +95,7 @@ t8_offset_valid_tree (const t8_gloidx_t gtree, const int mpisize, const t8_gloid
 /* Return 1 if the process has no trees in the partition.
  * Return 0 if the process has at least one tree */
 int
-t8_offset_empty (const int proc, const t8_gloidx_t *offset)
+t8_offset_empty (const t8_procidx_t proc, const t8_gloidx_t *offset)
 {
   T8_ASSERT (proc >= 0);
   T8_ASSERT (offset != NULL);
@@ -108,10 +108,10 @@ t8_offset_empty (const int proc, const t8_gloidx_t *offset)
 
 /* Find the next higher rank that is not empty.
  * returns mpisize if this rank does not exist. */
-int
-t8_offset_next_nonempty_rank (const int rank, const int mpisize, const t8_gloidx_t *offset)
+t8_procidx_t
+t8_offset_next_nonempty_rank (const t8_procidx_t rank, const t8_procidx_t mpisize, const t8_gloidx_t *offset)
 {
-  int next_nonempty = rank + 1;
+  t8_procidx_t next_nonempty = rank + 1;
   while (next_nonempty < mpisize && t8_offset_empty (next_nonempty, offset)) {
     next_nonempty++;
   }
@@ -122,7 +122,7 @@ t8_offset_next_nonempty_rank (const int rank, const int mpisize, const t8_gloidx
 /* Check whether a given offset array represents a valid
  * partition. */
 int
-t8_offset_consistent (const int mpisize, const t8_shmem_array_t offset_shmem, const t8_gloidx_t num_trees)
+t8_offset_consistent (const t8_procidx_t mpisize, const t8_shmem_array_t offset_shmem, const t8_gloidx_t num_trees)
 {
   int i, ret = 1;
   t8_gloidx_t last_tree;
@@ -159,16 +159,16 @@ t8_offset_consistent (const int mpisize, const t8_shmem_array_t offset_shmem, co
 
 /* Determine whether a given global tree id is in the range of a given process */
 int
-t8_offset_in_range (const t8_gloidx_t tree_id, const int proc, const t8_gloidx_t *offset)
+t8_offset_in_range (const t8_gloidx_t tree_id, const t8_procidx_t proc, const t8_gloidx_t *offset)
 {
   return t8_offset_first (proc, offset) <= tree_id && tree_id <= t8_offset_last (proc, offset);
 }
 
-int
-t8_offset_any_owner_of_tree_ext (const int mpisize, const int start_proc, const t8_gloidx_t gtree,
+t8_procidx_t
+t8_offset_any_owner_of_tree_ext (const t8_procidx_t mpisize, const t8_procidx_t start_proc, const t8_gloidx_t gtree,
                                  const t8_gloidx_t *offset)
 {
-  int proc = start_proc;
+  t8_procidx_t proc = start_proc;
   int range[2] = { 0, mpisize - 1 };
 
   range[0] = 0;
@@ -193,8 +193,8 @@ t8_offset_any_owner_of_tree_ext (const int mpisize, const int start_proc, const 
 }
 /* Find any owner of a given tree.
  */
-int
-t8_offset_any_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset)
+t8_procidx_t
+t8_offset_any_owner_of_tree (const t8_procidx_t mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset)
 {
   return t8_offset_any_owner_of_tree_ext (mpisize, (mpisize - 1) / 2, gtree, offset);
 }
@@ -202,10 +202,11 @@ t8_offset_any_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const t
 /* Find the smallest process that owns a given tree.
  * To increase the runtime, some_owner can be a process that
  * already owns the tree. Otherwise (some_owner < 0), the function will compute one. */
-int
-t8_offset_first_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset, int *some_owner)
+t8_procidx_t
+t8_offset_first_owner_of_tree (const t8_procidx_t mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset,
+                               t8_procidx_t *some_owner)
 {
-  int proc, proc_temp;
+  t8_procidx_t proc, proc_temp;
 
   T8_ASSERT (t8_offset_valid_tree (gtree, mpisize, offset));
   if (*some_owner < 0) {
@@ -241,11 +242,11 @@ t8_offset_first_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const
   return proc;
 }
 
-static int
-t8_offset_next_prev_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset,
-                                   const int current_owner, const int search_dir)
+static t8_procidx_t
+t8_offset_next_prev_owner_of_tree (const t8_procidx_t mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset,
+                                   const t8_procidx_t current_owner, const int search_dir)
 {
-  int proc;
+  t8_procidx_t proc;
 
   int search_left_or_right = search_dir > 0 ? 1 : -1; /* Adjust search dir. Positive means next process,
                                            negative previous. */
@@ -267,9 +268,9 @@ t8_offset_next_prev_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, c
  * find the next bigger rank that also has this tree.
  * If none is found, we return -1.
  */
-int
-t8_offset_next_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset,
-                              const int current_owner)
+t8_procidx_t
+t8_offset_next_owner_of_tree (const t8_procidx_t mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset,
+                              const t8_procidx_t current_owner)
 {
   return t8_offset_next_prev_owner_of_tree (mpisize, gtree, offset, current_owner, +1);
 }
@@ -278,9 +279,9 @@ t8_offset_next_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const 
  * find the next smaller rank that also has this tree.
  * If none is found, we return -1.
  */
-int
-t8_offset_prev_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset,
-                              const int current_owner)
+t8_procidx_t
+t8_offset_prev_owner_of_tree (const t8_procidx_t mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset,
+                              const t8_procidx_t current_owner)
 {
   return t8_offset_next_prev_owner_of_tree (mpisize, gtree, offset, current_owner, -1);
 }
@@ -288,10 +289,11 @@ t8_offset_prev_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const 
 /* Find the biggest process that owns a given tree.
  * To increase the runtime, some_owner can be a process that
  * already owns the tree. Otherwise (some_owner < 0), the function will compute one. */
-int
-t8_offset_last_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset, int *some_owner)
+t8_procidx_t
+t8_offset_last_owner_of_tree (const t8_procidx_t mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset,
+                              t8_procidx_t *some_owner)
 {
-  int proc, proc_temp;
+  t8_procidx_t proc, proc_temp;
 
   T8_ASSERT (t8_offset_valid_tree (gtree, mpisize, offset));
   if (*some_owner < 0) {
@@ -328,23 +330,24 @@ t8_offset_last_owner_of_tree (const int mpisize, const t8_gloidx_t gtree, const 
 }
 
 /* Compute a list of all processes that own a specific tree */
-/* Owners must be an initialized sc_array with int elements and
+/* Owners must be an initialized sc_array with t8_procidx_t elements and
  * element count 0 */
 void
-t8_offset_all_owners_of_tree (const int mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset, sc_array_t *owners)
+t8_offset_all_owners_of_tree (const t8_procidx_t mpisize, const t8_gloidx_t gtree, const t8_gloidx_t *offset,
+                              sc_array_t *owners)
 {
-  int proc;
-  int *entry;
-  int some_owner = -1;
+  t8_procidx_t proc;
+  t8_procidx_t *entry;
+  t8_procidx_t some_owner = -1;
   T8_ASSERT (owners != NULL);
   T8_ASSERT (owners->elem_count == 0);
-  T8_ASSERT (owners->elem_size == sizeof (int));
+  T8_ASSERT (owners->elem_size == sizeof (t8_procidx_t));
   T8_ASSERT (t8_offset_valid_tree (gtree, mpisize, offset));
 
   /* Find the smallest process that has the tree */
   proc = t8_offset_first_owner_of_tree (mpisize, gtree, offset, &some_owner);
   /* Add the first process to the array */
-  entry = (int *) sc_array_push (owners);
+  entry = (t8_procidx_t *) sc_array_push (owners);
   *entry = proc;
   /* Now we parse through all processes bigger than the first one until
    * they do not have the tree anymore. */
@@ -354,7 +357,7 @@ t8_offset_all_owners_of_tree (const int mpisize, const t8_gloidx_t gtree, const 
     if (proc >= 0) {
       /* If we found one, we add it to the array */
       /* Otherwise we found all owners */
-      entry = (int *) sc_array_push (owners);
+      entry = (t8_procidx_t *) sc_array_push (owners);
       *entry = proc;
     }
   }
@@ -363,7 +366,8 @@ t8_offset_all_owners_of_tree (const int mpisize, const t8_gloidx_t gtree, const 
 /* Return 1 if the process will not send any trees, that is if it is
  * empty or has only one shared tree. */
 int
-t8_offset_nosend (const int proc, const int mpisize, const t8_gloidx_t *offset_from, const t8_gloidx_t *offset_to)
+t8_offset_nosend (const t8_procidx_t proc, const t8_procidx_t mpisize, const t8_gloidx_t *offset_from,
+                  const t8_gloidx_t *offset_to)
 {
   t8_gloidx_t num_trees;
 
@@ -380,7 +384,7 @@ t8_offset_nosend (const int proc, const int mpisize, const t8_gloidx_t *offset_f
       = offset_from[proc] < 0 && !t8_offset_in_range (t8_offset_first (proc, offset_from), proc, offset_to);
 
     if ((first_not_send && num_trees == 2) || (!first_not_send && num_trees == 1)) {
-      int temp_proc;
+      t8_procidx_t temp_proc;
       t8_gloidx_t last_tree = t8_offset_last (proc, offset_from);
       sc_array_t receivers;
       /* It could be that our last tree is not send either, this is the case
@@ -402,12 +406,12 @@ t8_offset_nosend (const int proc, const int mpisize, const t8_gloidx_t *offset_f
         /* Our last tree is unique and thus we need to send it */
         return 0;
       }
-      sc_array_init (&receivers, sizeof (int));
+      sc_array_init (&receivers, sizeof (t8_procidx_t));
       /* Now we need to find out all process in the new partition that have last_tree
        * and check if any of them did not have it before. */
       t8_offset_all_owners_of_tree (mpisize, last_tree, offset_to, &receivers);
       for (size_t ireceiver = 0; ireceiver < receivers.elem_count; ireceiver++) {
-        temp_proc = *(int *) sc_array_index (&receivers, ireceiver);
+        temp_proc = *(t8_procidx_t *) sc_array_index (&receivers, ireceiver);
         if (!t8_offset_in_range (last_tree, temp_proc, offset_from)) {
           /* We found at least one process that needs our last tree */
           sc_array_reset (&receivers);
@@ -430,7 +434,8 @@ t8_offset_nosend (const int proc, const int mpisize, const t8_gloidx_t *offset_f
 /* Return one if proca sends trees to procb when partitioning from
  * offset_from to offset_to */
 int
-t8_offset_sendsto (const int proca, const int procb, const t8_gloidx_t *t8_offset_from, const t8_gloidx_t *t8_offset_to)
+t8_offset_sendsto (const t8_procidx_t proca, const t8_procidx_t procb, const t8_gloidx_t *t8_offset_from,
+                   const t8_gloidx_t *t8_offset_to)
 {
   t8_gloidx_t proca_first, proca_last;
   t8_gloidx_t procb_first, procb_last;
@@ -474,8 +479,8 @@ t8_offset_sendsto (const int proca, const int procb, const t8_gloidx_t *t8_offse
 /* Determine whether a process A will send a tree T to a process B.
  */
 int
-t8_offset_sendstree (const int proc_send, const int proc_to, const t8_gloidx_t gtree, const t8_gloidx_t *offset_from,
-                     const t8_gloidx_t *offset_to)
+t8_offset_sendstree (const t8_procidx_t proc_send, const t8_procidx_t proc_to, const t8_gloidx_t gtree,
+                     const t8_gloidx_t *offset_from, const t8_gloidx_t *offset_to)
 {
   /* If the tree is not the last tree on proc_send it is send if
    * first_tree <= tree <= last_tree on the new partition for process proc_to.
@@ -510,8 +515,8 @@ t8_offset_sendstree (const int proc_send, const int proc_to, const t8_gloidx_t g
 /* Count the number of sending procs from start to end sending to mpirank
  * A process counts as sending if it has at least one non-shared local tree */
 int
-t8_offset_range_send (const int start, const int end, const int mpirank, const t8_gloidx_t *offset_from,
-                      const t8_gloidx_t *offset_to)
+t8_offset_range_send (const t8_procidx_t start, const t8_procidx_t end, const t8_procidx_t mpirank,
+                      const t8_gloidx_t *offset_from, const t8_gloidx_t *offset_to)
 {
   int count = 0, i;
 
@@ -528,7 +533,8 @@ t8_offset_print (__attribute__ ((unused)) const t8_shmem_array_t offset, __attri
 {
 #if T8_ENABLE_DEBUG
   char buf[BUFSIZ] = "| ";
-  int i, mpiret, mpisize;
+  t8_procidx_t mpisize;
+  int i, mpiret;
 
   if (offset == NULL) {
     t8_debugf ("Offsets = NULL\n");

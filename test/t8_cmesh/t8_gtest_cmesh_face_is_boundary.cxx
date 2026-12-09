@@ -77,8 +77,8 @@ INSTANTIATE_TEST_SUITE_P (t8_gtest_cmesh_face_boundary, cmesh_face_boundary_one_
 static void
 t8_test_compute_parallel_bounds (sc_MPI_Comm comm, t8_gloidx_t *first_tree, t8_gloidx_t *last_tree)
 {
-  int mpirank;
-  int mpisize;
+  t8_procidx_t mpirank;
+  t8_procidx_t mpisize;
   int mpiret;
   int first_tree_shared;
 

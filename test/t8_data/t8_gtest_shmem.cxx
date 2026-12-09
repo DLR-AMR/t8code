@@ -52,10 +52,10 @@ TEST_P (shmem, test_shmem_init_finalize)
 {
   sc_MPI_Comm intranode;
   sc_MPI_Comm internode;
-  int intrarank;
-  int interrank;
-  int intrasize;
-  int intersize;
+  t8_procidx_t intrarank;
+  t8_procidx_t interrank;
+  t8_procidx_t intrasize;
+  t8_procidx_t intersize;
   int mpiret;
 
   /* setup shared memory usage */
@@ -95,8 +95,8 @@ TEST_P (shmem, test_shmem_init_finalize)
 
 TEST_P (shmem, test_sc_shmem_alloc)
 {
-  int mpirank;
-  int mpisize;
+  t8_procidx_t mpirank;
+  t8_procidx_t mpisize;
   int mpiret;
   sc_MPI_Comm intranode;
   sc_MPI_Comm internode;
@@ -110,13 +110,13 @@ TEST_P (shmem, test_sc_shmem_alloc)
   srand (0);
 
   /* setup shared memory usage */
-  const int intranode_size = t8_shmem_init (comm);
+  const t8_procidx_t intranode_size = t8_shmem_init (comm);
   ASSERT_GT (intranode_size, 0) << "Could not initialize shared memory.";
 
   t8_shmem_set_type (comm, shmem_type);
 
   /* Checking shared memory type */
-  int intrasize, intrarank;
+  t8_procidx_t intrasize, intrarank;
   t8_debugf ("Checking shared memory type %s.\n", sc_shmem_type_to_string[shmem_type]);
 
   const sc_shmem_type_t control_shmem_type = sc_shmem_get_type (comm);
@@ -175,8 +175,8 @@ TEST_P (shmem, test_sc_shmem_alloc)
 TEST_P (shmem, test_shmem_array_allgatherv)
 {
   const size_t element_size = sizeof (t8_gloidx_t);
-  int mpirank;
-  int mpisize;
+  t8_procidx_t mpirank;
+  t8_procidx_t mpisize;
   int mpiret;
 
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
@@ -196,7 +196,7 @@ TEST_P (shmem, test_shmem_array_allgatherv)
     sendbuf[i] = first_array_value + i;
   }
   /* setup shared memory usage */
-  const int intranode_size = t8_shmem_init (comm);
+  const t8_procidx_t intranode_size = t8_shmem_init (comm);
   ASSERT_GT (intranode_size, 0) << "Could not initialize shared memory.";
   t8_shmem_set_type (comm, shmem_type);
 
@@ -238,8 +238,8 @@ TEST_P (shmem, test_shmem_array_allgatherv)
 
 TEST_P (shmem, test_shmem_array_prefix)
 {
-  int mpirank;
-  int mpisize;
+  t8_procidx_t mpirank;
+  t8_procidx_t mpisize;
   int mpiret;
 
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
@@ -248,7 +248,7 @@ TEST_P (shmem, test_shmem_array_prefix)
   SC_CHECK_MPI (mpiret);
 
   /* setup shared memory usage */
-  const int intranode_size = t8_shmem_init (comm);
+  const t8_procidx_t intranode_size = t8_shmem_init (comm);
   ASSERT_GT (intranode_size, 0) << "Could not initialize shared memory.";
   t8_shmem_set_type (comm, shmem_type);
 
@@ -282,7 +282,7 @@ TEST_P (shmem, test_shmem_array)
 {
   const int array_length = 100;
   const int element_size = sizeof (t8_gloidx_t);
-  int mpirank, mpisize;
+  t8_procidx_t mpirank, mpisize;
   int mpiret;
 
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
@@ -294,7 +294,7 @@ TEST_P (shmem, test_shmem_array)
   srand (0);
 
   /* setup shared memory usage */
-  const int intranode_size = t8_shmem_init (comm);
+  const t8_procidx_t intranode_size = t8_shmem_init (comm);
   ASSERT_GT (intranode_size, 0) << "Could not initialize shared memory.";
   t8_shmem_set_type (comm, shmem_type);
 
@@ -394,7 +394,7 @@ TEST_P (shmem, test_shmem_binary_search)
 {
   const int array_length = 100;
   const int element_size = sizeof (t8_gloidx_t);
-  int mpirank, mpisize;
+  t8_procidx_t mpirank, mpisize;
   int mpiret;
 
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
@@ -403,7 +403,7 @@ TEST_P (shmem, test_shmem_binary_search)
   SC_CHECK_MPI (mpiret);
 
   /* setup shared memory usage */
-  const int intranode_size = t8_shmem_init (comm);
+  const t8_procidx_t intranode_size = t8_shmem_init (comm);
   ASSERT_GT (intranode_size, 0) << "Could not initialize shared memory.";
   t8_shmem_set_type (comm, shmem_type);
 

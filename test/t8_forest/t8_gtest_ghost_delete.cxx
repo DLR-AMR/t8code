@@ -63,7 +63,8 @@ struct DISABLED_forest_ghost_exchange_holes: public testing::TestWithParam<int>
   SetUp () override
   {
     /* adjust communicator size, we split the comm here, because we know that the test fails on 2 procs*/
-    int size, rank, color, key;
+    t8_procidx_t rank, size;
+    int color, key;
 
     sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &size);
     sc_MPI_Comm_rank (sc_MPI_COMM_WORLD, &rank);

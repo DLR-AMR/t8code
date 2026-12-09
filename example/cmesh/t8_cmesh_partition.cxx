@@ -37,7 +37,8 @@ t8_random_partition ([[maybe_unused]] int level)
 {
   t8_cmesh_t cmesh, cmesh_part, cmesh_part2;
   char file[BUFSIZ];
-  int mpirank, mpiret, mpisize;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
 
   mpiret = sc_MPI_Comm_rank (sc_MPI_COMM_WORLD, &mpirank);
   SC_CHECK_MPI (mpiret);
@@ -93,7 +94,8 @@ t8_partition (int level, [[maybe_unused]] int partition_from)
 {
   t8_cmesh_t cmesh, cmesh_part, cmesh_part2;
   char file[BUFSIZ];
-  int mpirank, mpiret, mpisize;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
 
   mpiret = sc_MPI_Comm_rank (sc_MPI_COMM_WORLD, &mpirank);
   SC_CHECK_MPI (mpiret);

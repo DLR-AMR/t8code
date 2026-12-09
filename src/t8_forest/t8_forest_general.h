@@ -814,7 +814,7 @@ t8_forest_get_mpicomm (const t8_forest_t forest);
  * \return                      The rank of this process in the communicator of \a forest.
  * \a forest must be committed before calling this function.
  */
-int
+t8_procidx_t
 t8_forest_get_mpirank (const t8_forest_t forest);
 
 /** Return the number of processes in the mpi communicator of a forest.
@@ -822,7 +822,7 @@ t8_forest_get_mpirank (const t8_forest_t forest);
  * \return                      The number of processes in the communicator of \a forest.
  * \a forest must be committed before calling this function.
  */
-int
+t8_procidx_t
 t8_forest_get_mpisize (const t8_forest_t forest);
 
 /** Return the global id of the first local tree of a forest.
@@ -1056,7 +1056,7 @@ t8_forest_element_points_inside (t8_forest_t forest, t8_locidx_t ltreeid, const 
  * \see t8_forest_element_find_owner_ext
  * \see t8_forest_element_owners_bounds
  */
-int
+t8_procidx_t
 t8_forest_element_find_owner (t8_forest_t forest, t8_gloidx_t gtreeid, t8_element_t *element, t8_eclass_t eclass);
 
 /* TODO: if set level and partition/adapt/balance all give NULL, then

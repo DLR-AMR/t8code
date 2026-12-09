@@ -1681,7 +1681,7 @@ t8_cmesh_from_msh_file_register_geometries (t8_cmesh_t cmesh, const int use_cad_
 
 void
 t8_cmesh_from_msh_file (t8_cmesh_t *pcmesh, const char *fileprefix, const int partition, sc_MPI_Comm comm,
-                        const int dim, const int main_proc, const int use_cad_geometry)
+                        const int dim, const t8_procidx_t main_proc, const int use_cad_geometry)
 {
   /* Unlike most generators, this function may need to signal failure by destroying
    * the cmesh and clearing the caller's handle, so it operates on a local copy of
@@ -1691,7 +1691,8 @@ t8_cmesh_from_msh_file (t8_cmesh_t *pcmesh, const char *fileprefix, const int pa
   T8_ASSERT (t8_cmesh_is_initialized (cmesh));
   T8_ASSERT (!t8_cmesh_is_committed (cmesh, 0));
   T8_ASSERT (t8_cmesh_stash_is_empty (cmesh));
-  int mpirank, mpisize, mpiret;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   char current_file[BUFSIZ];
   FILE *file;
   t8_gloidx_t num_trees, first_tree, last_tree = -1;

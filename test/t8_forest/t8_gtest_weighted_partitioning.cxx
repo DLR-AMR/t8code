@@ -178,8 +178,8 @@ TEST_P (t8_test_weighted_partitioning_test, test_weighted_partitioning)
   // --------------------------------------
 
   // Preparation: MPI variables and global number of leaf elements.
-  const int mpirank = t8_forest_get_mpirank (base_forest);
-  const int mpisize = t8_forest_get_mpisize (base_forest);
+  const t8_procidx_t mpirank = t8_forest_get_mpirank (base_forest);
+  const t8_procidx_t mpisize = t8_forest_get_mpisize (base_forest);
   const t8_gloidx_t num_global_leaves = t8_forest_get_global_num_leaf_elements (base_forest);
 
   // Total sum of the weights for this case (Gauss sum formula for num_global_leaves - 1)
@@ -189,7 +189,7 @@ TEST_P (t8_test_weighted_partitioning_test, test_weighted_partitioning)
   // Note: For simplicity, every process computes all offsets here, so no MPI communication is required.
   std::vector<t8_gloidx_t> element_offsets (mpisize + 1);
   double sum = 0.0;
-  int on_rank = 0;
+  t8_procidx_t on_rank = 0;
   element_offsets[0] = 0;
   for (t8_gloidx_t ielem = 0; ielem < num_global_leaves; ielem++) {
 

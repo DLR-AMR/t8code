@@ -268,7 +268,7 @@ t8_forest_bin_search_first_descendant_ancestor (const t8_element_array_t *elemen
  *       is it really needed to construct the tree owners? Cant we just use the global
  *       offset array?
  */
-int
+t8_procidx_t
 t8_forest_element_find_owner_old (t8_forest_t forest, t8_gloidx_t gtreeid, t8_element_t *element, t8_eclass_t eclass,
                                   sc_array_t *all_owners_of_tree);
 
@@ -294,9 +294,10 @@ t8_forest_element_find_owner_old (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
  * \see t8_forest_element_find_owner
  * \see t8_forest_element_owners_bounds
  */
-int
+t8_procidx_t
 t8_forest_element_find_owner_ext (t8_forest_t forest, t8_gloidx_t gtreeid, t8_element_t *element, t8_eclass_t eclass,
-                                  int lower_bound, int upper_bound, int guess, int element_is_desc);
+                                  t8_procidx_t lower_bound, t8_procidx_t upper_bound, t8_procidx_t guess,
+                                  int element_is_desc);
 
 /** Perform a constant runtime check if a given rank is owner of a given element.
  * If the element is owned by more than one rank, then this check is only true
@@ -312,7 +313,7 @@ t8_forest_element_find_owner_ext (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
  */
 int
 t8_forest_element_check_owner (t8_forest_t forest, t8_element_t *element, t8_gloidx_t gtreeid, t8_eclass_t eclass,
-                               int rank, int element_is_desc);
+                               t8_procidx_t rank, int element_is_desc);
 
 /** Find all owner processes that own descendant of a given element that
  * touch a given face. The element does not need to be a local element.
@@ -350,7 +351,7 @@ t8_forest_element_owners_at_face (t8_forest_t forest, t8_gloidx_t gtreeid, const
  */
 void
 t8_forest_element_owners_bounds (t8_forest_t forest, t8_gloidx_t gtreeid, const t8_element_t *element,
-                                 t8_eclass_t eclass, int *lower, int *upper);
+                                 t8_eclass_t eclass, t8_procidx_t *lower, t8_procidx_t *upper);
 
 /** Constant time algorithm to compute lower and upper bounds for the owner
  * processes of the face leaves of a given element.
@@ -370,7 +371,7 @@ t8_forest_element_owners_bounds (t8_forest_t forest, t8_gloidx_t gtreeid, const 
  */
 void
 t8_forest_element_owners_at_face_bounds (t8_forest_t forest, t8_gloidx_t gtreeid, const t8_element_t *element,
-                                         t8_eclass_t eclass, int face, int *lower, int *upper);
+                                         t8_eclass_t eclass, int face, t8_procidx_t *lower, t8_procidx_t *upper);
 
 /** Find all owner processes that own descendant of a face neighbor of a
  *  given local element that touch the given face.
@@ -413,7 +414,7 @@ t8_forest_element_owners_at_neigh_face (t8_forest_t forest, t8_locidx_t ltreeid,
  */
 void
 t8_forest_element_owners_at_neigh_face_bounds (t8_forest_t forest, t8_locidx_t ltreeid, const t8_element_t *element,
-                                               int face, int *lower, int *upper);
+                                               int face, t8_procidx_t *lower, t8_procidx_t *upper);
 
 /** Construct all face neighbors of half size of a given element in linear id order.
  * \param [in]     forest  The forest.

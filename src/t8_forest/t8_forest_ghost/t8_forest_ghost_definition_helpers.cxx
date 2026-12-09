@@ -130,7 +130,7 @@ t8_ghost_remote_equal_function (const void *remote_dataa, const void *remote_dat
  * \param [out] remote_tree  On output, initialized to represent tree \a gtreeid of \a remote_rank.
  */
 static void
-t8_ghost_init_remote_tree (t8_forest_t forest, t8_gloidx_t gtreeid, int remote_rank, t8_eclass_t tree_class,
+t8_ghost_init_remote_tree (t8_forest_t forest, t8_gloidx_t gtreeid, t8_procidx_t remote_rank, t8_eclass_t tree_class,
                            t8_ghost_remote_tree_t *remote_tree)
 {
   const t8_scheme *scheme = t8_forest_get_scheme (forest);
@@ -150,7 +150,7 @@ t8_ghost_init_remote_tree (t8_forest_t forest, t8_gloidx_t gtreeid, int remote_r
 }
 
 void
-t8_ghost_add_remote (t8_forest_t forest, t8_forest_ghost_t ghost, int remote_rank, t8_locidx_t ltreeid,
+t8_ghost_add_remote (t8_forest_t forest, t8_forest_ghost_t ghost, t8_procidx_t remote_rank, t8_locidx_t ltreeid,
                      const t8_element_t *elem, t8_locidx_t element_index)
 {
   t8_ghost_remote_t remote_entry_lookup, *remote_entry;
@@ -158,7 +158,7 @@ t8_ghost_add_remote (t8_forest_t forest, t8_forest_ghost_t ghost, int remote_ran
   t8_element_t *elem_copy;
   sc_array_t *remote_array;
   size_t index, element_count;
-  int *remote_process_entry;
+  t8_procidx_t *remote_process_entry;
   int level, copy_level = 0;
 
   /* Get the tree's element class and the scheme */
@@ -184,7 +184,7 @@ t8_ghost_add_remote (t8_forest_t forest, t8_forest_ghost_t ghost, int remote_ran
     /* initialize the remote_tree */
     t8_ghost_init_remote_tree (forest, gtreeid, remote_rank, tree_class, remote_tree);
     /* Since the rank is a new remote rank, we also add it to the remote ranks array */
-    remote_process_entry = (int *) sc_array_push (ghost->remote_processes);
+    remote_process_entry = (t8_procidx_t *) sc_array_push (ghost->remote_processes);
     *remote_process_entry = remote_rank;
   }
   else {
@@ -267,13 +267,14 @@ t8_forest_ghost_init (t8_forest_ghost_t *pghost)
   ghost->remote_ghosts = sc_hash_array_new (sizeof (t8_ghost_remote_t), t8_ghost_remote_hash_function,
                                             t8_ghost_remote_equal_function, nullptr);
   /* initialize the remote processes array */
-  ghost->remote_processes = sc_array_new (sizeof (int));
+  ghost->remote_processes = sc_array_new (sizeof (t8_procidx_t));
 }
 
 t8_ghost_mpi_send_info_t *
 t8_forest_ghost_send_start (t8_forest_t forest, t8_forest_ghost_t ghost, sc_MPI_Request **requests)
 {
-  int proc_index, remote_rank;
+  t8_procidx_t remote_rank;
+  int proc_index;
   int num_remotes;
   size_t remote_index;
   t8_ghost_remote_t *remote_entry;
@@ -293,7 +294,7 @@ t8_forest_ghost_send_start (t8_forest_t forest, t8_forest_ghost_t ghost, sc_MPI_
   for (proc_index = 0; proc_index < (int) ghost->remote_processes->elem_count; proc_index++) {
     current_send_info = send_info + proc_index;
     /* Get the rank of the current remote process. */
-    remote_rank = *(int *) sc_array_index_int (ghost->remote_processes, proc_index);
+    remote_rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, proc_index);
     t8_debugf ("Filling send buffer for process %i\n", remote_rank);
     /* initialize the send_info for the current rank */
     current_send_info->recv_rank = remote_rank;
@@ -419,7 +420,7 @@ t8_forest_ghost_send_end ([[maybe_unused]] t8_forest_t forest, t8_forest_ghost_t
  * \return                  The allocated receive buffer holding the message.
  */
 static char *
-t8_forest_ghost_receive_message (int recv_rank, sc_MPI_Comm comm, sc_MPI_Status status, int *recv_bytes)
+t8_forest_ghost_receive_message (t8_procidx_t recv_rank, sc_MPI_Comm comm, sc_MPI_Status status, int *recv_bytes)
 {
   char *recv_buffer;
   int mpiret;
@@ -460,7 +461,7 @@ t8_forest_ghost_receive_message (int recv_rank, sc_MPI_Comm comm, sc_MPI_Status 
  */
 static void
 t8_forest_ghost_parse_received_message (t8_forest_t forest, t8_forest_ghost_t ghost,
-                                        t8_locidx_t *current_element_offset, int recv_rank, char *recv_buffer,
+                                        t8_locidx_t *current_element_offset, t8_procidx_t recv_rank, char *recv_buffer,
                                         int recv_bytes)
 {
   size_t bytes_read, first_tree_index = 0, first_element_index = 0;
@@ -590,7 +591,7 @@ t8_forest_ghost_parse_received_message (t8_forest_t forest, t8_forest_ghost_t gh
  * We implement this via a hash table with the following struct as entry. */
 typedef struct t8_recv_list_entry_struct
 {
-  int rank;                    /**< The rank of this process */
+  t8_procidx_t rank;           /**< The rank of this process */
   int pos_in_remote_processes; /**< The position of this process in the remote_processes array */
 } t8_recv_list_entry_t;
 
@@ -627,7 +628,7 @@ t8_forest_ghost_receive (t8_forest_t forest, t8_forest_ghost_t ghost)
 {
   int num_remotes;
   int proc_pos;
-  int recv_rank;
+  t8_procidx_t recv_rank;
   int mpiret;
   sc_MPI_Comm comm;
   sc_MPI_Status status;
@@ -658,7 +659,8 @@ t8_forest_ghost_receive (t8_forest_t forest, t8_forest_ghost_t ghost)
     int *recv_bytes;
     int received_messages = 0;
     int *received_flag;
-    int last_rank_parsed = -1, parse_it;
+    t8_procidx_t last_rank_parsed = -1;
+    int parse_it;
 #undef T8_POLLING /* activates polling for Mpi messages, currently used for testing */
 #ifdef T8_POLLING
     sc_link_t *proc_it, *prev;
@@ -691,7 +693,7 @@ t8_forest_ghost_receive (t8_forest_t forest, t8_forest_ghost_t ghost)
     recv_list_entries_hash = sc_hash_new (t8_recv_list_entry_hash, t8_recv_list_entry_equal, nullptr, nullptr);
 #endif
     for (proc_pos = 0; proc_pos < num_remotes; proc_pos++) {
-      recv_list_entries[proc_pos].rank = *(int *) sc_array_index_int (ghost->remote_processes, proc_pos);
+      recv_list_entries[proc_pos].rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, proc_pos);
       recv_list_entries[proc_pos].pos_in_remote_processes = proc_pos;
 #ifndef T8_POLLING
 #if T8_ENABLE_DEBUG
@@ -765,7 +767,7 @@ t8_forest_ghost_receive (t8_forest_t forest, t8_forest_ghost_t ghost)
           T8_ASSERT (last_rank_parsed < proc_pos);
           /* For all ranks that we haven't parsed yet, but can be parsed in order */
           for (parse_it = last_rank_parsed + 1; parse_it < num_remotes && received_flag[parse_it] == 1; parse_it++) {
-            recv_rank = *(int *) sc_array_index_int (ghost->remote_processes, parse_it);
+            recv_rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, parse_it);
             t8_forest_ghost_parse_received_message (forest, ghost, &current_element_offset, recv_rank, buffer[parse_it],
                                                     recv_bytes[parse_it]);
             last_rank_parsed++;
@@ -801,7 +803,7 @@ t8_forest_ghost_receive (t8_forest_t forest, t8_forest_ghost_t ghost)
     /* parse all messages that are left */
     /* For all ranks that we haven't parsed yet, but can be parsed in order */
     for (parse_it = last_rank_parsed + 1; parse_it < num_remotes && received_flag[parse_it] == 1; parse_it++) {
-      recv_rank = *(int *) sc_array_index_int (ghost->remote_processes, parse_it);
+      recv_rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, parse_it);
       t8_forest_ghost_parse_received_message (forest, ghost, &current_element_offset, recv_rank, buffer[parse_it],
                                               recv_bytes[parse_it]);
       last_rank_parsed++;

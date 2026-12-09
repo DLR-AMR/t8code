@@ -171,7 +171,7 @@ t8_cmesh_set_derive (t8_cmesh_t cmesh, t8_cmesh_t set_from);
  * \see t8_shmem.h
  */
 t8_shmem_array_t
-t8_cmesh_alloc_offsets (int mpisize, sc_MPI_Comm comm);
+t8_cmesh_alloc_offsets (t8_procidx_t mpisize, sc_MPI_Comm comm);
 
 /** Declare if the cmesh is understood as a partitioned cmesh and specify
  * the processor local tree range.
@@ -412,7 +412,7 @@ t8_cmesh_is_empty (t8_cmesh_t cmesh);
  *       All geometries must be registered after the broadcast (You can set tree attributes before bcast, though).
  */
 t8_cmesh_t
-t8_cmesh_bcast (t8_cmesh_t cmesh_in, int root, sc_MPI_Comm comm);
+t8_cmesh_bcast (t8_cmesh_t cmesh_in, t8_procidx_t root, sc_MPI_Comm comm);
 
 /** Register a geometry in the cmesh. The cmesh takes ownership of the geometry.
  * \param [in,out] cmesh        The cmesh. Must be initialized but not committed.
@@ -488,7 +488,7 @@ t8_cmesh_load (const char *filename, sc_MPI_Comm comm);
  */
 t8_cmesh_t
 t8_cmesh_load_and_distribute (const char *fileprefix, int num_files, sc_MPI_Comm comm, t8_load_mode_t mode,
-                              int procs_per_node);
+                              t8_procidx_t procs_per_node);
 
 /** Check whether a given MPI communicator assigns the same rank and mpisize
   * as stored in a cmesh.

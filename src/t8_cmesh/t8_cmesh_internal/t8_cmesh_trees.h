@@ -171,7 +171,7 @@ typedef struct
  *                              structure.
  */
 void
-t8_cmesh_trees_init (t8_cmesh_trees_t *ptrees, int num_procs, t8_locidx_t num_trees, t8_locidx_t num_ghosts);
+t8_cmesh_trees_init (t8_cmesh_trees_t *ptrees, t8_procidx_t num_procs, t8_locidx_t num_trees, t8_locidx_t num_ghosts);
 
 /** Return one part of a specified tree array.
  * \param [in]        trees   The tree array to be queried
@@ -179,7 +179,7 @@ t8_cmesh_trees_init (t8_cmesh_trees_t *ptrees, int num_procs, t8_locidx_t num_tr
  * \return                    The part number \a proc of \a trees.
  */
 t8_part_tree_t
-t8_cmesh_trees_get_part (const t8_cmesh_trees_t trees, const int proc);
+t8_cmesh_trees_get_part (const t8_cmesh_trees_t trees, const t8_procidx_t proc);
 
 /* !!! This does only allocate memory for the trees and ghosts
  *     not yet for the face data and the attributes. See below !!!
@@ -201,7 +201,7 @@ t8_cmesh_trees_get_part (const t8_cmesh_trees_t trees, const int proc);
  *                          When a cmesh is copied we do not want this, so in we pass alloc = 0 then.
  */
 void
-t8_cmesh_trees_start_part (t8_cmesh_trees_t trees, int proc, t8_locidx_t lfirst_tree, t8_locidx_t num_trees,
+t8_cmesh_trees_start_part (t8_cmesh_trees_t trees, t8_procidx_t proc, t8_locidx_t lfirst_tree, t8_locidx_t num_trees,
                            t8_locidx_t lfirst_ghost, t8_locidx_t num_ghosts, int alloc);
 
 /** After all classes of trees and ghosts have been set and after the
@@ -220,7 +220,7 @@ t8_cmesh_trees_start_part (t8_cmesh_trees_t trees, int proc, t8_locidx_t lfirst_
  * \param [in]            proc  The number of the part to be finished.
  */
 void
-t8_cmesh_trees_finish_part (t8_cmesh_trees_t trees, int proc);
+t8_cmesh_trees_finish_part (t8_cmesh_trees_t trees, t8_procidx_t proc);
 
 /** Copy the tree_to_proc and ghost_to_proc arrays of one tree structure to
  * another one.
@@ -253,7 +253,7 @@ t8_cmesh_trees_copy_part (t8_cmesh_trees_t trees_dest, int part_dest, t8_cmesh_t
  * \param [in]      eclass The tree's element class.
  */
 void
-t8_cmesh_trees_add_tree (t8_cmesh_trees_t trees, t8_locidx_t ltree_id, int proc, t8_eclass_t eclass);
+t8_cmesh_trees_add_tree (t8_cmesh_trees_t trees, t8_locidx_t ltree_id, t8_procidx_t proc, t8_eclass_t eclass);
 
 /** Add a ghost to a trees structure.
  * \param [in,out]  trees The trees structure to be updated.
@@ -265,7 +265,7 @@ t8_cmesh_trees_add_tree (t8_cmesh_trees_t trees, t8_locidx_t ltree_id, int proc,
  * \param [in]      num_local_trees The number of local trees in the cmesh.
  */
 void
-t8_cmesh_trees_add_ghost (t8_cmesh_trees_t trees, t8_locidx_t lghost_index, t8_gloidx_t gtree_id, int proc,
+t8_cmesh_trees_add_ghost (t8_cmesh_trees_t trees, t8_locidx_t lghost_index, t8_gloidx_t gtree_id, t8_procidx_t proc,
                           t8_eclass_t eclass, t8_locidx_t num_local_trees);
 
 /** Set all neighbor fields of all local trees and ghosts to boundary.
@@ -288,8 +288,8 @@ t8_cmesh_trees_set_all_boundary (t8_cmesh_t cmesh, t8_cmesh_trees_t trees);
  * \param[out]   num_ghosts  The number of ghosts in the part.
  */
 void
-t8_cmesh_trees_get_part_data (t8_cmesh_trees_t trees, int proc, t8_locidx_t *first_tree, t8_locidx_t *num_trees,
-                              t8_locidx_t *first_ghost, t8_locidx_t *num_ghosts);
+t8_cmesh_trees_get_part_data (t8_cmesh_trees_t trees, t8_procidx_t proc, t8_locidx_t *first_tree,
+                              t8_locidx_t *num_trees, t8_locidx_t *first_ghost, t8_locidx_t *num_ghosts);
 
 /** Return a pointer to a specific tree in a trees struct.
  * \param [in]      trees The tress structure where the tree is to be looked up.
@@ -448,7 +448,7 @@ t8_cmesh_trees_ghost_attribute_size (t8_cghost_t ghost);
  * \param [in]        index The attribute index of the attribute to be added.
  */
 void
-t8_cmesh_trees_add_attribute (const t8_cmesh_trees_t trees, int proc, const t8_stash_attribute_struct_t *attr,
+t8_cmesh_trees_add_attribute (const t8_cmesh_trees_t trees, t8_procidx_t proc, const t8_stash_attribute_struct_t *attr,
                               t8_locidx_t tree_id, size_t index);
 
 /** Add the next ghost attribute from stash to the correct position in the char pointer structure
@@ -518,7 +518,7 @@ t8_cmesh_trees_print (t8_cmesh_t cmesh, t8_cmesh_trees_t trees);
  * \param [in]      comm        MPI communicator to use.
  */
 void
-t8_cmesh_trees_bcast (t8_cmesh_t cmesh_in, int root, sc_MPI_Comm comm);
+t8_cmesh_trees_bcast (t8_cmesh_t cmesh_in, t8_procidx_t root, sc_MPI_Comm comm);
 
 /** Check whether the face connection of a trees structure are consistent.
  * That is if tree1 lists tree2 as neighbor at face i with ttf entries (or,face j),

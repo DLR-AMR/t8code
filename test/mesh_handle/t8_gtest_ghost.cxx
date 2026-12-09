@@ -71,7 +71,7 @@ TEST_P (t8_mesh_ghost_test, check_ghosts)
   mesh->commit ();
 
   // Test does not make sense without ghosts. Also ensure that we have at least one element per process.
-  int mpisize;
+  t8_procidx_t mpisize;
   int mpiret = sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &mpisize);
   SC_CHECK_MPI (mpiret);
   if (!(mpisize > 1) || !(mesh->get_dimension () > 1) || (mesh->get_num_global_elements () < mpisize)) {

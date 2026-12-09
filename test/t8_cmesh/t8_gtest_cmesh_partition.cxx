@@ -75,9 +75,9 @@ TEST_P (t8_cmesh_partition_class, test_cmesh_partition_concentrate)
   const int level = 9;  // Test level medium and full
 #endif
 
-  int mpisize;
+  t8_procidx_t mpisize;
   int mpiret;
-  int mpirank;
+  t8_procidx_t mpirank;
   t8_cmesh_t cmesh_partition;
   t8_cmesh_t cmesh_partition_new1;
   t8_cmesh_t cmesh_partition_new2;
@@ -112,7 +112,7 @@ TEST_P (t8_cmesh_partition_class, test_cmesh_partition_concentrate)
   cmesh_partition_new1 = cmesh_partition;
 
   /* We repartition the cmesh to be concentrated on each rank once */
-  for (int irank = 0; irank < mpisize; irank++) {
+  for (t8_procidx_t irank = 0; irank < mpisize; irank++) {
     t8_debugf ("############### compute concentrate partition %i ###############\n", irank);
     t8_cmesh_init (&cmesh_partition_new2);
     t8_cmesh_set_derive (cmesh_partition_new2, cmesh_partition_new1);

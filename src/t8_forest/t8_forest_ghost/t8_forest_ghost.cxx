@@ -249,7 +249,7 @@ t8_forest_ghost_create (t8_forest_t forest)
                   t8_forest_get_local_num_leaf_elements (forest), t8_forest_get_num_ghosts (forest));
 }
 
-int *
+t8_procidx_t *
 t8_forest_ghost_get_remotes (t8_forest_t forest, int *num_remotes)
 {
   T8_ASSERT (t8_forest_is_committed (forest));
@@ -260,7 +260,7 @@ t8_forest_ghost_get_remotes (t8_forest_t forest, int *num_remotes)
   T8_ASSERT (forest->ghosts != nullptr);
 
   *num_remotes = forest->ghosts->remote_processes->elem_count;
-  return (int *) forest->ghosts->remote_processes->array;
+  return (t8_procidx_t *) forest->ghosts->remote_processes->array;
 }
 
 /* Return the remote struct of a given remote rank */
@@ -423,8 +423,10 @@ t8_forest_ghost_exchange_begin (t8_forest_t forest, sc_array_t *element_data)
   t8_ghost_data_exchange_t *data_exchange;
   t8_forest_ghost_t ghost;
   size_t bytes_to_send, ghost_start;
-  int iremote, remote_rank;
-  int mpiret, recv_rank, bytes_recv;
+  t8_procidx_t remote_rank;
+  int iremote;
+  t8_procidx_t recv_rank;
+  int mpiret, bytes_recv;
 #if T8_ENABLE_DEBUG
   int ret;
 #endif
@@ -450,7 +452,7 @@ t8_forest_ghost_exchange_begin (t8_forest_t forest, sc_array_t *element_data)
 
   for (iremote = 0; iremote < data_exchange->num_remotes; iremote++) {
     /* Iterate over all remote processes and fill their send buffers */
-    remote_rank = *(int *) sc_array_index_int (ghost->remote_processes, iremote);
+    remote_rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, iremote);
     /* Fill the send buffers and compute the number of bytes to send */
     bytes_to_send
       = t8_forest_ghost_exchange_fill_send_buffer (forest, remote_rank, send_buffers + iremote, element_data);
@@ -467,7 +469,7 @@ t8_forest_ghost_exchange_begin (t8_forest_t forest, sc_array_t *element_data)
   for (iremote = 0; iremote < data_exchange->num_remotes; iremote++) {
     /* We need to compute the offset in element_data to which we can receive the message */
     /* Search for this processes' entry in the ghost struct */
-    recv_rank = *(int *) sc_array_index_int (ghost->remote_processes, iremote);
+    recv_rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, iremote);
     lookup_proc.mpirank = recv_rank;
 #if T8_ENABLE_DEBUG
     ret =
@@ -484,7 +486,7 @@ t8_forest_ghost_exchange_begin (t8_forest_t forest, sc_array_t *element_data)
     remote_offset = process_entry->ghost_offset;
     /* Compute the offset of the next remote rank */
     if (iremote + 1 < data_exchange->num_remotes) {
-      lookup_proc.mpirank = *(int *) sc_array_index_int (ghost->remote_processes, iremote + 1);
+      lookup_proc.mpirank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, iremote + 1);
 #if T8_ENABLE_DEBUG
       ret =
 #else
@@ -515,7 +517,7 @@ t8_forest_ghost_exchange_begin (t8_forest_t forest, sc_array_t *element_data)
 static void
 t8_forest_ghost_exchange_end (t8_ghost_data_exchange_t *data_exchange)
 {
-  int iproc;
+  t8_procidx_t iproc;
 
   T8_ASSERT (data_exchange != nullptr);
   /* Wait for all communications to end */
@@ -576,7 +578,7 @@ t8_forest_ghost_print (t8_forest_t forest)
 #if T8_ENABLE_DEBUG
   int ret;
 #endif
-  int remote_rank;
+  t8_procidx_t remote_rank;
   char remote_buffer[BUFSIZ] = "";
   char buffer[BUFSIZ] = "";
 
@@ -591,7 +593,7 @@ t8_forest_ghost_print (t8_forest_t forest)
   if (ghost->num_ghosts_elements > 0) {
     for (iremote = 0; iremote < ghost->remote_processes->elem_count; iremote++) {
       /* Get the rank of the remote process */
-      remote_rank = *(int *) sc_array_index (ghost->remote_processes, iremote);
+      remote_rank = *(t8_procidx_t *) sc_array_index (ghost->remote_processes, iremote);
       /* Get this remote's entry */
       remote_found = t8_forest_ghost_get_remote (forest, remote_rank);
       /* investigate the entry of this remote process */

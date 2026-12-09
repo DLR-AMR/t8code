@@ -55,7 +55,7 @@ check_subelement_geometry (const t8_eclass_t eclass, t8_forest_adapt_t adapt_cal
                            const std::vector<t8_3D_vec> &expected_vertex,
                            const std::vector<t8_3D_vec> &expected_centroid)
 {
-  int mpisize;
+  t8_procidx_t mpisize;
   int mpiret = sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &mpisize);
   SC_CHECK_MPI (mpiret);
   if (!(mpisize == 1)) {

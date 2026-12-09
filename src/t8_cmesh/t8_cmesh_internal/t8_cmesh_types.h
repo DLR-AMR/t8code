@@ -109,8 +109,8 @@ typedef struct t8_cmesh
                                   existing cmesh by copy or more elaborate
                                   modification, we store a pointer to this
                                   other cmesh here. */
-  int mpirank;                 /**< Number of this MPI process. */
-  int mpisize;                 /**< Number of MPI processes. */
+  t8_procidx_t mpirank;        /**< Number of this MPI process. */
+  t8_procidx_t mpisize;        /**< Number of MPI processes. */
   t8_refcount_t rc;            /**< The reference count of the cmesh. */
   t8_gloidx_t num_trees;       /**< The global number of trees */
   t8_locidx_t num_local_trees; /**< If partitioned the number of trees on this process.
@@ -244,8 +244,8 @@ typedef struct t8_attribute_info
 typedef struct t8_cmesh_trees
 {
   sc_array_t *from_proc;                 /**< array of t8_part_tree, one for each process */
-  int *tree_to_proc;                     /**< for each tree its process */
-  int *ghost_to_proc;                    /**< for each ghost its process */
+  t8_procidx_t *tree_to_proc;            /**< for each tree its process */
+  t8_procidx_t *ghost_to_proc;           /**< for each ghost its process */
   sc_hash_t *ghost_globalid_to_local_id; /**< A hash table storing the map
                                                            global_id -> local_id for the ghost trees.
                                                            The local_id is the local ghost id starting at num_local_trees  */

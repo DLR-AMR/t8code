@@ -32,7 +32,7 @@ along with t8code; if not, write to the Free Software Foundation, Inc.,
 /** Store the rank on each element. */
 struct rank_data_per_element
 {
-  int rank;  ///< Rank of the element.
+  t8_procidx_t rank;  ///< Rank of the element.
 };
 
 /** Check the competence remote_ranks_mesh_competence for correctness. The ranks are set as data first, exchanged for
@@ -52,7 +52,7 @@ TEST (t8_gtest_dg_competences, remote_ranks)
   mesh->commit ();
 
   // Test does not make sense without ghosts. Also ensure that we have at least one element per process.
-  int mpisize;
+  t8_procidx_t mpisize;
   int mpiret = sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &mpisize);
   SC_CHECK_MPI (mpiret);
   if (!(mpisize > 1) || !(mesh->get_dimension () > 1) || (mesh->get_num_global_elements () < mpisize)) {
@@ -63,7 +63,7 @@ TEST (t8_gtest_dg_competences, remote_ranks)
   const t8_locidx_t num_ghosts = mesh->get_num_ghosts ();
   ASSERT_GT (num_ghosts, 0);
 
-  int mpirank;
+  t8_procidx_t mpirank;
   mpiret = sc_MPI_Comm_rank (sc_MPI_COMM_WORLD, &mpirank);
   SC_CHECK_MPI (mpiret);
 

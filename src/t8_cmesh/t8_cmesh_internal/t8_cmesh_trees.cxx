@@ -59,14 +59,14 @@ t8_cmesh_trees_glo_lo_hash_equal (const void *v1, const void *v2, [[maybe_unused
 }
 
 t8_part_tree_t
-t8_cmesh_trees_get_part (const t8_cmesh_trees_t trees, const int proc)
+t8_cmesh_trees_get_part (const t8_cmesh_trees_t trees, const t8_procidx_t proc)
 {
   T8_ASSERT (trees != NULL);
   return (t8_part_tree_t) sc_array_index_int (trees->from_proc, proc);
 }
 
 void
-t8_cmesh_trees_init (t8_cmesh_trees_t *ptrees, const int num_procs, const t8_locidx_t num_trees,
+t8_cmesh_trees_init (t8_cmesh_trees_t *ptrees, const t8_procidx_t num_procs, const t8_locidx_t num_trees,
                      const t8_locidx_t num_ghosts)
 {
   t8_cmesh_trees_t trees;
@@ -78,8 +78,8 @@ t8_cmesh_trees_init (t8_cmesh_trees_t *ptrees, const int num_procs, const t8_loc
 
   trees = *ptrees = T8_ALLOC (t8_cmesh_trees_struct_t, 1);
   trees->from_proc = sc_array_new_size (sizeof (t8_part_tree_struct_t), num_procs);
-  trees->tree_to_proc = T8_ALLOC_ZERO (int, num_trees);
-  trees->ghost_to_proc = num_ghosts > 0 ? T8_ALLOC_ZERO (int, num_ghosts) : nullptr;
+  trees->tree_to_proc = T8_ALLOC_ZERO (t8_procidx_t, num_trees);
+  trees->ghost_to_proc = num_ghosts > 0 ? T8_ALLOC_ZERO (t8_procidx_t, num_ghosts) : nullptr;
   /* Initialize the global_id mempool */
   trees->global_local_mempool = sc_mempool_new (sizeof (t8_trees_glo_lo_hash_t));
   /* Initialize the global_id hash table */
@@ -88,7 +88,8 @@ t8_cmesh_trees_init (t8_cmesh_trees_t *ptrees, const int num_procs, const t8_loc
 }
 
 void
-t8_cmesh_trees_add_tree (t8_cmesh_trees_t trees, const t8_locidx_t ltree_id, const int proc, const t8_eclass_t eclass)
+t8_cmesh_trees_add_tree (t8_cmesh_trees_t trees, const t8_locidx_t ltree_id, const t8_procidx_t proc,
+                         const t8_eclass_t eclass)
 {
   t8_part_tree_t part;
   t8_ctree_t tree;
@@ -110,7 +111,7 @@ t8_cmesh_trees_add_tree (t8_cmesh_trees_t trees, const t8_locidx_t ltree_id, con
 
 void
 t8_cmesh_trees_add_ghost (const t8_cmesh_trees_t trees, const t8_locidx_t lghost_index, const t8_gloidx_t gtree_id,
-                          const int proc, const t8_eclass_t eclass, const t8_locidx_t num_local_trees)
+                          const t8_procidx_t proc, const t8_eclass_t eclass, const t8_locidx_t num_local_trees)
 {
   t8_part_tree_t part;
   t8_cghost_t ghost;
@@ -153,7 +154,7 @@ t8_cmesh_trees_add_ghost (const t8_cmesh_trees_t trees, const t8_locidx_t lghost
 
 #if T8_ENABLE_DEBUG
 
-static int
+static t8_procidx_t
 t8_cmesh_trees_get_num_procs (t8_cmesh_trees_t trees)
 {
   T8_ASSERT (trees != NULL);
@@ -188,7 +189,7 @@ t8_part_tree_get_ghost (t8_part_tree_t P, t8_locidx_t ghost_id)
 }
 
 void
-t8_cmesh_trees_start_part (const t8_cmesh_trees_t trees, const int proc, const t8_locidx_t lfirst_tree,
+t8_cmesh_trees_start_part (const t8_cmesh_trees_t trees, const t8_procidx_t proc, const t8_locidx_t lfirst_tree,
                            const t8_locidx_t num_trees, const t8_locidx_t lfirst_ghost, const t8_locidx_t num_ghosts,
                            const int alloc)
 {
@@ -268,7 +269,7 @@ t8_cmesh_allocate_ghost_num_atts_array (t8_locidx_t part_num_ghosts)
  * init_attributes, call finish_part, successively call add_attributes
  * and also set all face neighbors (TODO: write function)*/
 void
-t8_cmesh_trees_finish_part (const t8_cmesh_trees_t trees, const int proc)
+t8_cmesh_trees_finish_part (const t8_cmesh_trees_t trees, const t8_procidx_t proc)
 {
   t8_part_tree_t part;
   t8_ctree_t tree;
@@ -520,7 +521,7 @@ t8_cmesh_trees_get_part_alloc (const t8_cmesh_trees_t trees, const t8_part_tree_
 }
 
 void
-t8_cmesh_trees_get_part_data (const t8_cmesh_trees_t trees, const int proc, t8_locidx_t *first_tree,
+t8_cmesh_trees_get_part_data (const t8_cmesh_trees_t trees, const t8_procidx_t proc, t8_locidx_t *first_tree,
                               t8_locidx_t *num_trees, t8_locidx_t *first_ghost, t8_locidx_t *num_ghosts)
 {
   t8_part_tree_t part;
@@ -550,7 +551,7 @@ t8_cmesh_trees_copy_part (t8_cmesh_trees_t trees_dest, const int part_dest, cons
 t8_ctree_t
 t8_cmesh_trees_get_tree (const t8_cmesh_trees_t trees, const t8_locidx_t ltree)
 {
-  int proc;
+  t8_procidx_t proc;
   T8_ASSERT (trees != NULL);
   T8_ASSERT (ltree >= 0);
   proc = trees->tree_to_proc[ltree];
@@ -619,7 +620,7 @@ t8_cmesh_trees_get_ghost_face_neighbor_ext (const t8_cghost_t ghost, const int f
 t8_cghost_t
 t8_cmesh_trees_get_ghost (const t8_cmesh_trees_t trees, const t8_locidx_t lghost)
 {
-  int proc;
+  t8_procidx_t proc;
   T8_ASSERT (trees != NULL);
   T8_ASSERT (lghost >= 0);
   proc = trees->ghost_to_proc[lghost];
@@ -687,15 +688,15 @@ void
 t8_cmesh_trees_copy_toproc (t8_cmesh_trees_t trees_dest, const t8_cmesh_trees_t trees_src, const t8_locidx_t lnum_trees,
                             const t8_locidx_t lnum_ghosts)
 {
-  memcpy (trees_dest->tree_to_proc, trees_src->tree_to_proc, sizeof (int) * lnum_trees);
-  memcpy (trees_dest->ghost_to_proc, trees_src->ghost_to_proc, sizeof (int) * lnum_ghosts);
+  memcpy (trees_dest->tree_to_proc, trees_src->tree_to_proc, sizeof (t8_procidx_t) * lnum_trees);
+  memcpy (trees_dest->ghost_to_proc, trees_src->ghost_to_proc, sizeof (t8_procidx_t) * lnum_ghosts);
 }
 
 void
 t8_cmesh_trees_init_attributes (const t8_cmesh_trees_t trees, const t8_locidx_t ltree_id, const size_t num_attributes,
                                 const size_t attr_info_bytes)
 {
-  int proc;
+  t8_procidx_t proc;
   t8_ctree_t tree;
 
   T8_ASSERT (trees != NULL);
@@ -718,8 +719,8 @@ t8_cmesh_trees_init_attributes (const t8_cmesh_trees_t trees, const t8_locidx_t 
 /* TODO: This is not the final version, currently we still need the attributes
  * array to be sorted! */
 void
-t8_cmesh_trees_add_attribute (const t8_cmesh_trees_t trees, const int proc, const t8_stash_attribute_struct_t *attr,
-                              const t8_locidx_t tree_id, const size_t index)
+t8_cmesh_trees_add_attribute (const t8_cmesh_trees_t trees, const t8_procidx_t proc,
+                              const t8_stash_attribute_struct_t *attr, const t8_locidx_t tree_id, const size_t index)
 {
   t8_part_tree_t part;
   t8_ctree_t tree;
@@ -833,7 +834,7 @@ void *
 t8_cmesh_trees_get_attribute (const t8_cmesh_trees_t trees, const t8_locidx_t ltree_id, const int package_id,
                               const int key, size_t *size, const int is_ghost)
 {
-  int proc;
+  t8_procidx_t proc;
   t8_ctree_t tree;
   t8_cghost_t ghost;
   t8_attribute_info_struct_t *attr_info;
@@ -1012,10 +1013,11 @@ t8_cmesh_trees_ghost_id (const t8_cmesh_t cmesh, const t8_cmesh_trees_t trees, c
 }
 
 void
-t8_cmesh_trees_bcast (const t8_cmesh_t cmesh_in, const int root, const sc_MPI_Comm comm)
+t8_cmesh_trees_bcast (const t8_cmesh_t cmesh_in, const t8_procidx_t root, const sc_MPI_Comm comm)
 {
   int num_parts, ipart;
-  int mpirank, mpiret, mpisize;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   t8_cmesh_trees_t trees = nullptr;
   t8_part_tree_t part;
 
@@ -1084,7 +1086,7 @@ t8_cmesh_trees_bcast (const t8_cmesh_t cmesh_in, const int root, const sc_MPI_Co
     SC_CHECK_MPI (mpiret);
   } /* end for */
   /* Bcast the tree_to_proc array */
-  sc_MPI_Bcast (trees->tree_to_proc, cmesh_in->num_trees, sc_MPI_INT, root, comm);
+  sc_MPI_Bcast (trees->tree_to_proc, cmesh_in->num_trees, T8_MPI_PROCIDX, root, comm);
 }
 
 /* Check whether for each tree its neighbors are set consistently, that means that
@@ -1278,11 +1280,11 @@ t8_cmesh_trees_is_equal (const t8_cmesh_t cmesh, const t8_cmesh_trees_t trees_a,
 void
 t8_cmesh_trees_destroy (t8_cmesh_trees_t *ptrees)
 {
-  size_t proc;
+  t8_procidx_t proc;
   t8_cmesh_trees_t trees = *ptrees;
   t8_part_tree_t part;
 
-  for (proc = 0; proc < trees->from_proc->elem_count; proc++) {
+  for (proc = 0; proc < (t8_procidx_t) trees->from_proc->elem_count; proc++) {
     part = t8_cmesh_trees_get_part (trees, proc);
     T8_FREE (part->first_tree);
   }

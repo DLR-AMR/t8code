@@ -142,7 +142,7 @@ TEST_P (t8_test_set_partition_offset_test, test_set_partition_offset)
   EXPECT_EQ (forest_gathered->global_num_trees, base_forest->global_num_trees);
 
   // Get MPI rank
-  int mpirank;
+  t8_procidx_t mpirank;
   sc_MPI_Comm_rank (sc_MPI_COMM_WORLD, &mpirank);
 
   // Check that all elements and trees have been gathered on rank 0.
@@ -160,11 +160,11 @@ TEST_P (t8_test_set_partition_offset_test, test_set_partition_offset)
   // ----------------------------------------------
 
   // Get number of processes
-  int mpisize;
+  t8_procidx_t mpisize;
   sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &mpisize);
 
   // Choose some nonzero rank to gather on.
-  int other_gather_rank = mpisize / 2;
+  t8_procidx_t other_gather_rank = mpisize / 2;
 
   t8_global_productionf ("Gather forest on rank .\n");
 

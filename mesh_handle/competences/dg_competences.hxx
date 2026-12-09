@@ -38,7 +38,7 @@ along with t8code; if not, write to the Free Software Foundation, Inc.,
 namespace t8_mesh_handle
 {
 /// Dummy value for the local rank.
-inline constexpr int LOCAL_RANK = -1;
+inline constexpr t8_procidx_t LOCAL_RANK = -1;
 
 /**
  * This mesh competence provides the competence to store a vector with the ranks of the according elements.
@@ -77,17 +77,17 @@ struct remote_ranks_mesh_competence: public t8_crtp_operator<TUnderlying, remote
     /* Get array with remote ranks in ascending order. */
     const t8_forest_t forest = mesh.get_forest ();
     int num_remotes = 0;
-    int* remotes = t8_forest_ghost_get_remotes (forest, &num_remotes);
+    t8_procidx_t* remotes = t8_forest_ghost_get_remotes (forest, &num_remotes);
 
     for (int iremote = 0; iremote < num_remotes; ++iremote) {
-      const int remote = remotes[iremote];
+      const t8_procidx_t remote = remotes[iremote];
       /* First ghost-element index that belongs to this remote rank. */
       const t8_locidx_t first_elem = t8_forest_ghost_remote_first_elem (forest, remote);
       /* The number of ghost elements of this remote is the difference between first_elem and the next remote's first
        * element index. */
       t8_locidx_t num_elems_of_remote;
       if (iremote + 1 < num_remotes) {
-        const int next_remote = remotes[iremote + 1];
+        const t8_procidx_t next_remote = remotes[iremote + 1];
         const t8_locidx_t next_first = t8_forest_ghost_remote_first_elem (forest, next_remote);
         num_elems_of_remote = next_first - first_elem;
       }
@@ -107,7 +107,7 @@ struct remote_ranks_mesh_competence: public t8_crtp_operator<TUnderlying, remote
    * \param[in] element_handle_id The ID of the element handle.
    * \return The rank of the specified element if \ref fill_rank_vector was called beforehand.
    */
-  int
+  t8_procidx_t
   get_rank (t8_locidx_t element_handle_id) const
   {
     T8_ASSERT (static_cast<size_t> (element_handle_id) < m_ranks.size ());
@@ -125,7 +125,7 @@ struct remote_ranks_mesh_competence: public t8_crtp_operator<TUnderlying, remote
   }
 
  protected:
-  mutable std::vector<int> m_ranks;  ///< The rank of the owner for each element.
+  mutable std::vector<t8_procidx_t> m_ranks;  ///< The rank of the owner for each element.
 };
 
 /** Type of the face. */
@@ -145,9 +145,9 @@ enum class face_type {
 /** Class for the face side of an element. One \ref face can have multiple face sides of different elements. */
 struct face_side
 {
-  int element_id;         ///< Mesh element handle id of the side's element.
-  int local_face_id;      ///< The face of that element pointing to this interface.
-  int rank = LOCAL_RANK;  ///< LOCAL_RANK if owned locally, else MPI rank of owner.
+  int element_id;                  ///< Mesh element handle id of the side's element.
+  int local_face_id;               ///< The face of that element pointing to this interface.
+  t8_procidx_t rank = LOCAL_RANK;  ///< LOCAL_RANK if owned locally, else MPI rank of owner.
 };
 
 /** Class for a face. A face can have multiple \ref face_side s if different elements share the same face.
@@ -250,7 +250,7 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
         }
         else if (num_neighs == 1) {
           const int neigh_id = neighs[0]->get_element_handle_id ();
-          const int neigh_rank = mesh.get_rank (neigh_id);
+          const t8_procidx_t neigh_rank = mesh.get_rank (neigh_id);
 
           if (elem.get_level () == neighs[0]->get_level ()) {
             /* --- CONFORMAL or MPI_CONFORMAL --- */
@@ -323,7 +323,7 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
           // Add small mortars to the sides vector and record face index for the small mortars in m_element_face_vector.
           for (int ineigh = 0; ineigh < num_neighs; ++ineigh) {
             const int neigh_id = neighs[ineigh]->get_element_handle_id ();
-            const int neigh_rank = mesh.get_rank (neigh_id);
+            const t8_procidx_t neigh_rank = mesh.get_rank (neigh_id);
             f.sides.push_back ({ neigh_id, dual_faces[ineigh], neigh_rank });
 
             if (m_element_face_vector[neigh_id].empty ()) {

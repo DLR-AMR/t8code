@@ -113,7 +113,7 @@ struct t8_mesh_io_test: public testing::TestWithParam<std::tuple<t8_eclass_t, in
   }
 
   const std::string output_dir = "t8_gtest_mesh_io_output"; /**< Directory for all files written. */
-  int mpirank;                                              /**< The rank of this process. */
+  t8_procidx_t mpirank;                                     /**< The rank of this process. */
   std::unique_ptr<mesh_class> mesh;                         /**< The mesh to write. */
   t8_locidx_t num_local_elements;                           /**< Number of local elements of \a mesh. */
   t8_locidx_t num_ghosts;                                   /**< Number of ghost elements of \a mesh. */
@@ -131,7 +131,7 @@ struct t8_mesh_io_test: public testing::TestWithParam<std::tuple<t8_eclass_t, in
  * \return The content of the file.
  */
 static std::string
-read_vtu_file (const std::string &fileprefix, const int mpirank)
+read_vtu_file (const std::string &fileprefix, const t8_procidx_t mpirank)
 {
   // The ASCII writer pads the rank in the file name with zeros to four digits.
   char filename[BUFSIZ];

@@ -281,7 +281,8 @@ t8_time_forest_create_cmesh (const char *msh_file, int mesh_dim, const char *cme
 int
 main (int argc, char *argv[])
 {
-  int mpiret, mpisize;
+  t8_procidx_t mpisize;
+  int mpiret;
   int first_argc;
   int level, level_diff;
   int help = 0, no_vtk, do_ghost, do_balance, use_cad;

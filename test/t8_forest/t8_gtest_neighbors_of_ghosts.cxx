@@ -37,7 +37,7 @@
 TEST (t8_gtest_neighbors_of_ghosts, check_neighbors)
 {
   // Test does not make sense without ghosts.
-  int mpisize;
+  t8_procidx_t mpisize;
   int mpiret = sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &mpisize);
   SC_CHECK_MPI (mpiret);
   if (!(mpisize > 1)) {

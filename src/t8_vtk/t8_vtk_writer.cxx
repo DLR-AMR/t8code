@@ -162,8 +162,8 @@ vtk_writer<grid_t>::write_vtk ([[maybe_unused]] const grid_t grid)
   *
   * Note: We could write more than one file per process here, if desired.
   */
-  int mpisize;
-  int mpirank;
+  t8_procidx_t mpisize;
+  t8_procidx_t mpirank;
   int mpiret = sc_MPI_Comm_size (comm, &mpisize);
   SC_CHECK_MPI (mpiret);
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);

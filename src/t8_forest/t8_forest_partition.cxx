@@ -48,21 +48,21 @@ struct t8_forest_partition_tree_info_t
 
 /* Given the element offset array and a rank, return the first local element id of this rank */
 static t8_gloidx_t
-t8_forest_partition_first_element (const t8_gloidx_t *offset, int rank)
+t8_forest_partition_first_element (const t8_gloidx_t *offset, t8_procidx_t rank)
 {
   return offset[rank];
 }
 
 /* Given the element offset array and a rank, return the last local element id of this rank */
 static t8_gloidx_t
-t8_forest_partition_last_element (const t8_gloidx_t *offset, int rank)
+t8_forest_partition_last_element (const t8_gloidx_t *offset, t8_procidx_t rank)
 {
   return offset[rank + 1] - 1;
 }
 
 /* Query whether a given process is assigned no elements in an offset array */
 static int
-t8_forest_partition_empty (const t8_gloidx_t *offset, int rank)
+t8_forest_partition_empty (const t8_gloidx_t *offset, t8_procidx_t rank)
 {
   if (t8_forest_partition_first_element (offset, rank) >= t8_forest_partition_first_element (offset, rank + 1)) {
     return 1;
@@ -90,7 +90,7 @@ t8_forest_compute_first_local_element_id (t8_forest_t forest)
 }
 
 t8_forest_t
-t8_forest_new_gather (const t8_forest_t forest_from, const int gather_rank)
+t8_forest_new_gather (const t8_forest_t forest_from, const t8_procidx_t gather_rank)
 {
   // Declare and initialize forest to be returned.
   t8_forest_t forest_gather;
@@ -215,8 +215,8 @@ t8_forest_partition_test_boundary_element ([[maybe_unused]] const t8_forest_t fo
   }
   /* Get the local number of elements of the first tree of process rank + 1.
    * If a rank contains no trees, its local_tree_num_elements is set to 0. */
-  int mpirank_from;
-  int mpirank_to;
+  t8_procidx_t mpirank_from;
+  t8_procidx_t mpirank_to;
   int mpiret;
   sc_MPI_Request request;
   sc_MPI_Status status;
@@ -377,7 +377,7 @@ t8_forest_partition_create_first_desc (t8_forest_t forest)
   t8_shmem_array_allgather (&local_first_desc, 1, T8_MPI_LINEARIDX, forest->global_first_desc, 1, T8_MPI_LINEARIDX);
 #if T8_ENABLE_DEBUG
   {
-    int iproc;
+    t8_procidx_t iproc;
     char buffer[BUFSIZ] = {};
     t8_linearidx_t desc_id;
 
@@ -447,7 +447,7 @@ t8_forest_partition_create_tree_offsets (t8_forest_t forest)
   sc_MPI_Allreduce (&is_empty, &has_empty, 1, sc_MPI_INT, sc_MPI_LOR, forest->mpicomm);
 
   if (has_empty) {
-    int next_nonempty;
+    t8_procidx_t next_nonempty;
     /* there exist empty ranks, we have to recalculate the offset.
      * Each empty rank stores the offset of the next nonempty rank */
     if (is_empty) {
@@ -491,8 +491,8 @@ t8_forest_partition_compute_new_offset (t8_forest_t forest)
   // Preparation: Define frequently used forest properties as own local variables.
   t8_forest_t forest_from = forest->set_from;
   sc_MPI_Comm comm = forest_from->mpicomm;
-  const int mpirank = forest_from->mpirank;
-  const int mpisize = forest_from->mpisize;
+  const t8_procidx_t mpirank = forest_from->mpirank;
+  const t8_procidx_t mpisize = forest_from->mpisize;
   const t8_gloidx_t global_num_leaf_elements = forest_from->global_num_leaf_elements;
   t8_weight_fcn_t *weight_fcn = forest->weight_function;
 
@@ -582,7 +582,7 @@ t8_forest_partition_compute_new_offset (t8_forest_t forest)
     // Prepare computation of local element offsets.
     double accumulated_weight = partition_weight_offset;
     t8_gloidx_t global_elm_idx = t8_forest_get_first_local_leaf_element_id (forest_from);
-    int iproc = rank_begin;
+    t8_procidx_t iproc = rank_begin;
 
     // Loop over local trees and their elements:
     // - Add element weight to accumulated sum.
@@ -624,9 +624,9 @@ t8_forest_partition_compute_new_offset (t8_forest_t forest)
 
 /* Find the owner of a given element.
  */
-static int
-t8_forest_partition_owner_of_element (const int mpisize, const int mpirank, const t8_gloidx_t gelement,
-                                      const t8_gloidx_t *offset)
+static t8_procidx_t
+t8_forest_partition_owner_of_element (const t8_procidx_t mpisize, const t8_procidx_t mpirank,
+                                      const t8_gloidx_t gelement, const t8_gloidx_t *offset)
 {
   /* Tree offsets are stored similar enough that we can exploit their function */
   /* In the element offset logic, an element cannot be owned by more than one
@@ -636,7 +636,7 @@ t8_forest_partition_owner_of_element (const int mpisize, const int mpirank, cons
 
 /* Compute the first and last rank that we need to receive elements from */
 static void
-t8_forest_partition_recvrange (t8_forest_t forest, int *recv_first, int *recv_last)
+t8_forest_partition_recvrange (t8_forest_t forest, t8_procidx_t *recv_first, t8_procidx_t *recv_last)
 {
   t8_gloidx_t first_element, last_element;
 
@@ -660,7 +660,7 @@ t8_forest_partition_recvrange (t8_forest_t forest, int *recv_first, int *recv_la
 
 /* Compute the first and last rank that we need to send elements to */
 static void
-t8_forest_partition_sendrange (t8_forest_t forest, int *send_first, int *send_last)
+t8_forest_partition_sendrange (t8_forest_t forest, t8_procidx_t *send_first, t8_procidx_t *send_last)
 {
   t8_gloidx_t first_element, last_element;
 
@@ -873,11 +873,12 @@ t8_forest_partition_fill_buffer_data ([[maybe_unused]] t8_forest_t forest_from, 
  * stored in an sc_array of length forest->set_from->num_local_elements.
  * Returns true if we sent to ourselves. */
 static int
-t8_forest_partition_sendloop (t8_forest_t forest, const int send_first, const int send_last, sc_MPI_Request **requests,
-                              int *num_request_alloc, char ***send_buffer, const int send_data,
-                              const sc_array_t *data_in, size_t *byte_to_self)
+t8_forest_partition_sendloop (t8_forest_t forest, const t8_procidx_t send_first, const t8_procidx_t send_last,
+                              sc_MPI_Request **requests, int *num_request_alloc, char ***send_buffer,
+                              const int send_data, const sc_array_t *data_in, size_t *byte_to_self)
 {
-  int iproc, mpiret;
+  t8_procidx_t iproc;
+  int mpiret;
   t8_gloidx_t gfirst_element_send, glast_element_send;
   t8_gloidx_t gfirst_local_element;
   t8_locidx_t first_element_send, last_element_send;
@@ -1017,7 +1018,7 @@ t8_forest_partition_sendloop (t8_forest_t forest, const int send_first, const in
  * data_out array.
  */
 static void
-t8_forest_partition_recv_message_data (t8_forest_t forest, sc_MPI_Comm comm, int proc, sc_MPI_Status *status,
+t8_forest_partition_recv_message_data (t8_forest_t forest, sc_MPI_Comm comm, t8_procidx_t proc, sc_MPI_Status *status,
                                        t8_locidx_t *last_loc_elem_recvd, sc_array_t *data_out, char *sent_to_self,
                                        size_t byte_to_self)
 {
@@ -1081,8 +1082,8 @@ t8_forest_partition_recv_message_data (t8_forest_t forest, sc_MPI_Comm comm, int
  * It is important, that we receive the messages in order to properly fill the forest->trees array.
  */
 static void
-t8_forest_partition_recv_message (t8_forest_t forest, sc_MPI_Comm comm, int proc, sc_MPI_Status *status, int prev_recvd,
-                                  char *sent_to_self, size_t byte_to_self)
+t8_forest_partition_recv_message (t8_forest_t forest, sc_MPI_Comm comm, t8_procidx_t proc, sc_MPI_Status *status,
+                                  int prev_recvd, char *sent_to_self, size_t byte_to_self)
 {
   int mpiret;
   int recv_bytes;
@@ -1216,10 +1217,11 @@ t8_forest_partition_recv_message (t8_forest_t forest, sc_MPI_Comm comm, int proc
  * since then we can easily build up the new trees array.
  */
 static void
-t8_forest_partition_recvloop (t8_forest_t forest, int recv_first, int recv_last, const int recv_data,
+t8_forest_partition_recvloop (t8_forest_t forest, t8_procidx_t recv_first, t8_procidx_t recv_last, const int recv_data,
                               sc_array_t *data_out, char *sent_to_self, size_t byte_to_self)
 {
-  int iproc, prev_recvd;
+  t8_procidx_t iproc;
+  int prev_recvd;
   t8_locidx_t last_received_local_element = 0;
   t8_forest_t forest_from;
   int mpiret;
@@ -1274,7 +1276,7 @@ t8_forest_partition_recvloop (t8_forest_t forest, int recv_first, int recv_last,
 static void
 t8_forest_partition_given (t8_forest_t forest, const int send_data, const sc_array_t *data_in, sc_array_t *data_out)
 {
-  int send_first, send_last, recv_first, recv_last;
+  t8_procidx_t send_first, send_last, recv_first, recv_last;
   sc_MPI_Request *requests = nullptr;
   int num_request_alloc; /* The count of elements in the request array */
   char **send_buffer, *sent_to_self;

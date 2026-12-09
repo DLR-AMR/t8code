@@ -84,7 +84,7 @@ t8_shmem_init (sc_MPI_Comm comm)
      * initialize shared memory usage. */
     return sc_mpi_comm_get_and_attach (comm);
   }
-  int intranode_size;
+  t8_procidx_t intranode_size;
   const int mpiret = sc_MPI_Comm_size (intranode, &intranode_size);
   SC_CHECK_MPI (mpiret);
   return intranode_size;
@@ -239,7 +239,7 @@ t8_shmem_array_prefix (const void *sendbuf, t8_shmem_array_t recvarray, const in
 static int
 t8_compute_recvcounts_displs (int sendcount, int *recvcounts, int *displs, sc_MPI_Comm comm)
 {
-  int mpisize;
+  t8_procidx_t mpisize;
   int mpiret = sc_MPI_Comm_size (comm, &mpisize);
   SC_CHECK_MPI (mpiret);
 
@@ -247,7 +247,7 @@ t8_compute_recvcounts_displs (int sendcount, int *recvcounts, int *displs, sc_MP
   SC_CHECK_MPI (mpiret);
 
   int recv_total = recvcounts[0];
-  for (int irank = 1; irank < mpisize; irank++) {
+  for (t8_procidx_t irank = 1; irank < mpisize; irank++) {
     displs[irank] = displs[irank - 1] + recvcounts[irank - 1];
     recv_total += recvcounts[irank];
   }
@@ -276,9 +276,9 @@ t8_shmem_array_allgatherv_common (void *sendbuf, const int sendcount, sc_MPI_Dat
 {
   size_t typesize;
   int mpiret;
-  int intrarank; /* The rank in the intranode communicator */
-  int intrasize; /* The size of the intranode communicator */
-  int intersize; /* The size of the internode communicator */
+  t8_procidx_t intrarank; /* The rank in the intranode communicator */
+  t8_procidx_t intrasize; /* The size of the intranode communicator */
+  t8_procidx_t intersize; /* The size of the internode communicator */
   char *noderecvchar = NULL;
 
   typesize = sc_mpi_sizeof (recvtype);
@@ -336,8 +336,8 @@ static void
 t8_shmem_array_allgatherv_basic (void *sendbuf, const int sendcount, sc_MPI_Datatype sendtype,
                                  t8_shmem_array_t recvarray, sc_MPI_Datatype recvtype, sc_MPI_Comm comm)
 {
-  int mpisize;
-  int mpirank;
+  t8_procidx_t mpisize;
+  t8_procidx_t mpirank;
   int mpiret;
   mpiret = sc_MPI_Comm_size (comm, &mpisize);
   SC_CHECK_MPI (mpiret);

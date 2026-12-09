@@ -198,7 +198,8 @@ t8_cmesh_validate_geometry (const t8_cmesh_t cmesh, const int check_for_negative
 int
 t8_cmesh_comm_is_valid (const t8_cmesh_t cmesh, sc_MPI_Comm comm)
 {
-  int mpiret, mpisize, mpirank;
+  t8_procidx_t mpisize, mpirank;
+  int mpiret;
 
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
   SC_CHECK_MPI (mpiret);
@@ -268,11 +269,12 @@ t8_cmesh_set_derive (const t8_cmesh_t cmesh, const t8_cmesh_t set_from)
 }
 
 t8_shmem_array_t
-t8_cmesh_alloc_offsets (int mpisize, sc_MPI_Comm comm)
+t8_cmesh_alloc_offsets (t8_procidx_t mpisize, sc_MPI_Comm comm)
 {
   t8_shmem_array_t offsets;
 #if T8_ENABLE_DEBUG
-  int mpisize_debug, mpiret;
+  t8_procidx_t mpisize_debug;
+  int mpiret;
   mpiret = sc_MPI_Comm_size (comm, &mpisize_debug);
   SC_CHECK_MPI (mpiret);
   T8_ASSERT (mpisize == mpisize_debug);
@@ -672,9 +674,10 @@ t8_cmesh_is_empty (const t8_cmesh_t cmesh)
 }
 
 t8_cmesh_t
-t8_cmesh_bcast (const t8_cmesh_t cmesh_in, const int root, sc_MPI_Comm comm)
+t8_cmesh_bcast (const t8_cmesh_t cmesh_in, const t8_procidx_t root, sc_MPI_Comm comm)
 {
-  int mpirank, mpisize, mpiret;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   int iclass;
   t8_cmesh_t cmesh_out = nullptr; /* NULL initializer prevents compiler warning. */
 
@@ -1255,26 +1258,25 @@ t8_cmesh_debug_print_trees ([[maybe_unused]] const t8_cmesh_t cmesh, [[maybe_unu
   T8_ASSERT (t8_cmesh_is_committed (cmesh));
   if (t8_cmesh_is_partitioned (cmesh)) {
     /* The cmesh is partitioned */
-    int rank;
-    int size;
+    t8_procidx_t rank, size;
     int mpiret;
     mpiret = sc_MPI_Comm_rank (comm, &rank);
     SC_CHECK_MPI (mpiret);
     mpiret = sc_MPI_Comm_size (comm, &size);
     SC_CHECK_MPI (mpiret);
-    const int send_rank = (rank + 1) % size;
-    const int recv_rank = rank - 1;
+    const t8_procidx_t send_rank = (rank + 1) % size;
+    const t8_procidx_t recv_rank = rank - 1;
     /* Print the local trees in process-order. */
     if (rank != 0) {
-      int source_rank;
+      t8_procidx_t source_rank;
       /* Send the rank as an additional check */
-      mpiret = sc_MPI_Recv (&source_rank, 1, sc_MPI_INT, recv_rank, 0, comm, sc_MPI_STATUS_IGNORE);
+      mpiret = sc_MPI_Recv (&source_rank, 1, T8_MPI_PROCIDX, recv_rank, 0, comm, sc_MPI_STATUS_IGNORE);
       SC_CHECK_MPI (mpiret);
       T8_ASSERT (source_rank == (rank - 1));
     }
     t8_cmesh_print_local_trees (cmesh);
     if (rank != (size - 1)) {
-      mpiret = sc_MPI_Send (&rank, 1, sc_MPI_INT, send_rank, 0, comm);
+      mpiret = sc_MPI_Send (&rank, 1, T8_MPI_PROCIDX, send_rank, 0, comm);
       SC_CHECK_MPI (mpiret);
     }
   }
@@ -1503,14 +1505,14 @@ t8_cmesh_uniform_bounds_equal_element_count (t8_cmesh_t cmesh, const int level, 
  * \param[in] element_index The global index of the element.
  * \param[in] global_num_elements The total number of elements in the global mesh.
  * \param[in] num_procs The total number of processes.
- * \param[in] process_offset The offset of the current process in the global numbering.
+ * \param[in] process_offset The rank that is subtracted from the result, i.e. the result is relative to this rank.
  * \return The rank of the process that will have the element in a uniform partition.
  *
  * \note This function is used standalone and as a callback for vector splitting
  */
 static size_t
 t8_cmesh_determine_partition (const t8_gloidx_t element_index, const t8_gloidx_t global_num_elements,
-                              const int num_procs, const t8_gloidx_t process_offset)
+                              const t8_procidx_t num_procs, const t8_procidx_t process_offset)
 {
   if (element_index == global_num_elements) {
     return num_procs - process_offset;
@@ -1518,9 +1520,9 @@ t8_cmesh_determine_partition (const t8_gloidx_t element_index, const t8_gloidx_t
   else {
     /*Use the mirror_element_index to map the whole range of [first_elem_of_iproc, last_elem_of_iproc) to first_proc*/
     const t8_gloidx_t mirror_element_index = global_num_elements - element_index - 1;
-    const int first_proc_rank
+    const t8_procidx_t first_proc_rank
       = num_procs - 1 - t8_A_times_B_over_C_intA (num_procs, mirror_element_index, global_num_elements);
-    const int first_proc_adjusted = first_proc_rank - process_offset;
+    const t8_procidx_t first_proc_adjusted = first_proc_rank - process_offset;
 #if T8_ENABLE_DEBUG
     T8_ASSERT (0 <= first_proc_rank && first_proc_rank < num_procs);
     //T8_ASSERT (0 <= first_proc_adjusted);
@@ -1565,7 +1567,7 @@ t8_cmesh_uniform_bounds_from_unpartioned (const t8_cmesh_t cmesh, const t8_gloid
   if (last_child <= first_child) {
     /* This process is empty. */
     /* Find the next non-empty proc */
-    int next_non_empty = cmesh->mpirank + 1;
+    t8_procidx_t next_non_empty = cmesh->mpirank + 1;
     t8_gloidx_t first_child_next_non_empty = 0;
     t8_gloidx_t last_child_next_non_empty = 0;
     do {
@@ -1679,7 +1681,7 @@ t8_cmesh_uniform_bounds_from_unpartioned (const t8_cmesh_t cmesh, const t8_gloid
 static void
 t8_cmesh_bounds_send_start_or_end (const t8_cmesh_t cmesh, const bool start_message, const bool proc_is_empty,
                                    const t8_locidx_t first_or_last_puretree_of_iproc, const int first_tree_shared_shift,
-                                   const t8_gloidx_t iproc, std::vector<sc_MPI_Request> send_requests,
+                                   const t8_procidx_t iproc, std::vector<sc_MPI_Request> send_requests,
                                    std::vector<t8_gloidx_t> &send_buffer, int *current_pos_in_send_buffer,
                                    const t8_gloidx_t first_or_last_element_in_tree_index_of_iproc,
                                    t8_gloidx_t *first_or_last_local_tree, [[maybe_unused]] int8_t *first_tree_shared,
@@ -1750,7 +1752,7 @@ static void
 recv_message (const bool start, t8_gloidx_t *first_last_local_tree, t8_gloidx_t *child_in_tree_begin_end,
               int8_t *first_tree_shared, t8_gloidx_t *child_in_tree_begin_temp,
               [[maybe_unused]] const t8_gloidx_t global_num_elements, [[maybe_unused]] const t8_cmesh_t cmesh,
-              const int recv_from, sc_MPI_Comm comm)
+              const t8_procidx_t recv_from, sc_MPI_Comm comm)
 {
   const int num_entries = 2;
   std::array<t8_gloidx_t, num_entries> message;
@@ -1876,11 +1878,11 @@ t8_cmesh_uniform_bounds_from_partition (const t8_cmesh_t cmesh, const t8_gloidx_
 
     /* Compute the range of mpiranks to minimize the loop over processes */
     /* Compute the process that will own the first element of our first tree. */
-    t8_gloidx_t send_first
-      = (t8_gloidx_t) t8_cmesh_determine_partition (first_element_tree[0], global_num_elements, cmesh->mpisize, 0);
+    t8_procidx_t send_first
+      = (t8_procidx_t) t8_cmesh_determine_partition (first_element_tree[0], global_num_elements, cmesh->mpisize, 0);
     /* Compute the process that may own the next element after our last tree. */
-    t8_gloidx_t send_last = (t8_gloidx_t) t8_cmesh_determine_partition (first_element_tree[num_pure_local_trees],
-                                                                        global_num_elements, cmesh->mpisize, 0);
+    t8_procidx_t send_last = (t8_procidx_t) t8_cmesh_determine_partition (first_element_tree[num_pure_local_trees],
+                                                                          global_num_elements, cmesh->mpisize, 0);
     /* t8_cmesh_determine_partition will return mpisize for send_last if we are on the last process.
       * We need to correct by subtracting 1. */
     if (send_last >= cmesh->mpisize) {
@@ -1889,10 +1891,10 @@ t8_cmesh_uniform_bounds_from_partition (const t8_cmesh_t cmesh, const t8_gloidx_
 
     /* The process before us is empty. We need to send this information to all processes
       * that are not empty and have a lower rank than us. */
-    t8_gloidx_t low = 0;
-    t8_gloidx_t high = send_first - 1;
+    t8_procidx_t low = 0;
+    t8_procidx_t high = send_first - 1;
     while (low <= high) {
-      const t8_gloidx_t mid = low + (high - low) / 2;
+      const t8_procidx_t mid = low + (high - low) / 2;
       const t8_gloidx_t first_element_of_process = t8_cmesh_get_first_element_of_process (
         (uint32_t) mid, (uint32_t) cmesh->mpisize, (uint64_t) global_num_elements);
       const t8_gloidx_t last_element_of_process = t8_cmesh_get_first_element_of_process (
@@ -1907,14 +1909,15 @@ t8_cmesh_uniform_bounds_from_partition (const t8_cmesh_t cmesh, const t8_gloidx_
       }
     }
 
-    const t8_gloidx_t num_procs_we_send_to = send_last - send_first + 1;
+    const t8_procidx_t num_procs_we_send_to = send_last - send_first + 1;
     std::vector<size_t> tree_offsets_partition (num_procs_we_send_to + 1);
     /* For each process we send data to, we find the first tree whose first element
      * belongs to that process.
      * These tree indices will be stored in tree_offsets_partition. */
-    vector_split (first_element_tree.begin (), first_element_tree.end (), tree_offsets_partition,
-                  std::function<size_t (t8_gloidx_t, t8_gloidx_t, int, t8_gloidx_t)> (t8_cmesh_determine_partition),
-                  global_num_elements, cmesh->mpisize, send_first);
+    vector_split (
+      first_element_tree.begin (), first_element_tree.end (), tree_offsets_partition,
+      std::function<size_t (t8_gloidx_t, t8_gloidx_t, t8_procidx_t, t8_procidx_t)> (t8_cmesh_determine_partition),
+      global_num_elements, cmesh->mpisize, send_first);
 
     /* We know: Lowest process and highest process we need to send trees to
        Tree0 Tree1         TreeN
@@ -1966,7 +1969,7 @@ t8_cmesh_uniform_bounds_from_partition (const t8_cmesh_t cmesh, const t8_gloidx_
     /* Iterate over tree_offsets_partition to find boundaries
      * and send the MPI messages. */
 
-    for (t8_gloidx_t iproc = send_first; iproc <= send_last; iproc++) {
+    for (t8_procidx_t iproc = send_first; iproc <= send_last; iproc++) {
       const t8_gloidx_t first_element_index_of_iproc = t8_cmesh_get_first_element_of_process (
         (uint32_t) iproc, (uint32_t) cmesh->mpisize, (uint64_t) global_num_elements);
       const t8_gloidx_t last_element_index_of_current_proc = t8_cmesh_get_first_element_of_process (
@@ -2076,7 +2079,7 @@ t8_cmesh_uniform_bounds_from_partition (const t8_cmesh_t cmesh, const t8_gloidx_
       else {
         /* Process iproc is empty. */
         send_end_message = false;
-        int next_non_empty_proc = iproc + 1;
+        t8_procidx_t next_non_empty_proc = iproc + 1;
         t8_gloidx_t first_child_next_non_empty = 0;
         t8_gloidx_t last_child_next_non_empty = 0;
         /* compute the next non empty process we send to. */
@@ -2100,7 +2103,7 @@ t8_cmesh_uniform_bounds_from_partition (const t8_cmesh_t cmesh, const t8_gloidx_
           /* We might have detected a larger range of empty processes. We directly send to this range to avoid a recomputation
            * of this information. We have to take into account, that in the last iteration of the above do-while-loop
            * next_non_empty_proc has been added up by one again, so this loop goes [iproc, next_non_empty_proc - 1). */
-          for (t8_gloidx_t iempty_proc = iproc; iempty_proc < next_non_empty_proc; ++iempty_proc) {
+          for (t8_procidx_t iempty_proc = iproc; iempty_proc < next_non_empty_proc; ++iempty_proc) {
             t8_cmesh_bounds_send_start_or_end (cmesh, send_start_message, proc_is_empty, first_puretree_of_iproc,
                                                first_tree_shared_shift, iempty_proc, send_requests, send_buffer,
                                                &current_pos_in_send_buffer, first_element_in_tree_index_of_iproc,
@@ -2168,7 +2171,7 @@ t8_cmesh_uniform_bounds_from_partition (const t8_cmesh_t cmesh, const t8_gloidx_
   }
   /* Post the receives. */
   if (expect_start_message) {
-    const int recv_from
+    const t8_procidx_t recv_from
       = t8_shmem_array_binary_search (offset_array, first_element, cmesh->mpisize - 1, find_bounds_in_offset);
 
     T8_ASSERT (0 <= recv_from && recv_from < cmesh->mpisize);
@@ -2186,7 +2189,7 @@ t8_cmesh_uniform_bounds_from_partition (const t8_cmesh_t cmesh, const t8_gloidx_
     }
   } /* End receiving start message */
   if (expect_end_message) {
-    const int recv_from
+    const t8_procidx_t recv_from
       = t8_shmem_array_binary_search (offset_array, last_element - 1, cmesh->mpisize - 1, find_bounds_in_offset);
 
     T8_ASSERT (0 <= recv_from && recv_from < cmesh->mpisize);
@@ -2252,7 +2255,7 @@ t8_cmesh_uniform_bounds_for_irregular_refinement (const t8_cmesh_t cmesh, const 
 #if T8_ENABLE_DEBUG
   {
     /* Check that comm matches mpirank and size stored in cmesh */
-    int mpirank, mpisize;
+    t8_procidx_t mpirank, mpisize;
     int mpiret = sc_MPI_Comm_rank (comm, &mpirank);
     SC_CHECK_MPI (mpiret);
     mpiret = sc_MPI_Comm_size (comm, &mpisize);
