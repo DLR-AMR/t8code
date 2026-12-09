@@ -252,15 +252,9 @@ if(NOT APPLE)
     add_t8_cpp_test( NAME t8_gtest_compute_first_element_serial                 SOURCES t8_cmesh/t8_gtest_compute_first_element.cxx )
 endif()
 
-<<<<<<< HEAD
-target_include_directories( T8 PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>
-    $<INSTALL_INTERFACE:${CMAKE_INSTALL_PREFIX}/include/test>
-=======
 target_include_directories( T8 PUBLIC 
     $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}> 
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/test>
->>>>>>> main
 )
 
 # Install test header files
