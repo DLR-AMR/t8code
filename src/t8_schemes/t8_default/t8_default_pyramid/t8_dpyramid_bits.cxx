@@ -1493,7 +1493,7 @@ t8_dpyramid_successor (const t8_dpyramid_t *elem, t8_dpyramid_t *succ, const int
     T8_ASSERT (succ->switch_shape_at_level < 0);
   }
   else {
-    T8_ASSERT (succ->switch_shape_at_level = t8_dpyramid_compute_switch_shape_at_level (succ));
+    T8_ASSERT (succ->switch_shape_at_level == t8_dpyramid_compute_switch_shape_at_level (succ));
   }
 #endif
 }
