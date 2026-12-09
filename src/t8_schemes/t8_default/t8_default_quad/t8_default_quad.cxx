@@ -34,12 +34,6 @@ T8_EXTERN_C_BEGIN ();
 t8_linearidx_t
 element_get_linear_id (const t8_element_t *elem, int level);
 
-size_t
-t8_default_scheme_quad::get_element_size (void) const
-{
-  return sizeof (t8_pquad_t);
-}
-
 int
 t8_default_scheme_quad::get_maxlevel (void) const
 {

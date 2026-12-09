@@ -1,0 +1,240 @@
+/*
+  This file is part of t8code.
+  t8code is a C library to manage a collection (a forest) of multiple
+  connected adaptive space-trees of general element classes in parallel.
+
+  Copyright (C) 2026 the developers
+
+  t8code is free software; you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation; either version 2 of the License, or
+  (at your option) any later version.
+
+  t8code is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with t8code; if not, write to the Free Software Foundation, Inc.,
+  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+*/
+
+/** \file t8_gtest_eclass_scheme_properties.cxx
+ * Tests the properties which every eclass scheme has to provide: The element type, the element size
+ * and the typed access to elements. Also compares the subelement schemes on non-subelements with their
+ * underlying schemes.
+ */
+
+#include <gtest/gtest.h>
+#include <t8_eclass/t8_eclass.h>
+#include <t8_schemes/t8_scheme.hxx>
+#include <t8_gtest_macros.hxx>
+#include <t8_schemes/t8_scheme_helpers.hxx>
+#include <t8_schemes/t8_default/t8_default.hxx>
+#include <t8_schemes/t8_standalone/t8_standalone.hxx>
+#include <t8_schemes/t8_subelement/t8_subelement.hxx>
+#include <variant>
+
+/** Typed test fixture over all eclass schemes. */
+template <typename TEclassScheme>
+class gtest_eclass_scheme_properties: public ::testing::Test {};
+
+TYPED_TEST_SUITE (gtest_eclass_scheme_properties, all_eclass_schemes);
+
+/** Test that the element type of every eclass scheme satisfies \ref T8ElementValue and that the static
+ * get_element_size equals sizeof (element_type). Catches schemes whose element type is not plain data or whose size
+ * is computed from something else.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, element_type_is_value)
+{
+  using element_type = typename TypeParam::element_type;
+  static_assert (T8ElementValue<element_type>);
+  static_assert (TypeParam::get_element_size () == sizeof (element_type));
+  EXPECT_EQ (TypeParam::get_element_size (), sizeof (element_type));
+}
+
+/** Test that \ref t8_element_handle returns the address of the typed element for the const and the non-const overload.
+ * Catches a handle that changes the address, which would break every cast between typed and type-erased elements.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, element_handle_keeps_address)
+{
+  using element_type = typename TypeParam::element_type;
+  element_type element;
+  const element_type &const_element = element;
+
+  t8_element_t *handle = t8_element_handle (&element);
+  const t8_element_t *const_handle = t8_element_handle (&const_element);
+  EXPECT_EQ (static_cast<void *> (handle), static_cast<void *> (&element));
+  EXPECT_EQ (static_cast<const void *> (const_handle), static_cast<const void *> (&const_element));
+}
+
+/** Create a scheme collection.
+ * \param [in] collection 0: default, 1: standalone, 2: subelement.
+ * \return The new scheme.
+ */
+static const t8_scheme *
+create_collection (const int collection)
+{
+  switch (collection) {
+  case 0:
+    return t8_scheme_new_default ();
+  case 1:
+    return t8_scheme_new_standalone ();
+  default:
+    return t8_scheme_new_subelement ();
+  }
+}
+
+/** Names of the scheme collections. */
+static const char *collection_names[] = { "default", "standalone", "subelement" };
+
+/** Return sizeof (element_type) of the eclass scheme that \a scheme holds for \a eclass.
+ * Fails the test if not exactly one alternative of the scheme variant is held.
+ */
+template <typename... Ts>
+static size_t
+held_element_size (const t8_scheme *scheme, const t8_eclass_t eclass, const std::variant<Ts...> *)
+{
+  size_t size = 0;
+  int num_found = 0;
+  auto check = [&]<typename T> () {
+    if (scheme->check_eclass_scheme_type<T> (eclass)) {
+      size = sizeof (typename T::element_type);
+      ++num_found;
+    }
+  };
+  (check.template operator()<Ts> (), ...);
+  EXPECT_EQ (num_found, 1);
+  return size;
+}
+
+/** Fixture for tests over the scheme collections and eclasses (collection, eclass). */
+class gtest_scheme_element_size: public ::testing::TestWithParam<std::tuple<int, t8_eclass_t>> {};
+
+/** Test that t8_scheme::get_element_size equals sizeof (element_type) of the eclass scheme that the collection holds,
+ * for the default, standalone and subelement collections and all eclasses. Catches a pool or a buffer that is created
+ * with a size different from the element type of the scheme.
+ */
+TEST_P (gtest_scheme_element_size, matches_element_type)
+{
+  const t8_scheme *scheme = create_collection (std::get<0> (GetParam ()));
+  const t8_eclass_t eclass = std::get<1> (GetParam ());
+  const t8_scheme::scheme_var *tag = nullptr;
+  EXPECT_EQ (scheme->get_element_size (eclass), held_element_size (scheme, eclass, tag));
+  scheme->unref ();
+}
+
+INSTANTIATE_TEST_SUITE_P (t8_gtest_eclass_scheme_properties, gtest_scheme_element_size,
+                          ::testing::Combine (::testing::Range (0, 3),
+                                              ::testing::Range (T8_ECLASS_ZERO, T8_ECLASS_COUNT)),
+                          [] (const testing::TestParamInfo<std::tuple<int, t8_eclass_t>> &info) {
+                            return std::string (collection_names[std::get<0> (info.param)]) + "_"
+                                   + t8_eclass_to_string[std::get<1> (info.param)];
+                          });
+
+/** Compare the children functions of a subelement scheme on non-subelements with the underlying scheme.
+ * \param [in] sub        The subelement collection.
+ * \param [in] ref        The collection of the underlying schemes.
+ * \param [in] eclass     The element class.
+ * \param [in] elem_sub   A non-subelement of \a sub.
+ * \param [in] elem_ref   The same element in \a ref.
+ * \param [in] depth      Number of further refinement levels to descend.
+ */
+static void
+compare_children (const t8_scheme *sub, const t8_scheme *ref, const t8_eclass_t eclass, const t8_element_t *elem_sub,
+                  const t8_element_t *elem_ref, const int depth)
+{
+  const int num_children = ref->element_get_num_children (eclass, elem_ref);
+  ASSERT_EQ (sub->element_get_num_children (eclass, elem_sub), num_children);
+  std::vector<t8_element_t *> c_sub (num_children), c_ref (num_children);
+  sub->element_new (eclass, num_children, c_sub.data ());
+  ref->element_new (eclass, num_children, c_ref.data ());
+  sub->element_get_children (eclass, elem_sub, num_children, c_sub.data ());
+  ref->element_get_children (eclass, elem_ref, num_children, c_ref.data ());
+
+  const int level = ref->element_get_level (eclass, elem_ref) + 1;
+  for (int ichild = 0; ichild < num_children; ++ichild) {
+    EXPECT_EQ (sub->element_get_level (eclass, c_sub[ichild]), level);
+    EXPECT_EQ (sub->element_get_linear_id (eclass, c_sub[ichild], level),
+               ref->element_get_linear_id (eclass, c_ref[ichild], level));
+  }
+
+  // The children are a family, but not after swapping two of them.
+  EXPECT_TRUE (sub->elements_are_family (eclass, c_sub.data ()));
+  EXPECT_TRUE (ref->elements_are_family (eclass, c_ref.data ()));
+  std::swap (c_sub[0], c_sub[1]);
+  std::swap (c_ref[0], c_ref[1]);
+  EXPECT_FALSE (sub->elements_are_family (eclass, c_sub.data ()));
+  EXPECT_FALSE (ref->elements_are_family (eclass, c_ref.data ()));
+  std::swap (c_sub[0], c_sub[1]);
+  std::swap (c_ref[0], c_ref[1]);
+
+  // The children at each face
+  const int num_faces = ref->element_get_num_faces (eclass, elem_ref);
+  for (int iface = 0; iface < num_faces; ++iface) {
+    const int num_face_children = ref->element_get_num_face_children (eclass, elem_ref, iface);
+    ASSERT_EQ (sub->element_get_num_face_children (eclass, elem_sub, iface), num_face_children);
+    std::vector<t8_element_t *> f_sub (num_face_children), f_ref (num_face_children);
+    std::vector<int> id_sub (num_face_children), id_ref (num_face_children);
+    sub->element_new (eclass, num_face_children, f_sub.data ());
+    ref->element_new (eclass, num_face_children, f_ref.data ());
+    sub->element_get_children_at_face (eclass, elem_sub, iface, f_sub.data (), num_face_children, id_sub.data ());
+    ref->element_get_children_at_face (eclass, elem_ref, iface, f_ref.data (), num_face_children, id_ref.data ());
+    EXPECT_EQ (id_sub, id_ref);
+    for (int ifc = 0; ifc < num_face_children; ++ifc) {
+      EXPECT_EQ (sub->element_get_level (eclass, f_sub[ifc]), level);
+      EXPECT_EQ (sub->element_get_linear_id (eclass, f_sub[ifc], level),
+                 ref->element_get_linear_id (eclass, f_ref[ifc], level));
+    }
+    sub->element_destroy (eclass, num_face_children, f_sub.data ());
+    ref->element_destroy (eclass, num_face_children, f_ref.data ());
+  }
+
+  if (depth > 0) {
+    for (int ichild = 0; ichild < num_children; ++ichild) {
+      compare_children (sub, ref, eclass, c_sub[ichild], c_ref[ichild], depth - 1);
+    }
+  }
+  sub->element_destroy (eclass, num_children, c_sub.data ());
+  ref->element_destroy (eclass, num_children, c_ref.data ());
+}
+
+/** Test that the subelement quad scheme behaves like the standalone quad scheme on non-subelements: number of children,
+ * levels, linear ids, elements_are_family (true, and false after swapping two children) and the children at each
+ * face, for the root, its children and its grandchildren. Catches errors in the forwarding to the underlying scheme.
+ */
+TEST (gtest_subelement_scheme_non_subelements, children_match_underlying_quad)
+{
+  const t8_scheme *sub = t8_scheme_new_subelement ();
+  const t8_scheme *ref = t8_scheme_new_standalone ();
+  t8_element_t *root_sub, *root_ref;
+  sub->element_new (T8_ECLASS_QUAD, 1, &root_sub);
+  ref->element_new (T8_ECLASS_QUAD, 1, &root_ref);
+  sub->set_to_root (T8_ECLASS_QUAD, root_sub);
+  ref->set_to_root (T8_ECLASS_QUAD, root_ref);
+  compare_children (sub, ref, T8_ECLASS_QUAD, root_sub, root_ref, 2);
+  sub->element_destroy (T8_ECLASS_QUAD, 1, &root_sub);
+  ref->element_destroy (T8_ECLASS_QUAD, 1, &root_ref);
+  sub->unref ();
+  ref->unref ();
+}
+
+/** Same as children_match_underlying_quad for the subelement triangle scheme, compared with the default triangle
+ * scheme.
+ */
+TEST (gtest_subelement_scheme_non_subelements, children_match_underlying_triangle)
+{
+  const t8_scheme *sub = t8_scheme_new_subelement ();
+  const t8_scheme *ref = t8_scheme_new_default ();
+  t8_element_t *root_sub, *root_ref;
+  sub->element_new (T8_ECLASS_TRIANGLE, 1, &root_sub);
+  ref->element_new (T8_ECLASS_TRIANGLE, 1, &root_ref);
+  sub->set_to_root (T8_ECLASS_TRIANGLE, root_sub);
+  ref->set_to_root (T8_ECLASS_TRIANGLE, root_ref);
+  compare_children (sub, ref, T8_ECLASS_TRIANGLE, root_sub, root_ref, 2);
+  sub->element_destroy (T8_ECLASS_TRIANGLE, 1, &root_sub);
+  ref->element_destroy (T8_ECLASS_TRIANGLE, 1, &root_ref);
+  sub->unref ();
+  ref->unref ();
+}
