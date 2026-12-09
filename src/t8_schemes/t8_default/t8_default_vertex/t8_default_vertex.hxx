@@ -38,11 +38,8 @@ struct t8_scheme;
 struct t8_default_scheme_vertex: public t8_default_scheme_common<T8_ECLASS_VERTEX, t8_default_scheme_vertex>
 {
  public:
-  /** Constructor which calls the specialized constructor for the base. */
-  t8_default_scheme_vertex () noexcept: t8_default_scheme_common (sizeof (t8_dvertex_t)) {};
-
-  /** Destructor */
-  ~t8_default_scheme_vertex () {};
+  /** Default constructor. */
+  constexpr t8_default_scheme_vertex () noexcept = default;
 
   /** The element type of this eclass scheme. */
   using element_type = t8_dvertex_t;

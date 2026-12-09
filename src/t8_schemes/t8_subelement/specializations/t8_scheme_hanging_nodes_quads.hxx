@@ -66,6 +66,9 @@ struct t8_subelem_scheme_hanging_nodes_quad:
   public t8_subelement_scheme_common<T8_ECLASS_QUAD, t8_subelem_scheme_hanging_nodes_quad>
 {
  public:
+  /** Default constructor. */
+  constexpr t8_subelem_scheme_hanging_nodes_quad () noexcept = default;
+
   /** The recursive scheme used for the underlying (standalone) quad elements. Whenever the
    * subelement logic is not needed, the scheme forwards to this underlying scheme. */
   using TUnderlyingScheme = typename t8_subelement_traits<t8_subelem_scheme_hanging_nodes_quad>::UnderlyingScheme;

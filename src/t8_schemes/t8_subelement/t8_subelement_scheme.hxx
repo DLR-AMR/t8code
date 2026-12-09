@@ -35,7 +35,6 @@
 #include <t8_eclass/t8_eclass.h>
 #include "t8_subelement_traits.hxx"
 #include <array>
-#include <utility>
 #include <algorithm>
 
 /* Forward declaration, since only used as pointer here. Do not include t8_scheme.hxx, since it includes this file. */
@@ -58,69 +57,6 @@ struct t8_subelement_scheme_common:
 
   /** The element type of this eclass scheme. */
   using element_type = TSubelementType;
-
- protected:
-  size_t element_size;  /**< The size in bytes of an element. */
-  void *scheme_context; /**< Anonymous implementation context. */
-
- public:
-  // #################################____CONSTRUCTORS & DESTRUCTOR____#################################################
-
-  /** Constructor. */
-  t8_subelement_scheme_common () noexcept
-    : element_size (sizeof (TSubelementType)), scheme_context (sc_mempool_new (element_size)) {};
-
-  /** Destructor. */
-  ~t8_subelement_scheme_common ()
-  {
-    T8_ASSERT (scheme_context != NULL);
-    SC_ASSERT (((sc_mempool_t *) scheme_context)->elem_count == 0);
-    sc_mempool_destroy ((sc_mempool_t *) scheme_context);
-  }
-
-  /** Move constructor */
-  t8_subelement_scheme_common (t8_subelement_scheme_common &&other) noexcept
-    : element_size (other.element_size), scheme_context (std::exchange (other.scheme_context, nullptr))
-  {
-  }
-
-  /** Move assignment operator */
-  t8_subelement_scheme_common &
-  operator= (t8_subelement_scheme_common &&other) noexcept
-  {
-    if (this != &other) {
-      // Free existing resources of moved-to object
-      if (scheme_context) {
-        sc_mempool_destroy ((sc_mempool_t *) scheme_context);
-      }
-      // Transfer ownership of resources
-      element_size = other.element_size;
-      scheme_context = other.scheme_context;
-      // Leave the source object in a valid state
-      other.scheme_context = nullptr;
-    }
-    return *this;
-  }
-
-  /** Copy constructor */
-  t8_subelement_scheme_common (const t8_subelement_scheme_common &other)
-    : element_size (other.element_size), scheme_context (sc_mempool_new (other.element_size)) {};
-
-  /** Copy assignment operator */
-  t8_subelement_scheme_common &
-  operator= (const t8_subelement_scheme_common &other)
-  {
-    if (this != &other) {
-      // Free existing resources of assigned-to object
-      if (scheme_context) {
-        sc_mempool_destroy ((sc_mempool_t *) scheme_context);
-      }
-      // Copy the values from the source object
-      element_size = other.element_size;
-      scheme_context = sc_mempool_new (other.element_size);
-    }
-    return *this;
-  }
 
   // ################################################____GENERAL INFO____###############################################
 

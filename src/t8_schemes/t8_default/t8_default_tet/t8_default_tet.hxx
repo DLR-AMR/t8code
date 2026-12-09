@@ -41,11 +41,8 @@ struct t8_scheme;
 struct t8_default_scheme_tet: public t8_default_scheme_common<T8_ECLASS_TET, t8_default_scheme_tet>
 {
  public:
-  /** Constructor which calls the specialized constructor for the base. */
-  t8_default_scheme_tet () noexcept: t8_default_scheme_common (sizeof (t8_dtet_t)) {};
-
-  /** Destructor */
-  ~t8_default_scheme_tet () {};
+  /** Default constructor. */
+  constexpr t8_default_scheme_tet () noexcept = default;
 
   /** The element type of this eclass scheme. */
   using element_type = t8_dtet_t;

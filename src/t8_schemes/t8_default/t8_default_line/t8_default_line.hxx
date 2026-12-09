@@ -43,11 +43,8 @@ struct t8_scheme;
 struct t8_default_scheme_line: public t8_default_scheme_common<T8_ECLASS_LINE, t8_default_scheme_line>
 {
  public:
-  /** Constructor which calls the specialized constructor for the base. */
-  t8_default_scheme_line () noexcept: t8_default_scheme_common (sizeof (t8_dline_t)) {};
-
-  /** Destructor */
-  ~t8_default_scheme_line () {};
+  /** Default constructor. */
+  constexpr t8_default_scheme_line () noexcept = default;
 
   /** The element type of this eclass scheme. */
   using element_type = t8_dline_t;

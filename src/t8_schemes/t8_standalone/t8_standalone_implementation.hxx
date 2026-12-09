@@ -31,7 +31,6 @@
 #include <sc_functions.h>
 #include <t8_schemes/t8_standalone/t8_standalone_elements.hxx>
 #include <t8_schemes/t8_scheme_helpers.hxx>
-#include <utility>
 #include <algorithm>
 
 /* Forward declaration, since only used as pointer here. Do not include t8_scheme.hxx, since it includes this file. */
@@ -45,70 +44,8 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
   /** The element type of this eclass scheme. */
   using element_type = t8_standalone_element<TEclass>;
 
-  /** Constructor
-  */
-  t8_standalone_scheme () noexcept
-    : element_size (sizeof (t8_standalone_element<TEclass>)), scheme_context (sc_mempool_new (element_size)) {};
-
- protected:
-  size_t element_size;  /**< The size in bytes of an element of class \a eclass */
-  void *scheme_context; /**< Anonymous implementation context. */
-
- public:
-  /** Destructor for all default schemes */
-  ~t8_standalone_scheme ()
-  {
-    T8_ASSERT (scheme_context != NULL);
-    SC_ASSERT (((sc_mempool_t *) scheme_context)->elem_count == 0);
-    sc_mempool_destroy ((sc_mempool_t *) scheme_context);
-  }
-
-  /** Move constructor */
-  t8_standalone_scheme (t8_standalone_scheme &&other) noexcept
-    : element_size (other.element_size), scheme_context (std::exchange (other.scheme_context, nullptr))
-  {
-  }
-
-  /** Move assignment operator */
-  t8_standalone_scheme &
-  operator= (t8_standalone_scheme &&other) noexcept
-  {
-    if (this != &other) {
-      // Free existing resources of moved-to object
-      if (scheme_context) {
-        sc_mempool_destroy ((sc_mempool_t *) scheme_context);
-      }
-
-      // Transfer ownership of resources
-      element_size = other.element_size;
-      scheme_context = other.scheme_context;
-
-      // Leave the source object in a valid state
-      other.scheme_context = nullptr;
-    }
-    return *this;
-  }
-
-  /** Copy constructor */
-  t8_standalone_scheme (const t8_standalone_scheme &other)
-    : element_size (other.element_size), scheme_context (sc_mempool_new (other.element_size)) {};
-
-  /** Copy assignment operator */
-  t8_standalone_scheme &
-  operator= (const t8_standalone_scheme &other)
-  {
-    if (this != &other) {
-      // Free existing resources of assigned-to object
-      if (scheme_context) {
-        sc_mempool_destroy ((sc_mempool_t *) scheme_context);
-      }
-
-      // Copy the values from the source object
-      element_size = other.element_size;
-      scheme_context = sc_mempool_new (other.element_size);
-    }
-    return *this;
-  }
+  /** Default constructor. */
+  constexpr t8_standalone_scheme () noexcept = default;
 
   // ################################################____GENERAL INFO____################################################
 

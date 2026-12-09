@@ -82,11 +82,8 @@ typedef p4est_quadrant_t t8_pquad_t;
 struct t8_default_scheme_quad: public t8_default_scheme_common<T8_ECLASS_QUAD, t8_default_scheme_quad>
 {
  public:
-  /** Constructor which calls the specialized constructor for the base. */
-  t8_default_scheme_quad () noexcept: t8_default_scheme_common (sizeof (t8_pquad_t)) {};
-
-  /** Destructor */
-  ~t8_default_scheme_quad () {};
+  /** Default constructor. */
+  constexpr t8_default_scheme_quad () noexcept = default;
 
   /** The element type of this eclass scheme. */
   using element_type = t8_pquad_t;
