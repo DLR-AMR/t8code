@@ -47,6 +47,15 @@ struct t8_default_scheme_tri: public t8_default_scheme_common<T8_ECLASS_TRIANGLE
   /** The element type of this eclass scheme. */
   using element_type = t8_dtri_t;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    return element_type {};
+  }
+
   /** Initialize an array of allocated tri elements.
    * \param [in] length   The number of tri elements to be initialized.
    * \param [in,out] elem On input an array of \b length many allocated

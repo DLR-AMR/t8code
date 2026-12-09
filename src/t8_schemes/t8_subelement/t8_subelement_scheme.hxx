@@ -58,6 +58,16 @@ struct t8_subelement_scheme_common:
   /** The element type of this eclass scheme. */
   using element_type = TSubelementType;
 
+  /** The root element of this scheme with every semantic field set: the root of the underlying scheme, which is a
+   * regular element (subelement type and id 0).
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    return element_type { t8_subelement_traits<TSubelementSchemeSpecialization>::UnderlyingScheme::root (), 0, 0 };
+  }
+
   // ################################################____GENERAL INFO____###############################################
 
   /** Returns true, if there is one element in the tree, that does not refine into 2^dim children, false otherwise.

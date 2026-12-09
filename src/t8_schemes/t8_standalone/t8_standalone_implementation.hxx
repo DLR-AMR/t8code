@@ -47,6 +47,15 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
   /** Default constructor. */
   constexpr t8_standalone_scheme () noexcept = default;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    return element_type {};
+  }
+
   // ################################################____GENERAL INFO____################################################
 
   /** Returns true, if there is one element in the tree, that does not refine into 2^dim children.

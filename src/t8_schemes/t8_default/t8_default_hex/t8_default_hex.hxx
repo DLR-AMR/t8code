@@ -51,6 +51,19 @@ struct t8_default_scheme_hex: public t8_default_scheme_common<T8_ECLASS_HEX, t8_
   /** The element type of this eclass scheme. */
   using element_type = t8_phex_t;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    element_type hex {};
+    /* The toplevel dimension (see \ref T8_QUAD_SET_TDIM, which contains a T8_ASSERT and thus cannot be used in a
+     * constant expression) is stored in pad8. It is only read by the debug element_is_valid. */
+    hex.pad8 = 3;
+    return hex;
+  }
+
   /** Initialize an array of allocated hexahedra.
    * \param [in] length   The number of hex to be initialized.
    * \param [in,out] elem On input an array of \b length many allocated

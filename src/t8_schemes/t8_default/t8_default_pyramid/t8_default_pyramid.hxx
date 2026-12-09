@@ -49,6 +49,18 @@ struct t8_default_scheme_pyramid: public t8_default_scheme_common<T8_ECLASS_PYRA
   /** The element type of this eclass scheme. */
   using element_type = t8_dpyramid_t;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    element_type pyramid {};
+    pyramid.pyramid.type = T8_DPYRAMID_ROOT_TYPE;
+    pyramid.switch_shape_at_level = -1;
+    return pyramid;
+  }
+
   /** Initialize an array of allocated elements.
    * \param [in] length   The number of pyramid elements to be allocated.
    * \param [in,out] elem On input an array of \b length many allocated elements.

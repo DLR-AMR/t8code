@@ -88,6 +88,19 @@ struct t8_default_scheme_quad: public t8_default_scheme_common<T8_ECLASS_QUAD, t
   /** The element type of this eclass scheme. */
   using element_type = t8_pquad_t;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    element_type quad {};
+    /* The toplevel dimension (see \ref T8_QUAD_SET_TDIM, which contains a T8_ASSERT and thus cannot be used in a
+     * constant expression) is stored in pad8. */
+    quad.pad8 = 2;
+    return quad;
+  }
+
   /** Initialize an array of allocated quad elements.
    * \param [in] length   The number of quad elements to be initialized.
    * \param [in,out] elem On input an array of \b length many allocated
