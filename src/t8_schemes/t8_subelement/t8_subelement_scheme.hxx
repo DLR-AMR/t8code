@@ -1104,6 +1104,16 @@ struct t8_subelement_scheme_common:
     return as_subelement (elem)->is_subelement ();
   }
 
+  /** Mark an element whose underlying element is written by another eclass scheme as a regular element
+   *  (subelement type and id 0). The underlying element is not changed.
+   * \param [in,out] elem The element.
+   */
+  static void
+  element_set_not_subelement (t8_element_t *elem) noexcept
+  {
+    unset_subelement_values (as_subelement (elem));
+  }
+
  protected:
   // PRIVATE HELPER
   /** Return the standalone element stored inside a subelement.
