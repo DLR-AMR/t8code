@@ -338,8 +338,8 @@ t8_default_scheme_vertex::element_init ([[maybe_unused]] int length, [[maybe_unu
 void
 t8_default_scheme_vertex::set_to_root (t8_element_t *elem) const
 {
-  t8_dvertex_t *vertex = (t8_dvertex_t *) elem;
-  vertex->level = 0;
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* vertices are packed as the level */
 void

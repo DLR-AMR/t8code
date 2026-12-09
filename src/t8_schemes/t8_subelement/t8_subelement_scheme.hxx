@@ -249,9 +249,8 @@ struct t8_subelement_scheme_common:
   void
   set_to_root (t8_element_t *elem) const noexcept
   {
-    auto *subelement = as_subelement (elem);
-    unset_subelement_values (subelement);
-    derived ().underlying_scheme.set_to_root (subelement_to_standalone (subelement));
+    *as_subelement (elem) = root ();
+    T8_ASSERT (element_is_valid (elem));
   }
 
   /** Compute the parent of a given element \b elem and store it in \b parent.

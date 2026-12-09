@@ -643,9 +643,8 @@ t8_default_scheme_hex::element_to_string (const t8_element_t *elem, char *debug_
 void
 t8_default_scheme_hex::set_to_root (t8_element_t *elem) const
 {
-  p8est_quadrant_t *hex = (p8est_quadrant_t *) elem;
-  p8est_quadrant_set_morton (hex, 0, 0);
-  T8_ASSERT (p8est_quadrant_is_extended (hex));
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 
 /* each hex is packed as x,y,z coordinates and the level */

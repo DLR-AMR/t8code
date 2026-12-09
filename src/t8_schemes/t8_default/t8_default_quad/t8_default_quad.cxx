@@ -749,9 +749,8 @@ t8_default_scheme_quad::element_to_string (const t8_element_t *elem, char *debug
 void
 t8_default_scheme_quad::set_to_root (t8_element_t *elem) const
 {
-  t8_pquad_t *quad = (t8_pquad_t *) elem;
-  p4est_quadrant_set_morton (quad, 0, 0);
-  T8_ASSERT (p4est_quadrant_is_extended (quad));
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* each quad is packed as x,y coordinates and the level */
 void

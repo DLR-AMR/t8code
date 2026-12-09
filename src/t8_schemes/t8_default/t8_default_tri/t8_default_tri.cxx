@@ -520,11 +520,8 @@ t8_default_scheme_tri::element_init ([[maybe_unused]] int length, [[maybe_unused
 void
 t8_default_scheme_tri::set_to_root (t8_element_t *elem) const
 {
-  t8_dtri_t *tri = (t8_dtri_t *) elem;
-  tri->level = 0;
-  tri->x = 0;
-  tri->y = 0;
-  tri->type = 0;
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* use macro tri functionality */
 void

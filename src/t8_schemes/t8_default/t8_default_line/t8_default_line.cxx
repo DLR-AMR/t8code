@@ -467,8 +467,7 @@ t8_default_scheme_line::element_MPI_Unpack (void *recvbuf, const int buffer_size
 void
 t8_default_scheme_line::set_to_root (t8_element_t *elem) const
 {
-  t8_dline_t *line = (t8_dline_t *) elem;
-  line->level = 0;
-  line->x = 0;
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 T8_EXTERN_C_END ();

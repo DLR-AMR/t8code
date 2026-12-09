@@ -509,12 +509,8 @@ t8_default_scheme_tet::element_init ([[maybe_unused]] int length, [[maybe_unused
 void
 t8_default_scheme_tet::set_to_root (t8_element_t *elem) const
 {
-  t8_dtet_t *tet = (t8_dtet_t *) elem;
-  tet->level = 0;
-  tet->x = 0;
-  tet->y = 0;
-  tet->z = 0;
-  tet->type = 0;
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* use macro tri functionality */
 void
