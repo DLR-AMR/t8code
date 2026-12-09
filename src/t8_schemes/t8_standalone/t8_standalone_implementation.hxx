@@ -765,7 +765,6 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     T8_ASSERT (element_is_valid (elem));
     T8_ASSERT (0 <= num_children && num_children == element_get_num_face_children (elem, face));
     const t8_standalone_element<TEclass> *el = (const t8_standalone_element<TEclass> *) elem;
-    t8_standalone_element<TEclass> **children_els = (t8_standalone_element<TEclass> **) children;
     int local_indices[T8_ELEMENT_NUM_CHILDREN[TEclass]];
 
     if (child_indices == NULL) {
@@ -777,8 +776,7 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
       child_indices[ifacechild] = get_hypercube_face_corner_index (face_dim, face_sign, ifacechild);
     }
     for (int ifacechild = num_children - 1; ifacechild >= 0; ifacechild--) {
-      element_get_child ((const t8_element_t *) el, child_indices[ifacechild],
-                         (t8_element_t *) children_els[ifacechild]);
+      element_get_child ((const t8_element_t *) el, child_indices[ifacechild], children[ifacechild]);
     }
   }
 
@@ -1603,14 +1601,14 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
 
   {
     int mpiret;
-    t8_standalone_element<TEclass> **els = (t8_standalone_element<TEclass> **) elements;
 
     for (unsigned int ielem = 0; ielem < count; ielem++) {
+      const t8_standalone_element<TEclass> *el = (const t8_standalone_element<TEclass> *) elements[ielem];
       for (int idim = 0; idim < T8_ELEMENT_DIM[TEclass]; idim++) {
-        mpiret = sc_MPI_Pack (&(els[ielem]->coords[idim]), 1, sc_MPI_INT, send_buffer, buffer_size, position, comm);
+        mpiret = sc_MPI_Pack (&(el->coords[idim]), 1, sc_MPI_INT, send_buffer, buffer_size, position, comm);
         SC_CHECK_MPI (mpiret);
       }
-      mpiret = sc_MPI_Pack (&els[ielem]->level, 1, sc_MPI_INT8_T, send_buffer, buffer_size, position, comm);
+      mpiret = sc_MPI_Pack (&el->level, 1, sc_MPI_INT8_T, send_buffer, buffer_size, position, comm);
       SC_CHECK_MPI (mpiret);
     }
   }
@@ -1653,14 +1651,14 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
                       const unsigned int count, sc_MPI_Comm comm) const noexcept
   {
     int mpiret;
-    t8_standalone_element<TEclass> **els = (t8_standalone_element<TEclass> **) elements;
 
     for (unsigned int ielem = 0; ielem < count; ielem++) {
+      t8_standalone_element<TEclass> *el = (t8_standalone_element<TEclass> *) elements[ielem];
       for (int idim = 0; idim < T8_ELEMENT_DIM[TEclass]; idim++) {
-        mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(els[ielem]->coords[idim]), 1, sc_MPI_INT, comm);
+        mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(el->coords[idim]), 1, sc_MPI_INT, comm);
         SC_CHECK_MPI (mpiret);
       }
-      mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(els[ielem]->level), 1, sc_MPI_INT8_T, comm);
+      mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(el->level), 1, sc_MPI_INT8_T, comm);
       SC_CHECK_MPI (mpiret);
     }
   }
