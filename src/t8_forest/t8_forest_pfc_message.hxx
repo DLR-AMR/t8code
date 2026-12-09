@@ -146,6 +146,7 @@ struct t8_forest_pfc_message
 
   /**
    * Move constructor.
+   * \param[in,out] other  The message to move from.
   */
   t8_forest_pfc_message (t8_forest_pfc_message &&other)
     : itree { other.itree }, eclass (other.eclass), num_siblings (other.num_siblings), scheme (other.scheme),
