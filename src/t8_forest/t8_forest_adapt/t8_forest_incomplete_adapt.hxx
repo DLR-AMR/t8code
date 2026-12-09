@@ -44,10 +44,11 @@ struct t8_incomplete_adaptor: t8_adaptor<t8_incomplete_adaptor<TRecursive>, TRec
    * \see t8_adaptor::get_elements
    * \param [in, out] context The current tree. The family that is found is remembered in it, such that the
    *                          following members of the family do not have to be examined again.
-   * \return The family starting at \a context.el_considered, or this element alone.
+   * \param [out]     family  The family starting at \a context.el_considered, or this element alone. It has to be
+   *                          default constructed.
    */
-  t8_adapt_elements
-  get_elements (t8_adapt_tree_context &context)
+  void
+  get_elements (t8_adapt_tree_context &context, t8_adapt_elements &family)
   {
     /* If the element is a member of the last family that was found, it does not start a family itself.
      * A member s + k of a family that starts at s with k > 0 has a child id > 0, and the element s + k - 1 before
@@ -62,29 +63,28 @@ struct t8_incomplete_adaptor: t8_adaptor<t8_incomplete_adaptor<TRecursive>, TRec
      * Families of the base adaptor (family_complete) are not found by this adaptor. */
     const t8_locidx_t offset = context.el_considered - context.family_from_first;
     if (!context.family_complete && 0 < offset && offset < context.family_size) {
-      t8_adapt_elements member;
-      member.elements[0] = t8_element_array_index_locidx_mutable (context.elements_from, context.el_considered);
-      member.num_elements = 1;
-      member.is_family = false;
-      member.first_num_siblings = context.family_num_siblings;
+      family.elements[0] = t8_element_array_index_locidx_mutable (context.elements_from, context.el_considered);
+      family.num_elements = 1;
+      family.is_family = false;
+      family.first_num_siblings = context.family_num_siblings;
 #if T8_ENABLE_DEBUG
       /* Check that we get the same result as the full search. */
       int check_num_siblings;
-      const t8_adapt_elements check = collect_family (context, check_num_siblings);
-      T8_ASSERT (!check.is_family && check.num_elements == 1 && check.elements[0] == member.elements[0]);
+      t8_adapt_elements check;
+      collect_family (context, check_num_siblings, check);
+      T8_ASSERT (!check.is_family && check.num_elements == 1 && check.elements[0] == family.elements[0]);
       T8_ASSERT (check_num_siblings == context.family_num_siblings);
 #endif
-      return member;
+      return;
     }
     int num_siblings;
-    t8_adapt_elements family = collect_family (context, num_siblings);
+    collect_family (context, num_siblings, family);
     if (family.is_family) {
       context.family_from_first = context.el_considered;
       context.family_size = family.num_elements;
       context.family_num_siblings = num_siblings;
       context.family_complete = false;
     }
-    return family;
   }
 
   /** Collect the elements of the new tree from \a first to its end as an (possibly incomplete) family.
@@ -92,31 +92,30 @@ struct t8_incomplete_adaptor: t8_adaptor<t8_incomplete_adaptor<TRecursive>, TRec
    * \param [in] context The current tree.
    * \param [in] first   The index of the first family member in \a context.elements, as found by
    *                     \ref t8_adaptor::find_family_start.
-   * \return The family from \a first to the end of \a context.elements.
+   * \param [out] family The family from \a first to the end of \a context.elements. It has to be default
+   *                    constructed.
    */
-  t8_adapt_elements
-  get_new_elements (const t8_adapt_tree_context &context, const t8_locidx_t first)
+  void
+  get_new_elements (const t8_adapt_tree_context &context, const t8_locidx_t first, t8_adapt_elements &family)
   {
-    t8_adapt_elements family;
     family.num_elements = (int) t8_element_array_get_count (context.elements) - first;
     T8_ASSERT (0 < family.num_elements && family.num_elements <= T8_ECLASS_MAX_CHILDREN);
     for (int ielement = 0; ielement < family.num_elements; ielement++) {
       family.elements[ielement] = t8_element_array_index_locidx_mutable (context.elements, first + ielement);
     }
     family.is_family = true;
-    return family;
   }
 
  private:
   /** Search for a (possibly incomplete) family starting at \a context.el_considered.
    * \param [in]  context      The current tree.
    * \param [out] num_siblings The number of siblings of the element at \a context.el_considered.
-   * \return The family starting at \a context.el_considered, or this element alone.
+   * \param [out] family       The family starting at \a context.el_considered, or this element alone. It has to be
+   *                           default constructed.
    */
-  t8_adapt_elements
-  collect_family (const t8_adapt_tree_context &context, int &num_siblings)
+  void
+  collect_family (const t8_adapt_tree_context &context, int &num_siblings, t8_adapt_elements &family)
   {
-    t8_adapt_elements family;
     num_siblings = context.scheme->element_get_num_siblings (
       context.tree_class, t8_element_array_index_locidx (context.elements_from, context.el_considered));
     T8_ASSERT (num_siblings <= T8_ECLASS_MAX_CHILDREN);
@@ -131,7 +130,6 @@ struct t8_incomplete_adaptor: t8_adaptor<t8_incomplete_adaptor<TRecursive>, TRec
                                                             family.elements.data (), num_collected);
     family.is_family = family_size > 0;
     family.num_elements = family.is_family ? family_size : 1;
-    return family;
   }
 };
 
