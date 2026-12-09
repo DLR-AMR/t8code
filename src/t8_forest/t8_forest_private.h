@@ -131,6 +131,9 @@ t8_forest_last_tree_shared (t8_forest_t forest);
  * For each tree allocate enough element memory to fit the elements of from.
  * If copy_elements is true, copy the elements of from into the element memory.
  * Do not copy the first and last desc for each tree, as this is done outside in commit
+ * \param [in,out] forest         The forest whose trees are allocated. Must not be committed.
+ * \param [in]     from           The committed forest to copy the trees from.
+ * \param [in]     copy_elements  If true, the elements of \a from are copied into \a forest.
  */
 void
 t8_forest_copy_trees (t8_forest_t forest, t8_forest_t from, int copy_elements);

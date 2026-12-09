@@ -170,6 +170,7 @@ t8_dpyramid_is_root_boundary (const t8_dpyramid_t *p, const int face);
  * \param[in, out] neigh        The neighbor of \a p
  * \param[in] face              The face of \a p along which \a neigh is computed
  * \param [in, out] neigh_face  The dual face
+ * \return                      1 if the neighbor is inside the root pyramid, 0 otherwise.
  * */
 int
 t8_dpyramid_face_neighbor_inside (const t8_dpyramid_t *p, t8_dpyramid_t *neigh, const int face, int *neigh_face);

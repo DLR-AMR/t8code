@@ -247,6 +247,7 @@ struct t8_geometry_handler
    * \param [in]  cmesh    The cmesh.
    * \param [in]  gtreeid  The global tree id of the tree for which the bounding box should be returned.
    * \param [out] bounds   The bounding box of the tree, in the format [xmin, xmax, ymin, ymax, zmin, zmax].
+   * \return              True if the bounding box was computed successfully, false otherwise.
    *
    * \note This function updates the active tree to the provided \a gtreeid.
    */

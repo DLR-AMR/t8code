@@ -55,16 +55,16 @@ struct T8Type: public competence<T8Type<T, Parameter, competence...>>...
   /** Default constructor */
   explicit constexpr T8Type () = default;
 
-  /** Constructor with value */
+  /** Constructor with value.
+   * \param [in] value  The value to store.
+   */
   explicit constexpr T8Type (const T& value): value_ (value)
   {
   }
 
   /**
    *  Construct a new T8Type object
-   *
-   * \param value
-   *
+   * \param [in] value  The value to store (moved into this object).
    * \note This constructor is only enabled if T is not a reference value.
    */
   explicit constexpr T8Type (T&& value)
@@ -73,7 +73,10 @@ struct T8Type: public competence<T8Type<T, Parameter, competence...>>...
   {
   }
 
-  /** Copy constructor */
+  /** Assign a new value to the stored value.
+   * \param [in] value  The value to assign.
+   * \return A reference to this object.
+   */
   constexpr T8Type&
   operator= (const T& value)
   {
@@ -110,7 +113,9 @@ struct T8Type: public competence<T8Type<T, Parameter, competence...>>...
    * \note to future devs: If this causes trouble in the future when we create a
    *  type that is not easily (or should not be) convertible to its base type,
    *  we can wrap this inside an enable_if condition and only allow the conversion
-   *  if explicitly stated. */
+   *  if explicitly stated.
+   * \return A copy of the stored value.
+   */
   constexpr
   operator value_type () const
   {

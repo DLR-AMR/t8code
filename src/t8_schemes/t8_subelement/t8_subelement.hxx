@@ -28,7 +28,9 @@
 
 #include <t8_schemes/t8_scheme.hxx>
 
-/** Return the subelement scheme implementation of t8code. */
+/** Return the subelement scheme implementation of t8code.
+ * \return A pointer to the newly created subelement scheme.
+ */
 const t8_scheme *
 t8_scheme_new_subelement ();
 

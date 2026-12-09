@@ -48,6 +48,10 @@ t8_dline_copy (const t8_dline_t *line, t8_dline_t *dest);
 /** Compare two elements. returns negative if line1 < line2, zero if line1 equals line2
  *  and positive if line1 > line2.
  *  If line2 is a copy of line1 then the elements are equal.
+ * \param [in] line1  The first line.
+ * \param [in] line2  The second line.
+ * \return            Negative if \a line1 < \a line2, zero if \a line1 equals \a line2
+ *                    and positive if \a line1 > \a line2.
  */
 int
 t8_dline_compare (const t8_dline_t *line1, const t8_dline_t *line2);

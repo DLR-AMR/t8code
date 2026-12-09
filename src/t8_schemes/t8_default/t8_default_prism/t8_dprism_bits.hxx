@@ -50,6 +50,10 @@ t8_dprism_copy (const t8_dprism_t *p, t8_dprism_t *dest);
 /** Compare two elements. returns negative if p1 < p2, zero if p1 equals p2
  *  and positive if p1 > p2.
  *  If p2 is a copy of p1 then the elements are equal.
+ * \param [in] p1  The first prism.
+ * \param [in] p2  The second prism.
+ * \return         Negative if \a p1 < \a p2, zero if \a p1 equals \a p2
+ *                 and positive if \a p1 > \a p2.
  */
 int
 t8_dprism_compare (const t8_dprism_t *p1, const t8_dprism_t *p2);

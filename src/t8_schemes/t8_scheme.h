@@ -59,7 +59,9 @@ void
 t8_scheme_unref (t8_scheme_c **pscheme);
 
 /** Return the size of any element of a given class.
- * \return                      The size of an element of class \b ts.
+ * \param [in] scheme        The scheme of the forest.
+ * \param [in] tree_class    The eclass of tree the elements are part of.
+ * \return                   The size of an element of class \a tree_class.
  * We provide a default implementation of this routine that should suffice
  * for most use cases.
  */
@@ -68,6 +70,10 @@ t8_element_get_element_size (const t8_scheme_c *scheme, const t8_eclass_t tree_c
 
 /** Returns true, if there is one element in the tree, that does not refine into 2^dim children.
  * Returns false otherwise.
+ * \param [in] scheme        The scheme of the forest.
+ * \param [in] tree_class    The eclass of tree the elements are part of.
+ * \return                   True (non-zero) if there is an element of class \a tree_class that does not
+ *                           refine into 2^dim children, false (0) otherwise.
  */
 int
 t8_element_refines_irregular (const t8_scheme_c *scheme, const t8_eclass_t tree_class);

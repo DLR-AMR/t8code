@@ -64,6 +64,7 @@ struct t8_cmesh_vertex_conn_tree_to_vertex
    * Currently unclear if we implement this eventually.
    * If we do so: Should the cmesh be already committed, or in pre-commit state but attributes set?
    *
+   * \param [in] cmesh The cmesh to build the connectivity from.
    * \note This function is not implemented yet.
    */
   t8_cmesh_vertex_conn_tree_to_vertex ([[maybe_unused]] const t8_cmesh_t cmesh)
