@@ -27,7 +27,9 @@ along with t8code; if not, write to the Free Software Foundation, Inc.,
 #include <gtest/gtest.h>
 #include <mesh_handle/t8_gtest_common.hxx>
 #include <t8.h>
+#include <t8_eclass/t8_eclass.h>
 #include <mesh_handle/mesh_handle.hxx>
+#include <array>
 
 /** Store the rank on each element. */
 struct rank_data_per_element
@@ -241,7 +243,8 @@ TEST (t8_gtest_dg_competences, face_vector_mesh_competence)
     const t8_element_t* large = elem_first.get_forest_element ();
     const int large_face = face.sides[0].local_face_id;
     const int num_face_children = scheme->element_get_num_face_children (large_class, large, large_face);
-    std::vector<t8_element_t*> children (num_face_children);
+    ASSERT_LE (num_face_children, T8_ECLASS_MAX_FACE_CHILDREN) << "Too many face children for the children array.";
+    std::array<t8_element_t*, T8_ECLASS_MAX_FACE_CHILDREN> children;
     scheme->element_new (large_class, num_face_children, children.data ());
     scheme->element_get_children_at_face (large_class, large, large_face, children.data (), num_face_children, nullptr);
     for (size_t iside = 1; iside < face.sides.size (); ++iside) {
