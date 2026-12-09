@@ -45,6 +45,7 @@ namespace new_hypercube_pad
  * \param [in] periodic_y   Connect opposite sides of the hypercube in y-direction.
  * \param [in] periodic_z   Connect opposite sides of the hypercube in z-direction.
  * \param [in] use_axis_aligned Use the axis-aligned geometry. If used, only two points per tree are stored.
+ * \return The committed hypercube cmesh.
  */
 t8_cmesh_t
 t8_cmesh_new_hypercube_pad_ext_wrapper (const t8_eclass_t eclass, sc_MPI_Comm comm, const double *boundary,
@@ -79,6 +80,7 @@ std::function<t8_cmesh_t (const t8_eclass_t, sc_MPI_Comm, const double *, t8_loc
  * \param [in] is_periodic_y   Connect opposite sides of the hypercube in y-direction.
  * \param [in] is_periodic_z   Connect opposite sides of the hypercube in z-direction.
  * \param [in] use_axis_aligned Use the axis-aligned geometry. If used, only two points per tree are stored.
+ * \return A string encoding the parameter values, used to name the test case.
  */
 std::string
 make_param_string (const t8_eclass_t eclass, sc_MPI_Comm comm, [[maybe_unused]] const double *boundary,
