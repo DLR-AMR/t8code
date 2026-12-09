@@ -35,7 +35,7 @@ static_assert (t8_default_scheme_hex::get_maxlevel () == HEX_REFINE_MAXLEVEL);
 
 /** Write the toplevel dimension 3 of a hex into the quadrant \a q.
  * Only the debug build reads the toplevel dimension of a hex (in \ref t8_default_scheme_hex::element_is_valid), thus
- * only the debug build writes it. See section 4.8 of ELEMENT_UPDATE_TEMPLATED.md.
+ * only the debug build writes it, so that the release build does not pay for writing a byte nobody reads.
  * \param [in,out] q  The hex that gets its toplevel dimension.
  */
 static inline void

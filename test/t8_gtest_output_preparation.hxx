@@ -95,6 +95,8 @@ t8_test_element_ops
 t8_test_make_typed_ops (const TScheme &scheme)
 {
   using element_type = typename TScheme::element_type;
+  static_assert (sizeof (element_type) <= sizeof (t8_test_element_buffer::bytes) && alignof (element_type) <= 16,
+                 "t8_test_element_buffer is too small or not aligned enough for this element type.");
   t8_test_element_ops ops;
   ops.set_to_root = [&scheme] (t8_element_t *element) { scheme.set_to_root (element); };
   ops.semantic_fields = [] (const t8_element_t *element) {
