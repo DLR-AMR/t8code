@@ -48,7 +48,6 @@ namespace detail
  * interpolate_registry should not be templated because we need to access registered contexts in
  * \ref forest_replace_callback_bridge, where we do not know the type of the mesh. Therefore, we work with a map of
  * forests to instances of this (type-erased) base class to remain template free.
-``
  */
 struct mesh_interpolate_context_base
 {
