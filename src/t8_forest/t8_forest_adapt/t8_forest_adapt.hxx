@@ -682,9 +682,11 @@ struct t8_adaptor
 
  private:
   /** Query the callback for the element at \a context.el_considered and apply the requested action.
+   * It runs once per element. It is forced inline into the element loop of \ref adapt, since a call per element
+   * costs a measurable share of the runtime of adapting with a cheap callback.
    * \param [in, out] context The current tree, \a context.el_considered is advanced past the consumed elements.
    */
-  void
+  [[gnu::always_inline]] inline void
   adapt_elements (t8_adapt_tree_context &context)
   {
     /* Collect the element at context.el_considered and, if possible its siblings.*/
