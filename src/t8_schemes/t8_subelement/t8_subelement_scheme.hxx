@@ -35,6 +35,8 @@
 #include <t8_eclass/t8_eclass.h>
 #include "t8_subelement_traits.hxx"
 #include <array>
+#include <cstddef>
+#include <type_traits>
 #include <utility>
 #include <algorithm>
 
@@ -642,15 +644,17 @@ struct t8_subelement_scheme_common:
   {
     SC_CHECK_ABORT (!element_is_subelement (elem),
                     "element_get_children_at_face is not implemented for subelements yet.\n");
-    T8_ASSERT (num_children <= T8_ECLASS_MAX_CHILDREN);
-    std::array<t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs {};
+    /* The standalone element is the first member of the subelement, so a pointer to a subelement is also a pointer
+     * to its standalone element, and the children can be passed to the underlying scheme as they are. */
+    static_assert (std::is_standard_layout_v<TSubelementType> && offsetof (TSubelementType, element) == 0,
+                   "The standalone element must be the first member of the subelement.");
     for (int ichild = 0; ichild < num_children; ++ichild) {
       auto *child = as_subelement (children[ichild]);
-      standalone_children_ptrs[ichild] = subelement_to_standalone (child);
+      T8_ASSERT (subelement_to_standalone (child) == children[ichild]);
       unset_subelement_values (child);
     }
-    derived ().underlying_scheme.element_get_children_at_face (
-      element_to_standalone (elem), face, standalone_children_ptrs.data (), num_children, child_indices);
+    derived ().underlying_scheme.element_get_children_at_face (element_to_standalone (elem), face, children,
+                                                               num_children, child_indices);
   }
 
   /** Given a face of an element and a child number of a child of that face, return the face number
