@@ -201,6 +201,8 @@ vtk_writer<t8_cmesh_t>::write_vtk (const t8_cmesh_t grid);
 
 /**
  * Write a forest to a VTK file in ASCII format.
+ * \param[in] forest The forest to write.
+ * \return True if successful, false if not.
  */
 template <>
 bool
@@ -213,6 +215,8 @@ vtk_writer<t8_forest_t>::write_ASCII (const t8_forest_t forest)
 
 /**
  * Write a cmesh to a VTK file in ASCII format.
+ * \param[in] cmesh The cmesh to write.
+ * \return True if successful, false if not.
  */
 template <>
 bool

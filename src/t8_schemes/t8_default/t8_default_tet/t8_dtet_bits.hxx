@@ -146,6 +146,7 @@ t8_dtet_sibling (const t8_dtet_t *tet, int sibid, t8_dtet_t *sibling);
  * \param [in]     tet      Input tetrahedron.
  * \param [in]     face     The face across which to generate the neighbor.
  * \param [in,out] neigh    Existing tetrahedron whose data will be filled.
+ * \return                  The face number of \a neigh along which \a tet is its neighbour.
  * \note \a tet may point to the same tetrahedron as \a neigh.
  */
 int
@@ -231,6 +232,8 @@ int
 t8_dtet_is_root_boundary (const t8_dtet_t *tet, int face);
 
 /** Test if two tetrahedra have the same coordinates, type and level.
+ * \param [in] tet1  The first tetrahedron.
+ * \param [in] tet2  The second tetrahedron.
  * \return true if \a tet1 describes the same tetrahedron as \a tet2.
  */
 int

@@ -36,6 +36,7 @@ namespace new_periodic
 /** Function to convert parameter values to a string.
  * \param [in] comm The mpi communicator to use.
  * \param [in] dim The dimension of the cmesh, 1, 2 or 3.
+ * \return A string encoding the parameter values, used to name the test case.
  */
 std::string
 make_param_string (const sc_MPI_Comm &comm, const int dim)
