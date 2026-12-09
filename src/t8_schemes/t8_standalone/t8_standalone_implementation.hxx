@@ -1410,57 +1410,16 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
 
   // ################################################____MEMORY____################################################
 
-  /** Allocate memory for an array of elements of a given class and initialize them.
-   * \param [in] length   The number of elements to be allocated.
-   * \param [in,out] elems On input an array of \b length many unallocated
-   *                      element pointers.
-   *                      On output all these pointers will point to an allocated
-   *                      and initialized element.
-   * \note Not every element that is created in t8code will be created by a call
-   * to this function. However, if an element is not created using \ref element_new,
-   * then it is guaranteed that \ref element_init is called on it.
-   * \note In debugging mode, an element that was created with \ref element_new
-   * must pass \ref element_is_valid.
-   * \note If an element was created by \ref element_new then \ref element_init
-   * may not be called for it. Thus, \ref element_new should initialize an element
-   * in the same way as a call to \ref element_init would.
-   * \see element_init
-   * \see element_is_valid
-   */
-  /* TODO: would it be better to directly allocate an array of elements,
-   *       not element pointers? */
-  void
-  element_new (const int length, t8_element_t **elems) const noexcept
-  {
-    /* allocate memory */
-    T8_ASSERT (this->scheme_context != NULL);
-    T8_ASSERT (0 <= length);
-    T8_ASSERT (elems != NULL);
-
-    for (int i = 0; i < length; ++i) {
-      elems[i] = (t8_element_t *) sc_mempool_alloc ((sc_mempool_t *) this->scheme_context);
-    }
-
-/* in debug mode, set sensible default values. */
-#if T8_ENABLE_DEBUG
-    {
-      for (int i = 0; i < length; i++) {
-        element_init (1, elems[i]);
-      }
-    }
-#endif
-  }
-
   /** Initialize an array of allocated elements.
    * \param [in] length   The number of elements to be initialized.
    * \param [in,out] elems On input an array of \b length many allocated
    *                       elements.
    * \note In debugging mode, an element that was passed to \ref element_init
    * must pass \ref element_is_valid.
-   * \note If an element was created by \ref element_new then \ref element_init
-   * may not be called for it. Thus, \ref element_new should initialize an element
+   * \note If an element was created by \ref t8_scheme::element_new then \ref element_init
+   * may not be called for it. Thus, \ref t8_scheme::element_new should initialize an element
    * in the same way as a call to \ref element_init would.
-   * \see element_new
+   * \see t8_scheme::element_new
    * \see element_is_valid
    */
   static inline void
@@ -1489,24 +1448,6 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
   {
   }
 
-  /** Deallocate an array of elements.
-   * \param [in] length   The number of elements in the array.
-   * \param [in,out] elems On input an array of \b length many allocated
-   *                      element pointers.
-   *                      On output all these pointers will be freed.
-   *                      \b elems itself will not be freed by this function.
-   */
-  void
-  element_destroy (const int length, t8_element_t **elems) const noexcept
-  {
-    T8_ASSERT (this->scheme_context != NULL);
-    T8_ASSERT (0 <= length);
-    T8_ASSERT (elems != NULL);
-    for (int i = 0; i < length; ++i) {
-      sc_mempool_free ((sc_mempool_t *) scheme_context, elems[i]);
-    }
-  }
-
   // ################################################____DEBUG____################################################
 
 #if T8_ENABLE_DEBUG
@@ -1516,7 +1457,7 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
    *  and other membervariables do have meaningful values.
    * \param [in]      elem  The element to be checked.
    * \return          True if \a elem is safe to use. False otherwise.
-   * \note            An element that is constructed with \ref element_new
+   * \note            An element that is constructed with \ref t8_scheme::element_new
    *                  must pass this test.
    * \note            An element for which \ref element_init was called must pass
    *                  this test.

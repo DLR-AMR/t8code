@@ -962,41 +962,15 @@ struct t8_subelement_scheme_common:
 
   // ################################################____MEMORY____################################################
 
-  /** Allocate memory for an array of elements of a given class and initialize them.
-   * \param [in] length   The number of elements to be allocated.
-   * \param [in,out] elems On input an array of \b length many unallocated element pointers.
-   *                      On output all these pointers will point to an allocated and initialized element.
-   * \note Not every element that is created in t8code will be created by a call to this function. However, if an
-   *  element is not created using \ref element_new, then it is guaranteed that \ref element_init is called on it.
-   * \note In debugging mode, an element that was created with \ref element_new must pass \ref element_is_valid.
-   * \note If an element was created by \ref element_new then \ref element_init may not be called for it.
-   *   Thus, \ref element_new should initialize an element in the same way as a call to \ref element_init would.
-   * \see element_init
-   * \see element_is_valid
-   */
-  void
-  element_new (const int length, t8_element_t **elems) const noexcept
-  {
-    T8_ASSERT (this->scheme_context != NULL);
-    T8_ASSERT (0 <= length);
-    T8_ASSERT (elems != NULL);
-    for (int i = 0; i < length; ++i) {
-      elems[i] = (t8_element_t *) sc_mempool_alloc ((sc_mempool_t *) this->scheme_context);
-    }
-    /* For other schemes, we only set sensible data in debug mode. For subelements, it is important that we always set
-     * the subelement id and type to zero for new elements. */
-    for (int i = 0; i < length; i++) {
-      element_init (1, elems[i]);
-    }
-  }
-
   /** Initialize an array of allocated elements.
    * \param [in] length   The number of elements to be initialized.
    * \param [in,out] elems On input an array of \b length many allocated elements.
    * \note In debugging mode, an element that was passed to \ref element_init must pass \ref element_is_valid.
-   * \note If an element was created by \ref element_new then \ref element_init may not be called for it.
-   *  Thus, \ref element_new should initialize an element in the same way as a call to \ref element_init would.
-   * \see element_new
+   * \note For other schemes, we only set sensible data in debug mode. For subelements, it is important that we always
+   *  set the subelement id and type to zero for new elements. This function is called for every new element.
+   * \note If an element was created by \ref t8_scheme::element_new then \ref element_init may not be called for it.
+   *  Thus, \ref t8_scheme::element_new should initialize an element in the same way as a call to \ref element_init would.
+   * \see t8_scheme::element_new
    * \see element_is_valid
    */
   void
@@ -1024,22 +998,6 @@ struct t8_subelement_scheme_common:
     for (int ielem = 0; ielem < length; ielem++) {
       T8_ASSERT (element_is_valid ((t8_element_t *) (subelement + ielem)));
       derived ().underlying_scheme.element_deinit (1, subelement_to_standalone (subelement + ielem));
-    }
-  }
-
-  /** Deallocate an array of elements.
-   * \param [in] length   The number of elements in the array.
-   * \param [in,out] elems On input an array of \b length many allocated element pointers.
-   *                     On output all these pointers will be freed. \b elems itself will not be freed by this function.
-   */
-  void
-  element_destroy (const int length, t8_element_t **elems) const noexcept
-  {
-    T8_ASSERT (this->scheme_context != NULL);
-    T8_ASSERT (0 <= length);
-    T8_ASSERT (elems != NULL);
-    for (int i = 0; i < length; ++i) {
-      sc_mempool_free ((sc_mempool_t *) scheme_context, elems[i]);
     }
   }
 

@@ -33,6 +33,7 @@
 #include <utility>
 #include <variant>
 #include <vector>
+#include <sc_containers.h>
 #include <t8_helper_functions/t8_refcount.h>
 #include <t8_eclass/t8_eclass.h>
 #include <t8_schemes/t8_default/t8_default.hxx>
@@ -80,8 +81,28 @@ struct t8_scheme
     t8_refcount_init (&rc);
   };
 
+  /** The scheme owns the element memory pools. It cannot be copied or moved. */
+  t8_scheme (const t8_scheme &) = delete;
+  /** The scheme owns the element memory pools. It cannot be copied or moved. */
+  t8_scheme (t8_scheme &&) = delete;
+  /** The scheme owns the element memory pools. It cannot be copied or moved. */
+  t8_scheme &
+  operator= (const t8_scheme &)
+    = delete;
+  /** The scheme owns the element memory pools. It cannot be copied or moved. */
+  t8_scheme &
+  operator= (t8_scheme &&)
+    = delete;
+
   ~t8_scheme ()
   {
+    for (sc_mempool_t *pool : element_pools) {
+      if (pool != nullptr) {
+        /* All elements must have been destroyed. */
+        T8_ASSERT (pool->elem_count == 0);
+        sc_mempool_destroy (pool);
+      }
+    }
     if (sc_refcount_is_active (&rc)) {
       T8_ASSERT (t8_refcount_is_last (&rc));
       t8_refcount_unref (&rc);
@@ -119,6 +140,24 @@ struct t8_scheme
   scheme_container eclass_schemes; /**< The container holding the eclass schemes. */
   mutable t8_refcount_t
     rc; /**< The reference count of the scheme. Mutable so that the class can be const and the ref counter is still mutable. TODO: Replace by shared_ptr when forest becomes a class. */
+
+  mutable std::array<sc_mempool_t *, T8_ECLASS_COUNT>
+    element_pools {}; /**< One memory pool per eclass for the elements created by \ref element_new. Created on first use. */
+
+  /** Get the memory pool for the elements of an eclass. The pool is created on the first call.
+   * \param [in] tree_class The eclass of the elements.
+   * \return The pool, whose element size is the element size of \a tree_class.
+   */
+  sc_mempool_t *
+  get_element_pool (const t8_eclass_t tree_class) const
+  {
+    T8_ASSERT (T8_ECLASS_ZERO <= tree_class && tree_class < T8_ECLASS_COUNT);
+    sc_mempool_t *&pool = element_pools[tree_class];
+    if (pool == nullptr) {
+      pool = sc_mempool_new (get_element_size (tree_class));
+    }
+    return pool;
+  }
 
   /** Call \a TFunc on the alternative \a TIndex of an eclass scheme variant.
    * This is one entry of the dispatch table built by make_dispatch_table.
@@ -1196,6 +1235,8 @@ struct t8_scheme
 
   /** Allocate memory for \a length many elements of a given class and initialize them,
    * and put pointers to the elements in the provided array.
+   * The memory is taken from a pool that this scheme owns for each eclass, and \ref element_init is called
+   * on every element.
    * \param [in] tree_class    The eclass of the current tree.
    * \param [in] length   The number of elements to be allocated.
    * \param [in,out] elements On input an array of \a length many element pointers.
@@ -1219,9 +1260,17 @@ struct t8_scheme
   inline void
   element_new (const t8_eclass_t tree_class, const int length, t8_element_t **elements) const
   {
-    return dispatch (
-      tree_class, [] (const auto &scheme, const auto... args) { return scheme.element_new (args...); }, length,
-      elements);
+    T8_ASSERT (0 <= length);
+    T8_ASSERT (elements != nullptr);
+    dispatch (
+      tree_class,
+      [] (const auto &scheme, sc_mempool_t *const pool, const int num_elements, t8_element_t **const elems) {
+        for (int ielem = 0; ielem < num_elements; ++ielem) {
+          elems[ielem] = static_cast<t8_element_t *> (sc_mempool_alloc (pool));
+          scheme.element_init (1, elems[ielem]);
+        }
+      },
+      get_element_pool (tree_class), length, elements);
   };
 
   /** Initialize an array of allocated elements.
@@ -1271,14 +1320,26 @@ struct t8_scheme
    *                      element pointers.
    *                      On output all these pointers will be freed.
    *                      \a element itself will not be freed by this function.
+   * \note \ref element_deinit is called on every element, and the memory is returned to the pool of the scheme.
    * \see element_new
    */
   inline void
   element_destroy (const t8_eclass_t tree_class, const int length, t8_element_t **elements) const
   {
-    return dispatch (
-      tree_class, [] (const auto &scheme, const auto... args) { return scheme.element_destroy (args...); }, length,
-      elements);
+    T8_ASSERT (0 <= length);
+    T8_ASSERT (elements != nullptr);
+    T8_ASSERT (T8_ECLASS_ZERO <= tree_class && tree_class < T8_ECLASS_COUNT);
+    /* The pool exists, since the elements were created by element_new. */
+    T8_ASSERT (length == 0 || element_pools[tree_class] != nullptr);
+    dispatch (
+      tree_class,
+      [] (const auto &scheme, sc_mempool_t *const pool, const int num_elements, t8_element_t **const elems) {
+        for (int ielem = 0; ielem < num_elements; ++ielem) {
+          scheme.element_deinit (1, elems[ielem]);
+          sc_mempool_free (pool, elems[ielem]);
+        }
+      },
+      element_pools[tree_class], length, elements);
   };
 
   /** create the root element

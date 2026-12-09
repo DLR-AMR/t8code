@@ -502,22 +502,6 @@ t8_default_scheme_tet::element_to_string (const t8_element_t *elem, char *debug_
 }
 
 void
-t8_default_scheme_tet::element_new (int length, t8_element_t **elem) const
-{
-  /* allocate memory for a tet */
-  t8_default_scheme_common::element_new (length, elem);
-
-  /* in debug mode, set sensible default values. */
-#if T8_ENABLE_DEBUG
-  {
-    for (int i = 0; i < length; i++) {
-      set_to_root (elem[i]);
-    }
-  }
-#endif
-}
-
-void
 t8_default_scheme_tet::element_init ([[maybe_unused]] int length, [[maybe_unused]] t8_element_t *elem) const
 {
 #if T8_ENABLE_DEBUG
