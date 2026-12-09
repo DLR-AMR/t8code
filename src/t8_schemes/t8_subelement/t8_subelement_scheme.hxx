@@ -74,13 +74,20 @@ struct t8_subelement_scheme_common:
     sc_mempool_destroy ((sc_mempool_t *) scheme_context);
   }
 
-  /** Move constructor */
+  /** Move constructor
+   * \param [in,out] other  The scheme to move from. Ownership of its memory pool is transferred
+   *                        to the new scheme; \a other is left without a memory pool.
+   */
   t8_subelement_scheme_common (t8_subelement_scheme_common &&other) noexcept
     : element_size (other.element_size), scheme_context (std::exchange (other.scheme_context, nullptr))
   {
   }
 
-  /** Move assignment operator */
+  /** Move assignment operator
+   * \param [in,out] other  The scheme to move from. Ownership of its memory pool is transferred
+   *                        to this scheme; \a other is left without a memory pool.
+   * \return                A reference to this scheme.
+   */
   t8_subelement_scheme_common &
   operator= (t8_subelement_scheme_common &&other) noexcept
   {
@@ -98,11 +105,16 @@ struct t8_subelement_scheme_common:
     return *this;
   }
 
-  /** Copy constructor */
+  /** Copy constructor
+   * \param [in] other  The scheme to copy.
+   */
   t8_subelement_scheme_common (const t8_subelement_scheme_common &other)
     : element_size (other.element_size), scheme_context (sc_mempool_new (other.element_size)) {};
 
-  /** Copy assignment operator */
+  /** Copy assignment operator
+   * \param [in] other  The scheme to copy.
+   * \return            A reference to this scheme.
+   */
   t8_subelement_scheme_common &
   operator= (const t8_subelement_scheme_common &other)
   {
@@ -803,11 +815,16 @@ struct t8_subelement_scheme_common:
     SC_ABORT ("Not implemented.\n");
   }
 
-  /** \note This is not implemented for this scheme.
-   * \param [in] face
-   * \param [in,out] elem
-   * \param [in] root_face
-   * \param [in] scheme
+  /** Given a boundary face inside a root tree's face construct
+   *  the element inside the root tree that has the given face as a face.
+   * \note This is not implemented for subelements.
+   * \param [in] face       A face element.
+   * \param [in,out] elem   An allocated element. The entries will be filled with
+   *                       the data of the element that has \a face as a face and
+   *                       lies within the root tree.
+   * \param [in] root_face  The index of the face of the root tree in which \a face lies.
+   * \param [in] scheme     The scheme collection with a scheme for the eclass of the face.
+   * \return                The face number of the face of \a elem that coincides with \a face.
    */
   int
   element_extrude_face ([[maybe_unused]] const t8_element_t *face, [[maybe_unused]] t8_element_t *elem,
@@ -884,6 +901,9 @@ struct t8_subelement_scheme_common:
    * \note This is not implemented for subelements.
    * \param [in] elem  The element to be checked.
    * \param [in] level A refinement level.
+   * \return Suppose \a elem is uniformly refined up to level \a level. The return value
+   * is the resulting number of elements (of the given level).
+   * If \a level < element_get_level(elem), the return value should be 0.
    */
   t8_gloidx_t
   element_count_leaves (const t8_element_t *elem, const t8_element_level level) const noexcept
@@ -1180,6 +1200,7 @@ struct t8_subelement_scheme_common:
   // ############################################____SUBELEMENT____#####################################################
   /** Check if \a elem is a subelement.
    * \param [in] elem The elem to be checked.
+   * \return True if \a elem is a subelement, false otherwise.
    */
   static bool
   element_is_subelement (const t8_element_t *elem)
@@ -1192,6 +1213,7 @@ struct t8_subelement_scheme_common:
   /** Return the standalone element stored inside a subelement.
    * Const version.
    * \param[in] subelement The subelement for which the standalone element should be extracted.
+   * \return A pointer to the standalone element stored inside \a subelement.
    */
   static const t8_element_t *
   subelement_to_standalone (const TSubelementType *subelement) noexcept
@@ -1202,6 +1224,7 @@ struct t8_subelement_scheme_common:
   /** Return the standalone element stored inside a subelement.
    * Non-const version.
    * \param[in] subelement The subelement for which the standalone element should be extracted.
+   * \return A pointer to the standalone element stored inside \a subelement.
    */
   static t8_element_t *
   subelement_to_standalone (TSubelementType *subelement) noexcept
@@ -1212,6 +1235,7 @@ struct t8_subelement_scheme_common:
   /** Same as \ref subelement_to_standalone but takes a general element type.
    * Const version.
    * \param[in] element Element of class t8_element_t that can be interpreted as subelement.
+   * \return A pointer to the standalone element stored inside \a element.
    */
   static const t8_element_t *
   element_to_standalone (const t8_element_t *element) noexcept
@@ -1222,6 +1246,7 @@ struct t8_subelement_scheme_common:
   /** Same as \ref subelement_to_standalone but takes a general element type.
    * Non-const version.
    * \param[in] element Element of class t8_element_t that can be interpreted as subelement.
+   * \return A pointer to the standalone element stored inside \a element.
    */
   static t8_element_t *
   element_to_standalone (t8_element_t *element) noexcept
@@ -1232,6 +1257,7 @@ struct t8_subelement_scheme_common:
   /** Interpret an element as a subelement.
   * Const version.
   * \param[in] element Element of class t8_element_t that can be interpreted as subelement.
+  * \return \a element reinterpreted as a pointer to a subelement.
   */
   static const TSubelementType *
   as_subelement (const t8_element_t *element) noexcept
@@ -1241,6 +1267,7 @@ struct t8_subelement_scheme_common:
   /** Interpret an element as a subelement.
    * Non-const version.
    * \param[in] element Element of class t8_element_t that can be interpreted as subelement.
+   * \return \a element reinterpreted as a pointer to a subelement.
    */
   static TSubelementType *
   as_subelement (t8_element_t *element) noexcept
@@ -1271,6 +1298,7 @@ struct t8_subelement_scheme_common:
 
   /** Return the derived subelement scheme.
    * Const Version.
+   * \return A const reference to this scheme, cast to the derived scheme specialization.
    */
   const TSubelementSchemeSpecialization &
   derived () const noexcept
@@ -1280,6 +1308,7 @@ struct t8_subelement_scheme_common:
 
   /** Return the derived subelement scheme.
    * Non-const Version.
+   * \return A reference to this scheme, cast to the derived scheme specialization.
    */
   TSubelementSchemeSpecialization &
   derived () noexcept

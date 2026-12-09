@@ -106,9 +106,9 @@ void
 t8_dtri_compute_reference_coords (const t8_dtri_t *element, const double *ref_coords, const size_t num_coords,
                                   const size_t skip_coords, double *out_coords);
 
-/** Compute the coordinates of the four vertices of a triangle.
+/** Compute the coordinates of the three vertices of a triangle.
  * \param [in] element         Input triangle.
- * \param [out] coordinates An array of 4x3 t8_dtri_coord_t that will be filled with the coordinates of t's vertices.
+ * \param [out] coordinates An array of 3x2 t8_dtri_coord_t that will be filled with the coordinates of the triangle's vertices.
  */
 void
 t8_dtri_compute_all_coords (const t8_dtri_t *element, t8_dtri_coord_t coordinates[3][2]);
@@ -148,6 +148,7 @@ t8_dtri_sibling (const t8_dtri_t *element, int sibid, t8_dtri_t *sibling);
  * \param [in]     element      Input triangle.
  * \param [in]     face   The face across which to generate the neighbor.
  * \param [in,out] neigh      Existing triangle whose data will be filled.
+ * \return                The face number of \a neigh along which \a element is its neighbour.
  * \note \a element may point to the same triangle as \a neigh.
  */
 int
@@ -252,6 +253,8 @@ int
 t8_dtri_is_root_boundary (const t8_dtri_t *element, int face);
 
 /** Test if two triangles have the same coordinates, type and level.
+ * \param [in] element1  The first triangle.
+ * \param [in] element2  The second triangle.
  * \return true if \a element1 describes the same triangle as \a element2.
  */
 int

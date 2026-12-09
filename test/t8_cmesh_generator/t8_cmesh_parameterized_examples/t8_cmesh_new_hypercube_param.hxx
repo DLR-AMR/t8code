@@ -20,7 +20,7 @@
   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 */
 
-/** \file t8_cmesh_new_empty.hxx
+/** \file t8_cmesh_new_hypercube_param.hxx
  * Parameterized hypercube example cmeshes from one primitive tree class.
  */
 #ifndef T8_CMESH_NEW_HYPERCUBE_PARAM_HXX
@@ -40,6 +40,7 @@ namespace new_hypercube_cmesh
  *                      broadcasted to the other processors in \a comm.
  * \param [in] do_partition Create a partitioned cmesh.
  * \param [in] periodic If true, the coarse mesh will be periodic in each direction.
+ * \return A string encoding the parameter values, used to name the test case.
  */
 std::string
 make_param_string (const t8_eclass_t eclass, const sc_MPI_Comm comm, const int do_bcast, const int do_partition,
