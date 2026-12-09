@@ -21,7 +21,7 @@
 */
 
 /** \file t8.h
- * This is the administrative header file for t8code.
+ * This is the administrative header file for the AMR library t8code.
  * It includes standard C headers via subpackages.
  * It also provides application-level convenience code such as logging functions.
  * \hideincludedbygraph Nearly every file in t8code includes this header, so the
