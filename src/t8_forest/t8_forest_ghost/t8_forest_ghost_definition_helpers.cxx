@@ -274,7 +274,8 @@ t8_ghost_mpi_send_info_t *
 t8_forest_ghost_send_start (t8_forest_t forest, t8_forest_ghost_t ghost, sc_MPI_Request **requests)
 {
   t8_procidx_t remote_rank;
-  int proc_index;
+  int proc_index;  //  Not t8_procidx_t: this is a position in the list of remote processes, not a rank.
+
   int num_remotes;
   size_t remote_index;
   t8_ghost_remote_t *remote_entry;
@@ -392,7 +393,8 @@ t8_forest_ghost_send_end ([[maybe_unused]] t8_forest_t forest, t8_forest_ghost_t
                           t8_ghost_mpi_send_info_t *send_info, sc_MPI_Request *requests)
 {
   int num_remotes;
-  int proc_pos, mpiret;
+  int proc_pos;  // Not t8_procidx_t: this is a position in the list of remote processes, not a rank. */
+  int mpiret;
 
   T8_ASSERT (t8_forest_is_committed (forest));
   T8_ASSERT (ghost != nullptr);
@@ -592,7 +594,7 @@ t8_forest_ghost_parse_received_message (t8_forest_t forest, t8_forest_ghost_t gh
 typedef struct t8_recv_list_entry_struct
 {
   t8_procidx_t rank;           /**< The rank of this process */
-  int pos_in_remote_processes; /**< The position of this process in the remote_processes array */
+  int pos_in_remote_processes; /**< The position of this process in the remote_processes array
 } t8_recv_list_entry_t;
 
 /** The hash function for the receive list hash table. We hash these entries by their rank.
@@ -600,53 +602,53 @@ typedef struct t8_recv_list_entry_struct
  * \param [in] u    Unused. Only here to fulfill the interface of sc_hash_new.
  * \return          The rank of \a v1.
  */
-static unsigned
-t8_recv_list_entry_hash (const void *v1, [[maybe_unused]] const void *u)
-{
-  const t8_recv_list_entry_t *e1 = (const t8_recv_list_entry_t *) v1;
+  static unsigned
+  t8_recv_list_entry_hash (const void *v1, [[maybe_unused]] const void *u)
+  {
+    const t8_recv_list_entry_t *e1 = (const t8_recv_list_entry_t *) v1;
 
-  return e1->rank;
-}
+    return e1->rank;
+  }
 
-/** The equal function for the receive list hash table. Two entries are considered equal if they have the same rank.
+  /** The equal function for the receive list hash table. Two entries are considered equal if they have the same rank.
  * \param [in] v1   A \ref t8_recv_list_entry_t.
  * \param [in] v2   A \ref t8_recv_list_entry_t.
  * \param [in] u    Unused. Only here to fulfill the interface of sc_hash_new.
  * \return          True if and only if \a v1 and \a v2 have the same rank.
  */
-static int
-t8_recv_list_entry_equal (const void *v1, const void *v2, [[maybe_unused]] const void *u)
-{
-  const t8_recv_list_entry_t *e1 = (const t8_recv_list_entry_t *) v1;
-  const t8_recv_list_entry_t *e2 = (const t8_recv_list_entry_t *) v2;
+  static int
+  t8_recv_list_entry_equal (const void *v1, const void *v2, [[maybe_unused]] const void *u)
+  {
+    const t8_recv_list_entry_t *e1 = (const t8_recv_list_entry_t *) v1;
+    const t8_recv_list_entry_t *e2 = (const t8_recv_list_entry_t *) v2;
 
-  return e1->rank == e2->rank;
-}
-
-void
-t8_forest_ghost_receive (t8_forest_t forest, t8_forest_ghost_t ghost)
-{
-  int num_remotes;
-  int proc_pos;
-  t8_procidx_t recv_rank;
-  int mpiret;
-  sc_MPI_Comm comm;
-  sc_MPI_Status status;
-
-  T8_ASSERT (t8_forest_is_committed (forest));
-  T8_ASSERT (ghost != nullptr);
-
-  comm = forest->mpicomm;
-  /* Get the number of remote processes */
-  num_remotes = ghost->remote_processes->elem_count;
-
-  if (num_remotes == 0) {
-    /* There is nothing to do */
-    return;
+    return e1->rank == e2->rank;
   }
 
+  void
+  t8_forest_ghost_receive (t8_forest_t forest, t8_forest_ghost_t ghost)
   {
-    /**
+    int num_remotes;
+    int proc_pos;  // / Not t8_procidx_t: this is a position in the list of remote processes, not a rank.
+    t8_procidx_t recv_rank;
+    int mpiret;
+    sc_MPI_Comm comm;
+    sc_MPI_Status status;
+
+    T8_ASSERT (t8_forest_is_committed (forest));
+    T8_ASSERT (ghost != nullptr);
+
+    comm = forest->mpicomm;
+    /* Get the number of remote processes */
+    num_remotes = ghost->remote_processes->elem_count;
+
+    if (num_remotes == 0) {
+      /* There is nothing to do */
+      return;
+    }
+
+    {
+      /**
      * This code receives the message in order of their arrival.
      * This is effective in terms of runtime, but makes it more difficult
      * to store the received data, since the data has to be stored in order of
@@ -655,174 +657,174 @@ t8_forest_ghost_receive (t8_forest_t forest, t8_forest_ghost_t ghost)
      * ranks of the receivers and we do this as soon as the message from
      * the next rank that we can include was received.
      */
-    char **buffer;
-    int *recv_bytes;
-    int received_messages = 0;
-    int *received_flag;
-    t8_procidx_t last_rank_parsed = -1;
-    int parse_it;
+      char **buffer;
+      int *recv_bytes;
+      int received_messages = 0;
+      int *received_flag;
+      t8_procidx_t last_rank_parsed = -1;
+      int parse_it;
 #undef T8_POLLING /* activates polling for Mpi messages, currently used for testing */
 #ifdef T8_POLLING
-    sc_link_t *proc_it, *prev;
-    int iprobe_flag;
-    sc_list_t *receivers;
+      sc_link_t *proc_it, *prev;
+      int iprobe_flag;
+      sc_list_t *receivers;
 #else
-    t8_recv_list_entry_t **pfound, *found;
+      t8_recv_list_entry_t **pfound, *found;
 #if T8_ENABLE_DEBUG
-    int ret;
+      int ret;
 #endif
-    sc_hash_t *recv_list_entries_hash;
+      sc_hash_t *recv_list_entries_hash;
 #endif
-    t8_recv_list_entry_t recv_list_entry, *recv_list_entries;
-    t8_locidx_t current_element_offset = 0;
+      t8_recv_list_entry_t recv_list_entry, *recv_list_entries;
+      t8_locidx_t current_element_offset = 0;
 
-    buffer = T8_ALLOC (char *, num_remotes);
-    recv_bytes = T8_ALLOC (int, num_remotes);
-    received_flag = T8_ALLOC_ZERO (int, num_remotes);
-    recv_list_entries = T8_ALLOC (t8_recv_list_entry_t, num_remotes);
+      buffer = T8_ALLOC (char *, num_remotes);
+      recv_bytes = T8_ALLOC (int, num_remotes);
+      received_flag = T8_ALLOC_ZERO (int, num_remotes);
+      recv_list_entries = T8_ALLOC (t8_recv_list_entry_t, num_remotes);
 
-    /* Sort the array of remote processes, such that the ranks are in
+      /* Sort the array of remote processes, such that the ranks are in
      * ascending order. */
-    sc_array_sort (ghost->remote_processes, sc_int_compare);
+      sc_array_sort (ghost->remote_processes, sc_int_compare);
 
-    /* We build a hash table of all ranks from which we receive and their position
+      /* We build a hash table of all ranks from which we receive and their position
      * in the remote_processes array. */
 #ifdef T8_POLLING /* polling */
-    receivers = sc_list_new (nullptr);
+      receivers = sc_list_new (nullptr);
 #else
-    recv_list_entries_hash = sc_hash_new (t8_recv_list_entry_hash, t8_recv_list_entry_equal, nullptr, nullptr);
+      recv_list_entries_hash = sc_hash_new (t8_recv_list_entry_hash, t8_recv_list_entry_equal, nullptr, nullptr);
 #endif
-    for (proc_pos = 0; proc_pos < num_remotes; proc_pos++) {
-      recv_list_entries[proc_pos].rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, proc_pos);
-      recv_list_entries[proc_pos].pos_in_remote_processes = proc_pos;
+      for (proc_pos = 0; proc_pos < num_remotes; proc_pos++) {
+        recv_list_entries[proc_pos].rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, proc_pos);
+        recv_list_entries[proc_pos].pos_in_remote_processes = proc_pos;
 #ifndef T8_POLLING
 #if T8_ENABLE_DEBUG
-      ret =
+        ret =
 #else
-      (void)
+        (void)
 #endif
-        sc_hash_insert_unique (recv_list_entries_hash, recv_list_entries + proc_pos, nullptr);
-      T8_ASSERT (ret == 1);
+          sc_hash_insert_unique (recv_list_entries_hash, recv_list_entries + proc_pos, nullptr);
+        T8_ASSERT (ret == 1);
 #else /* polling */
-      sc_list_append (receivers, recv_list_entries + proc_pos);
+        sc_list_append (receivers, recv_list_entries + proc_pos);
 #endif
-    }
+      }
 
-    /****     Actual communication    ****/
+      /****     Actual communication    ****/
 
-    /* Until there is only one sender left we iprobe for a message for each
+      /* Until there is only one sender left we iprobe for a message for each
      * sender and if there is one we receive it and remove the sender from the list.
      * The last message can be received via probe */
 #ifdef T8_POLLING
-    while (received_messages < num_remotes - 1) {
-      /* TODO: This part of the code using polling and IProbe to receive the
+      while (received_messages < num_remotes - 1) {
+        /* TODO: This part of the code using polling and IProbe to receive the
        *       messages. We replaced with a non-polling version that uses the
        *       blocking Probe. */
-      iprobe_flag = 0;
-      prev = nullptr; /* ensure that if the first receive entry is matched first,
+        iprobe_flag = 0;
+        prev = nullptr; /* ensure that if the first receive entry is matched first,
                                 it is removed properly. */
-      for (proc_it = receivers->first; proc_it != nullptr && iprobe_flag == 0;) {
-        /* pointer to the rank of a receiver */
-        recv_rank = ((t8_recv_list_entry_t *) proc_it->data)->rank;
-        proc_pos = ((t8_recv_list_entry_t *) proc_it->data)->pos_in_remote_processes;
+        for (proc_it = receivers->first; proc_it != nullptr && iprobe_flag == 0;) {
+          /* pointer to the rank of a receiver */
+          recv_rank = ((t8_recv_list_entry_t *) proc_it->data)->rank;
+          proc_pos = ((t8_recv_list_entry_t *) proc_it->data)->pos_in_remote_processes;
 
-        mpiret = sc_MPI_Iprobe (recv_rank, T8_MPI_GHOST_FOREST, comm, &iprobe_flag, &status);
-        SC_CHECK_MPI (mpiret);
+          mpiret = sc_MPI_Iprobe (recv_rank, T8_MPI_GHOST_FOREST, comm, &iprobe_flag, &status);
+          SC_CHECK_MPI (mpiret);
 #else
-    while (received_messages < num_remotes) {
-      /* blocking probe for a message. */
-      mpiret = sc_MPI_Probe (sc_MPI_ANY_SOURCE, T8_MPI_GHOST_FOREST, comm, &status);
-      SC_CHECK_MPI (mpiret);
+      while (received_messages < num_remotes) {
+        /* blocking probe for a message. */
+        mpiret = sc_MPI_Probe (sc_MPI_ANY_SOURCE, T8_MPI_GHOST_FOREST, comm, &status);
+        SC_CHECK_MPI (mpiret);
 #endif
 #ifdef T8_POLLING
-        if (iprobe_flag == 0) {
-          /* There is no message to receive, we continue */
-          prev = proc_it;
-          proc_it = proc_it->next;
-        }
-        else {
-#else
-      /* There is a message to receive, we receive it. */
-      recv_rank = status.MPI_SOURCE;
-      /* Get the position of this rank in the remote processes array */
-      recv_list_entry.rank = recv_rank;
-#if T8_ENABLE_DEBUG
-      ret =
-#else
-      (void)
-#endif
-        sc_hash_lookup (recv_list_entries_hash, &recv_list_entry, (void ***) &pfound);
-      T8_ASSERT (ret != 0);
-      found = *pfound;
-      proc_pos = found->pos_in_remote_processes;
-#endif
-          T8_ASSERT (status.MPI_TAG == T8_MPI_GHOST_FOREST);
-          buffer[proc_pos] = t8_forest_ghost_receive_message (recv_rank, comm, status, recv_bytes + proc_pos);
-          /* mark this entry as received. */
-          T8_ASSERT (received_flag[proc_pos] == 0);
-          received_flag[proc_pos] = 1;
-          received_messages++;
-          /* Parse all messages that we can parse now.
-           * We have to parse the messages in order of their rank. */
-          T8_ASSERT (last_rank_parsed < proc_pos);
-          /* For all ranks that we haven't parsed yet, but can be parsed in order */
-          for (parse_it = last_rank_parsed + 1; parse_it < num_remotes && received_flag[parse_it] == 1; parse_it++) {
-            recv_rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, parse_it);
-            t8_forest_ghost_parse_received_message (forest, ghost, &current_element_offset, recv_rank, buffer[parse_it],
-                                                    recv_bytes[parse_it]);
-            last_rank_parsed++;
+          if (iprobe_flag == 0) {
+            /* There is no message to receive, we continue */
+            prev = proc_it;
+            proc_it = proc_it->next;
           }
+          else {
+#else
+        /* There is a message to receive, we receive it. */
+        recv_rank = status.MPI_SOURCE;
+        /* Get the position of this rank in the remote processes array */
+        recv_list_entry.rank = recv_rank;
+#if T8_ENABLE_DEBUG
+        ret =
+#else
+        (void)
+#endif
+          sc_hash_lookup (recv_list_entries_hash, &recv_list_entry, (void ***) &pfound);
+        T8_ASSERT (ret != 0);
+        found = *pfound;
+        proc_pos = found->pos_in_remote_processes;
+#endif
+            T8_ASSERT (status.MPI_TAG == T8_MPI_GHOST_FOREST);
+            buffer[proc_pos] = t8_forest_ghost_receive_message (recv_rank, comm, status, recv_bytes + proc_pos);
+            /* mark this entry as received. */
+            T8_ASSERT (received_flag[proc_pos] == 0);
+            received_flag[proc_pos] = 1;
+            received_messages++;
+            /* Parse all messages that we can parse now.
+           * We have to parse the messages in order of their rank. */
+            T8_ASSERT (last_rank_parsed < proc_pos);
+            /* For all ranks that we haven't parsed yet, but can be parsed in order */
+            for (parse_it = last_rank_parsed + 1; parse_it < num_remotes && received_flag[parse_it] == 1; parse_it++) {
+              recv_rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, parse_it);
+              t8_forest_ghost_parse_received_message (forest, ghost, &current_element_offset, recv_rank,
+                                                      buffer[parse_it], recv_bytes[parse_it]);
+              last_rank_parsed++;
+            }
 
 #ifdef T8_POLLING /* polling */
-          /* Remove the process from the list of receivers. */
-          proc_it = proc_it->next;
-          sc_list_remove (receivers, prev);
-        }
-      } /* end for */
+            /* Remove the process from the list of receivers. */
+            proc_it = proc_it->next;
+            sc_list_remove (receivers, prev);
+          }
+        } /* end for */
 #endif
-    } /* end while */
+      } /* end while */
 
 #ifdef T8_POLLING
-    /* polling */
-    T8_ASSERT (receivers->elem_count == 1);
-    /* Get the last rank from which we didnt receive yet */
-    recv_list_entry = *(t8_recv_list_entry_t *) sc_list_pop (receivers);
-    recv_rank = recv_list_entry.rank;
-    proc_pos = recv_list_entry.pos_in_remote_processes;
-    /* destroy the list */
-    sc_list_destroy (receivers);
-    /* Blocking probe for the last message */
-    mpiret = sc_MPI_Probe (recv_rank, T8_MPI_GHOST_FOREST, comm, &status);
-    SC_CHECK_MPI (mpiret);
-    /* Receive the message */
-    T8_ASSERT (received_flag[proc_pos] == 0);
-    buffer[proc_pos] = t8_forest_ghost_receive_message (recv_rank, comm, status, recv_bytes + proc_pos);
-    received_flag[proc_pos] = 1;
-    received_messages++;
-    T8_ASSERT (received_messages == num_remotes);
-    /* parse all messages that are left */
-    /* For all ranks that we haven't parsed yet, but can be parsed in order */
-    for (parse_it = last_rank_parsed + 1; parse_it < num_remotes && received_flag[parse_it] == 1; parse_it++) {
-      recv_rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, parse_it);
-      t8_forest_ghost_parse_received_message (forest, ghost, &current_element_offset, recv_rank, buffer[parse_it],
-                                              recv_bytes[parse_it]);
-      last_rank_parsed++;
-    }
+      /* polling */
+      T8_ASSERT (receivers->elem_count == 1);
+      /* Get the last rank from which we didnt receive yet */
+      recv_list_entry = *(t8_recv_list_entry_t *) sc_list_pop (receivers);
+      recv_rank = recv_list_entry.rank;
+      proc_pos = recv_list_entry.pos_in_remote_processes;
+      /* destroy the list */
+      sc_list_destroy (receivers);
+      /* Blocking probe for the last message */
+      mpiret = sc_MPI_Probe (recv_rank, T8_MPI_GHOST_FOREST, comm, &status);
+      SC_CHECK_MPI (mpiret);
+      /* Receive the message */
+      T8_ASSERT (received_flag[proc_pos] == 0);
+      buffer[proc_pos] = t8_forest_ghost_receive_message (recv_rank, comm, status, recv_bytes + proc_pos);
+      received_flag[proc_pos] = 1;
+      received_messages++;
+      T8_ASSERT (received_messages == num_remotes);
+      /* parse all messages that are left */
+      /* For all ranks that we haven't parsed yet, but can be parsed in order */
+      for (parse_it = last_rank_parsed + 1; parse_it < num_remotes && received_flag[parse_it] == 1; parse_it++) {
+        recv_rank = *(t8_procidx_t *) sc_array_index_int (ghost->remote_processes, parse_it);
+        t8_forest_ghost_parse_received_message (forest, ghost, &current_element_offset, recv_rank, buffer[parse_it],
+                                                recv_bytes[parse_it]);
+        last_rank_parsed++;
+      }
 #endif
 #if T8_ENABLE_DEBUG
-    for (parse_it = 0; parse_it < num_remotes; parse_it++) {
-      T8_ASSERT (received_flag[parse_it] == 1);
-    }
+      for (parse_it = 0; parse_it < num_remotes; parse_it++) {
+        T8_ASSERT (received_flag[parse_it] == 1);
+      }
 #endif
-    T8_ASSERT (last_rank_parsed == num_remotes - 1);
+      T8_ASSERT (last_rank_parsed == num_remotes - 1);
 
-    /* clean-up */
+      /* clean-up */
 #ifndef T8_POLLING
-    sc_hash_destroy (recv_list_entries_hash);
+      sc_hash_destroy (recv_list_entries_hash);
 #endif
-    T8_FREE (buffer);
-    T8_FREE (received_flag);
-    T8_FREE (recv_list_entries);
-    T8_FREE (recv_bytes);
+      T8_FREE (buffer);
+      T8_FREE (received_flag);
+      T8_FREE (recv_list_entries);
+      T8_FREE (recv_bytes);
+    }
   }
-}

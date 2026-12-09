@@ -410,6 +410,7 @@ t8_offset_nosend (const t8_procidx_t proc, const t8_procidx_t mpisize, const t8_
       /* Now we need to find out all process in the new partition that have last_tree
        * and check if any of them did not have it before. */
       t8_offset_all_owners_of_tree (mpisize, last_tree, offset_to, &receivers);
+      /* Note: ireceiver is a position in the receivers array, not a rank, hence not t8_procidx_t. */
       for (size_t ireceiver = 0; ireceiver < receivers.elem_count; ireceiver++) {
         temp_proc = *(t8_procidx_t *) sc_array_index (&receivers, ireceiver);
         if (!t8_offset_in_range (last_tree, temp_proc, offset_from)) {

@@ -65,7 +65,8 @@ t8_forest_ghost_definition_face::t8_forest_ghost_search_boundary (t8_forest_t fo
   int parent_face;
   t8_procidx_t lower, upper, *bounds, *new_bounds, parent_lower, parent_upper;
   t8_procidx_t el_lower, el_upper;
-  t8_procidx_t iproc, remote_rank;
+  t8_procidx_t remote_rank;
+  int iproc;  // Not t8_procidx_t: iproc is a position in face_owners, not a rank.
   int element_is_owned;
 
   /* First part: the search enters a new tree, we need to reset the user_data */

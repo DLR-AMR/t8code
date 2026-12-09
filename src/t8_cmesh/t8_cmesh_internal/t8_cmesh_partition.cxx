@@ -1255,7 +1255,7 @@ t8_cmesh_partition_recvloop (t8_cmesh_t cmesh, const t8_cmesh *cmesh_from, const
                              char *my_buffer, size_t my_buffer_bytes, sc_MPI_Comm comm, [[maybe_unused]] int fr,
                              [[maybe_unused]] int lr)
 {
-  t8_procidx_t *local_procid; /* ranks of the processor from which we will receive */
+  int *local_procid;  // for each process we receive from, the index of its part (not an MPI rank)
   int num_receive;
   t8_procidx_t proc_recv, iproc;
   int mpiret;

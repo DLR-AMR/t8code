@@ -64,6 +64,9 @@
  * \param[in] global_num_elements   The number of elements in the global mesh
  * \return The first element of the process in the partitioned mesh
  *
+ * \note \a process and \a mpisize are uint32_t and not t8_procidx_t on purpose: the overflow-safe
+ * arithmetic above is designed and tested for the full uint32_t range.
+ *
  * \warning This function assumes that process <= mpisize. mpisize has to be greater than 0.
  * Otherwise the result of process * global_num_elements / mpisize can exceed the range of uint64_t.
  */

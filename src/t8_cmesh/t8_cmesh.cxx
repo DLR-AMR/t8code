@@ -1508,7 +1508,8 @@ t8_cmesh_uniform_bounds_equal_element_count (t8_cmesh_t cmesh, const int level, 
  * \param[in] process_offset The rank that is subtracted from the result, i.e. the result is relative to this rank.
  * \return The rank of the process that will have the element in a uniform partition.
  *
- * \note This function is used standalone and as a callback for vector splitting
+ * \note This function is used standalone and as a callback for vector splitting.
+ * The return type is size_t and not t8_procidx_t, since vector_split requires an unsigned category type.
  */
 static size_t
 t8_cmesh_determine_partition (const t8_gloidx_t element_index, const t8_gloidx_t global_num_elements,
@@ -1796,6 +1797,8 @@ recv_message (const bool start, t8_gloidx_t *first_last_local_tree, t8_gloidx_t 
  *
  * \return 0 if the value is within the bounds, -1 if it is below the bounds, and 1 otherwise.
  */
+/* \note guess is an int and not t8_procidx_t, since the signature must match the compare callback of
+ * t8_shmem_array_binary_search, which searches generic array indices. */
 inline int
 find_bounds_in_offset (t8_shmem_array_t array, const int guess, const t8_gloidx_t value)
 {

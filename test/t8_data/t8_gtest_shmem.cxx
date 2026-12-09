@@ -375,6 +375,8 @@ TEST_P (shmem, test_shmem_array)
  * \param[in] value The value to search for.
  * \return -1 if the guess is out of bounds, 0 if the value is found, 1 if the value is greater than the guess.
  */
+/* guess is an int and not t8_procidx_t, since the signature must match the compare callback of
+ * t8_shmem_array_binary_search. */
 static inline int
 compare (t8_shmem_array_t array, const int guess, const t8_gloidx_t value)
 {

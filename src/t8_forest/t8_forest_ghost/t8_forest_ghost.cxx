@@ -517,7 +517,7 @@ t8_forest_ghost_exchange_begin (t8_forest_t forest, sc_array_t *element_data)
 static void
 t8_forest_ghost_exchange_end (t8_ghost_data_exchange_t *data_exchange)
 {
-  t8_procidx_t iproc;
+  int iproc;  // Not t8_procidx_t: this is a position in the send buffers, not a rank.
 
   T8_ASSERT (data_exchange != nullptr);
   /* Wait for all communications to end */
