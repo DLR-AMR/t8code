@@ -36,6 +36,7 @@ namespace empty
  * \param [in] comm  Mpi communicator to be used with the new cmesh.
  * \param [in] do_partition Flag whether the cmesh should be partitioned or not.
  * \param [in] dim An empty cmesh requires a dimension nevertheless. 0 <= tree dimension <= 3.
+ * \return A string encoding the parameter values, used to name the test case.
  */
 std::string
 make_param_string (const sc_MPI_Comm &comm, const int do_partition, const int dim)
