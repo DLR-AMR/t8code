@@ -441,7 +441,7 @@ struct t8_subelement_scheme_common:
     const auto *subelement = as_subelement (elem);
 
     T8_ASSERT (length <= T8_ECLASS_MAX_CHILDREN);
-    std::array<t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs;
+    std::array<t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs {};
     for (int ichild = 0; ichild < length; ++ichild) {
       auto *child = as_subelement (c[ichild]);
       standalone_children_ptrs[ichild] = subelement_to_standalone (child);
@@ -524,7 +524,7 @@ struct t8_subelement_scheme_common:
     /* If the first element is no subelement, the remaining elements should not be subelements and
      * they must form a family. */
     T8_ASSERT (num_siblings <= T8_ECLASS_MAX_CHILDREN);
-    std::array<const t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs;
+    std::array<const t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs {};
     for (int isib = 0; isib < num_siblings; ++isib) {
       if (element_is_subelement (fam[isib])) {
         return 0;
@@ -643,7 +643,7 @@ struct t8_subelement_scheme_common:
     SC_CHECK_ABORT (!element_is_subelement (elem),
                     "element_get_children_at_face is not implemented for subelements yet.\n");
     T8_ASSERT (num_children <= T8_ECLASS_MAX_CHILDREN);
-    std::array<t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs;
+    std::array<t8_element_t *, T8_ECLASS_MAX_CHILDREN> standalone_children_ptrs {};
     for (int ichild = 0; ichild < num_children; ++ichild) {
       auto *child = as_subelement (children[ichild]);
       standalone_children_ptrs[ichild] = subelement_to_standalone (child);
