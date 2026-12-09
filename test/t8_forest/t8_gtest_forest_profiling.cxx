@@ -130,21 +130,12 @@ TEST (t8_test_forest_profiling_test, test_forest_profiling)
   // Stats
   EXPECT_GT (commit_stats->average, 0.0);
 
-  // For the following timings we distinguish between MPI and non-MPI version.
-  // When compiled without MPI, the function MPI_Wtime used for the timings falls
-  // back to gettimeofday, which ticks only in microsecond steps. The offset
-  // computations are often faster than that in serial mode, so we may measure
-  // a zero runtime. With MPI, MPI_Wtime is used which usually ticks in nanoseconds,
-  // ensuring non-zero runtimes.
-#if T8_ENABLE_MPI
-  EXPECT_GT (time_cmesh_offsets, 0.0);
-  EXPECT_GT (time_first_descendant, 0.0);
-  EXPECT_GT (time_forest_offsets, 0.0);
-#else
+  // For the following timings, we only check for >= 0 because depending on the setup,
+  // e.g., without MPI or on Mac OS, the timer resolution might be so low it might
+  // measure zero runtime for these fast tasks.
   EXPECT_GE (time_cmesh_offsets, 0.0);
   EXPECT_GE (time_first_descendant, 0.0);
   EXPECT_GE (time_forest_offsets, 0.0);
-#endif
 
   // The following statistics are only ensured to be non-zero for parallel execution.
   if (mpisize > 1) {
