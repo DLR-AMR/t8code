@@ -99,6 +99,7 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
       this->m_num_neighbors.resize (num_faces);
       this->m_dual_faces.resize (num_faces);
       this->m_neighbors.resize (num_faces);
+      this->m_face_orientations.resize (num_faces, 0);
     }
     if constexpr (has_face_areas_cache ()) {
       const int num_faces = get_num_faces ();
@@ -360,17 +361,22 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
    * This function uses the cached version defined in TCompetences if available and calculates if not.
    * \param [in]  face          The index of the face across which the face neighbors are searched.
    * \param [out] dual_faces    On output the face id's of the neighboring elements' faces.
+   * \param [out] orientation   On output the orientation of the face connection, see \ref get_face_orientation.
    * \return Vector of length num_neighbors with pointers to the elements neighboring at the given face.
    */
   std::vector<const SelfType*>
   get_face_neighbors (const int face,
-                      const std::optional<std::reference_wrapper<std::vector<int>>> dual_faces = std::nullopt) const
+                      const std::optional<std::reference_wrapper<std::vector<int>>> dual_faces = std::nullopt,
+                      const std::optional<std::reference_wrapper<int>> orientation = std::nullopt) const
   {
     T8_ASSERT ((face >= 0) && (face < get_num_faces ()));
     if constexpr (has_face_neighbor_cache ()) {
       if (this->neighbor_cache_filled (face)) {
         if (dual_faces) {
           dual_faces->get () = this->m_dual_faces[face];
+        }
+        if (orientation) {
+          orientation->get () = this->m_face_orientations[face];
         }
         return this->m_neighbors[face];
       }
@@ -380,11 +386,17 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
     int num_neighbors;              /**< Number of neighboring elements. */
     t8_locidx_t* neighids;          /**< Neighboring elements ids. */
     t8_eclass_t neigh_class;        /**< Neighboring elements tree class. */
+    t8_gloidx_t gneigh_tree;        /**< Global id of the neighboring elements tree. */
+    int orientation_internal = 0;   /**< Orientation of the face connection. */
 
-    t8_forest_leaf_face_neighbors (m_mesh->m_forest, m_tree_id, m_element, &neighbors, face, &dual_faces_internal,
-                                   &num_neighbors, &neighids, &neigh_class);
+    /* The orientation is computed in the same call, so we do not need an extra call to compute it. */
+    t8_forest_leaf_face_neighbors_ext (m_mesh->m_forest, m_tree_id, m_element, &neighbors, face, &dual_faces_internal,
+                                       &num_neighbors, &neighids, &neigh_class, &gneigh_tree, &orientation_internal);
     if (dual_faces) {
       dual_faces->get ().assign (dual_faces_internal, dual_faces_internal + num_neighbors);
+    }
+    if (orientation) {
+      orientation->get () = orientation_internal;
     }
     std::vector<const SelfType*> neighbors_handle;
     for (int ineighs = 0; ineighs < num_neighbors; ineighs++) {
@@ -394,6 +406,7 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
       // Also store num_neighbors in cache to indicate that the cache is filled if a face does not have any neighbor.
       this->m_num_neighbors[face] = num_neighbors;
       this->m_dual_faces[face].assign (dual_faces_internal, dual_faces_internal + num_neighbors);
+      this->m_face_orientations[face] = orientation_internal;
       this->m_neighbors[face] = std::move (neighbors_handle);
     }
     if (num_neighbors > 0) {
@@ -490,12 +503,24 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
   }
 
   /** Compute the orientation of a face of an element with respect to its neighbor.
+   *  This is the orientation of the tree-to-tree connection if the face is on the tree boundary and 0 otherwise.
+   *  \note A rotation of elements to each other inside of a tree (possible for non-hex element classes) is not
+   *        considered.
+   *  If the face neighbor cache of TCompetences is available and filled for \a face, the cached value is used.
+   *  Otherwise the orientation is computed directly (without a neighbor search). Use \ref get_face_neighbors with
+   *  its \a orientation argument to obtain neighbors and orientation in one call.
    *  \param [in] face The index of the face for which the orientation should be computed.
    *  \return The orientation of the face with respect to its neighbor. Returns 0 if the face has no neighbor.
    */
   int
   get_face_orientation (const int face) const
   {
+    T8_ASSERT ((face >= 0) && (face < get_num_faces ()));
+    if constexpr (has_face_neighbor_cache ()) {
+      if (this->neighbor_cache_filled (face)) {
+        return this->m_face_orientations[face];
+      }
+    }
     return t8_forest_leaf_face_orientation (m_mesh->m_forest, m_tree_id, t8_forest_get_scheme (m_mesh->m_forest),
                                             m_element, face);
   }

@@ -158,8 +158,11 @@ TEST_P (t8_mesh_ghost_test, compare_neighbors_to_forest)
                                        &neigh_eclass);
         // --- Get neighbors from mesh element. ---
         std::vector<int> dual_faces_handle;
-        auto neighbors_handle = mesh_iterator->get_face_neighbors (iface, dual_faces_handle);
+        int orientation_handle = -1;
+        auto neighbors_handle = mesh_iterator->get_face_neighbors (iface, dual_faces_handle, orientation_handle);
         // --- Compare results. ---
+        EXPECT_EQ (orientation_handle, t8_forest_leaf_face_orientation (forest, itree, scheme, elem, iface));
+        EXPECT_EQ (orientation_handle, mesh_iterator->get_face_orientation (iface));
         EXPECT_EQ (num_neighbors, (int) neighbors_handle.size ());
         EXPECT_EQ (dual_faces_handle, std::vector<int> (dual_faces, dual_faces + num_neighbors));
         for (int ineighs = 0; ineighs < num_neighbors; ineighs++) {
@@ -223,12 +226,15 @@ struct cache_neighbors_overwrite: public t8_mesh_handle::cache_neighbors<TUnderl
    * \param [in] face              Face for which the cache should be overwritten.
    * \param [in] neighbors         New cache vector for the neighbors.
    * \param [in] dual_faces        New cache vector for the dual faces.
+   * \param [in] orientation       New cache value for the face orientation.
    */
   void
-  overwrite_cache (int face, std::vector<const TUnderlying*> neighbors, std::vector<int> dual_faces) const
+  overwrite_cache (int face, std::vector<const TUnderlying*> neighbors, std::vector<int> dual_faces,
+                   int orientation) const
   {
     this->m_neighbors[face] = neighbors;
     this->m_dual_faces[face] = dual_faces;
+    this->m_face_orientations[face] = orientation;
   }
 };
 
@@ -250,6 +256,7 @@ TEST_P (t8_mesh_ghost_test, cache_neighbors)
   const std::vector<const element_class*> unrealistic_neighbors
     = { &((*mesh)[0]), &((*mesh)[mesh->get_num_local_elements () - 1]) };
   const std::vector<int> unrealistic_dual_faces = { 100, 1012000 };
+  const int unrealistic_orientation = 4242;
   for (const auto& elem : *mesh) {
     // Check that cache is empty at the beginning.
     EXPECT_FALSE (elem.neighbor_cache_filled_any ());
@@ -257,14 +264,18 @@ TEST_P (t8_mesh_ghost_test, cache_neighbors)
     for (int iface = 0; iface < elem.get_num_faces (); iface++) {
       EXPECT_TRUE (elem.neighbor_cache_filled (iface));
       std::vector<int> dual_faces;
-      auto neighbors = elem.get_face_neighbors (iface, dual_faces);
+      int orientation = -1;
+      auto neighbors = elem.get_face_neighbors (iface, dual_faces, orientation);
+      EXPECT_EQ (orientation, elem.get_face_orientation (iface));
       // Overwrite cache with unrealistic values.
-      elem.overwrite_cache (iface, unrealistic_neighbors, unrealistic_dual_faces);
+      elem.overwrite_cache (iface, unrealistic_neighbors, unrealistic_dual_faces, unrealistic_orientation);
       EXPECT_TRUE (elem.neighbor_cache_filled (iface));
-      neighbors = elem.get_face_neighbors (iface, dual_faces);
+      neighbors = elem.get_face_neighbors (iface, dual_faces, orientation);
       // --- Compare results. ---
       EXPECT_EQ (neighbors, unrealistic_neighbors);
       EXPECT_EQ (dual_faces, unrealistic_dual_faces);
+      EXPECT_EQ (orientation, unrealistic_orientation);
+      EXPECT_EQ (elem.get_face_orientation (iface), unrealistic_orientation);
     }
   }
 }

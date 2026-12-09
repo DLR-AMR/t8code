@@ -255,7 +255,9 @@ struct cache_neighbors: t8_crtp_operator<TUnderlying, cache_neighbors>
     m_num_neighbors; /**< Vector with the numbers of neighbor elements at each face.
                         num_neighbors is stored to indicate that the cache is filled if a face does not have any neighbor. */
   mutable std::vector<std::vector<int>>
-    m_dual_faces; /**< Face id's of the neighboring elements' faces for each face. */
+    m_dual_faces;                               /**< Face id's of the neighboring elements' faces for each face. */
+  mutable std::vector<int> m_face_orientations; /**< Face orientation of the (tree-to-tree) connection for each face.
+                                                   Only valid if \ref neighbor_cache_filled is true for the face. */
 };
 
 }  // namespace t8_mesh_handle
