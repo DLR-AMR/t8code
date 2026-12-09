@@ -29,6 +29,7 @@
 
 #include <t8_schemes/t8_default/t8_default.hxx>
 #include <t8_schemes/t8_standalone/t8_standalone.hxx>
+#include <t8_schemes/t8_subelement/t8_subelement.hxx>
 #include <gtest/gtest.h>
 
 /** Create a scheme according to a scheme id.
@@ -48,6 +49,26 @@ create_from_scheme_id (const int scheme_id)
     return nullptr;
   }
 }
+
+/** Create a scheme collection including the subelement collection.
+ * \param [in] collection 0: default, 1: standalone, 2: subelement.
+ * \return The new scheme.
+ */
+inline const t8_scheme *
+create_collection (const int collection)
+{
+  switch (collection) {
+  case 0:
+    return t8_scheme_new_default ();
+  case 1:
+    return t8_scheme_new_standalone ();
+  default:
+    return t8_scheme_new_subelement ();
+  }
+}
+
+/** Names of the scheme collections of \ref create_collection. */
+inline const char *const collection_names[] = { "default", "standalone", "subelement" };
 
 /** Strings for the two scheme types. */
 static const char *t8_scheme_to_string[] = { "default", "standalone" };
