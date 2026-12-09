@@ -294,6 +294,7 @@ t8_default_scheme_quad::element_get_nca (const t8_element_t *elem1, const t8_ele
 
   p4est_nearest_common_ancestor (q1, q2, r);
   element_copy_surround (q1, r);
+  T8_ASSERT (element_is_valid (nca));
 }
 
 t8_element_shape_t
@@ -520,6 +521,7 @@ t8_default_scheme_quad::element_extrude_face (const t8_element_t *face, t8_eleme
   default:
     SC_ABORT_NOT_REACHED ();
   }
+  T8_QUAD_SET_TDIM (q, 2);
   T8_ASSERT (element_is_valid (elem));
   /* We return the face of q at which we extruded. This is the same number
    * as root_face. */
@@ -551,6 +553,8 @@ t8_default_scheme_quad::element_get_first_descendant_face (const t8_element_t *e
   first_face_corner = p4est_face_corners[face][0];
   /* Construct the descendant in that corner */
   p4est_quadrant_corner_descendant (q, desc, first_face_corner, level);
+  element_copy_surround (q, desc);
+  T8_ASSERT (element_is_valid (first_desc));
 }
 
 /** Construct the last descendant of an element that touches a given face. */
@@ -569,6 +573,8 @@ t8_default_scheme_quad::element_get_last_descendant_face (const t8_element_t *el
   last_face_corner = p4est_face_corners[face][1];
   /* Construct the descendant in that corner */
   p4est_quadrant_corner_descendant (q, desc, last_face_corner, level);
+  element_copy_surround (q, desc);
+  T8_ASSERT (element_is_valid (last_desc));
 }
 
 void
@@ -805,6 +811,8 @@ t8_default_scheme_quad::element_MPI_Unpack (void *recvbuf, const int buffer_size
     SC_CHECK_MPI (mpiret);
     mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(quads[ielem]->level), 1, sc_MPI_INT8_T, comm);
     SC_CHECK_MPI (mpiret);
+    T8_QUAD_SET_TDIM (quads[ielem], 2);
+    T8_ASSERT (element_is_valid (elements[ielem]));
   }
 }
 
