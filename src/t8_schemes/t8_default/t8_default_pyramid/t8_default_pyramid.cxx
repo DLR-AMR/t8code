@@ -47,12 +47,6 @@ t8_default_scheme_pyramid::element_init ([[maybe_unused]] int length, [[maybe_un
 }
 
 int
-t8_default_scheme_pyramid::get_maxlevel (void) const
-{
-  return T8_DPYRAMID_MAXLEVEL;
-}
-
-int
 t8_default_scheme_pyramid::element_get_max_num_faces (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));

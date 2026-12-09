@@ -72,8 +72,11 @@ struct t8_default_scheme_tet: public t8_default_scheme_common<T8_ECLASS_TET, t8_
   /** Return the maximum allowed level for this element class.
    * \return                      The maximum allowed level for elements of this class.
    */
-  int
-  get_maxlevel (void) const;
+  static constexpr int
+  get_maxlevel () noexcept
+  {
+    return T8_DTET_MAXLEVEL;
+  }
 
   /** Copy all entries of \b source to \b dest. \b dest must be an existing element.
    * No memory is allocated by this function.

@@ -32,12 +32,6 @@
 T8_EXTERN_C_BEGIN ();
 
 int
-t8_default_scheme_tri::get_maxlevel (void) const
-{
-  return T8_DTRI_MAXLEVEL;
-}
-
-int
 t8_default_scheme_tri::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));

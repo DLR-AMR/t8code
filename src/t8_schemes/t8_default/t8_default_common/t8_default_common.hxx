@@ -66,8 +66,8 @@ struct t8_default_scheme_common: public t8_scheme_helpers<TEclass, TUnderlyingEc
   /** Return the max number of children of an eclass.
    * \return            The max number of children of \a element.
    */
-  inline int
-  get_max_num_children () const
+  static constexpr int
+  get_max_num_children () noexcept
   {
     return t8_eclass_max_num_children[TEclass];
   }

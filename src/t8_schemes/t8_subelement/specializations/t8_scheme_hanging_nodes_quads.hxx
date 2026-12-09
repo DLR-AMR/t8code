@@ -100,7 +100,7 @@ struct t8_subelem_scheme_hanging_nodes_quad:
   /** Return the max number of children if an element is refined into subelements.
    * \return The maximum number of subelements for the quad.
    */
-  static int
+  static constexpr int
   subelement_get_max_num_children () noexcept
   {
     return 7;

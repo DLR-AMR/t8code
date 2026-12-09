@@ -33,12 +33,6 @@ T8_EXTERN_C_BEGIN ();
 using t8_default_tet_t = t8_dtet_t;
 
 int
-t8_default_scheme_tet::get_maxlevel (void) const
-{
-  return T8_DTET_MAXLEVEL;
-}
-
-int
 t8_default_scheme_tet::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));

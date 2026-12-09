@@ -44,12 +44,6 @@ t8_default_scheme_prism::element_init ([[maybe_unused]] int length, [[maybe_unus
 }
 
 int
-t8_default_scheme_prism::get_maxlevel (void) const
-{
-  return T8_DPRISM_MAXLEVEL;
-}
-
-int
 t8_default_scheme_prism::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));

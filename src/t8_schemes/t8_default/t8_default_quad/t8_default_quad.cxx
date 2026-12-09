@@ -35,12 +35,6 @@ t8_linearidx_t
 element_get_linear_id (const t8_element_t *elem, int level);
 
 int
-t8_default_scheme_quad::get_maxlevel (void) const
-{
-  return P4EST_QMAXLEVEL;
-}
-
-int
 t8_default_scheme_quad::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));

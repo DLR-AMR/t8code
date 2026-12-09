@@ -31,12 +31,6 @@ using t8_default_line_t = t8_dline_t;
 T8_EXTERN_C_BEGIN ();
 
 int
-t8_default_scheme_line::get_maxlevel (void) const
-{
-  return T8_DLINE_MAXLEVEL;
-}
-
-int
 t8_default_scheme_line::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));

@@ -33,12 +33,6 @@ t8_dvertex_debug_print (const t8_dvertex_t *v)
 }
 
 int
-t8_default_scheme_vertex::get_maxlevel (void) const
-{
-  return T8_DVERTEX_MAXLEVEL;
-}
-
-int
 t8_default_scheme_vertex::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));

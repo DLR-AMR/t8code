@@ -73,10 +73,10 @@ struct t8_subelement_scheme_common:
    * This maxlevel is for the underlying scheme level, the subelement level is independent of this.
    * \return                      The maximum allowed level for elements of class \b ts.
    */
-  constexpr int
-  get_maxlevel () const noexcept
+  static constexpr int
+  get_maxlevel () noexcept
   {
-    return derived ().underlying_scheme.get_maxlevel ();
+    return t8_subelement_traits<TSubelementSchemeSpecialization>::UnderlyingScheme::get_maxlevel ();
   }
 
   // ################################################____SHAPE INFORMATION____##########################################
@@ -337,10 +337,10 @@ struct t8_subelement_scheme_common:
   /** Return the max number of children of an eclass.
    * \return Maximum number of possible children (maximum of normal refinement and subelement refinement).
    */
-  int
-  get_max_num_children () const noexcept
+  static constexpr int
+  get_max_num_children () noexcept
   {
-    return std::max (derived ().underlying_scheme.get_max_num_children (),
+    return std::max (t8_subelement_traits<TSubelementSchemeSpecialization>::UnderlyingScheme::get_max_num_children (),
                      TSubelementSchemeSpecialization::subelement_get_max_num_children ());
   }
 

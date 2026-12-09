@@ -31,14 +31,10 @@
 /* This is the ideal but currently not exposed in the overall interface. */
 /* #define HEX_REFINE_MAXLEVEL P8EST_QMAXLEVEL */
 
+static_assert (t8_default_scheme_hex::get_maxlevel () == HEX_REFINE_MAXLEVEL);
+
 /* We want to export the whole implementation to be callable from "C" */
 T8_EXTERN_C_BEGIN ();
-
-int
-t8_default_scheme_hex::get_maxlevel (void) const
-{
-  return HEX_REFINE_MAXLEVEL;
-}
 
 int
 t8_default_scheme_hex::element_get_level (const t8_element_t *elem) const
