@@ -452,8 +452,13 @@ struct t8_adaptor
     const int num_children = context.scheme->element_get_num_children (context.tree_class, parent);
     context.scheme->element_get_children (context.tree_class, parent, num_children, children);
 
+    /* The children are passed to the callback one at a time. Build the struct once: initializing it per child
+     * would zero all of its entries for every child. */
+    t8_adapt_elements child;
+    child.num_elements = 1;
+    child.is_family = false;
     for (int ichild = 0; ichild < num_children; ichild++) {
-      t8_adapt_elements child { { children[ichild] }, 1, false };
+      child.elements[0] = children[ichild];
       const int refine_value = derived ().query (context, child);
       T8_ASSERT (refine_value != static_cast<int> (t8_adapt_action::coarsen));
       if (refine_value == static_cast<int> (t8_adapt_action::refine) && child_level < forest->maxlevel
