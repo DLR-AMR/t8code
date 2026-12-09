@@ -87,6 +87,8 @@ struct t8_naca_geometry_adapt_data
  * \param [in] is_family    if 1, the first \a num_elements entries in \a elements form a family. If 0, they do not.
  * \param [in] num_elements The number of entries in \a elements elements that are defined.
  * \param [in] elements     The element or family of elements to consider for refinement/coarsening.
+ * \return                  1 if the element should be refined (it is below the uniform level or touches one of
+ *                          the selected geometries and is below the requested level), 0 otherwise.
  */
 int
 t8_naca_geometry_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx_t which_tree,
@@ -145,6 +147,7 @@ t8_naca_geometry_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8
  * \param [in] rlevel_dorsal    The refinement level of the elements touching the dorsal side of the wing.
  * \param [in] rlevel_ventral   The refinement level of the elements touching the ventral side of the wing.
  * \param [in] dim              The dimension.
+ * \return                      Always 1.
  */
 int
 t8_naca_geometry_refinement (t8_forest_t forest, const std::string &fileprefix, int level, int rlevel_dorsal,
@@ -238,6 +241,7 @@ struct t8_naca_plane_adapt_data
  * \param [in] is_family    if 1, the first \a num_elements entries in \a elements form a family. If 0, they do not.
  * \param [in] num_elements The number of entries in \a elements elements that are defined.
  * \param [in] elements     The element or family of elements to consider for refinement/coarsening.
+ * \return                  1 to refine the element, -1 to coarsen the family, 0 otherwise.
  */
 int
 t8_naca_plane_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx_t which_tree,
@@ -288,6 +292,7 @@ t8_naca_plane_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_lo
  * \param [in] xmax             The ending x-coordinate of the refinement plane.
  * \param [in] curved           Decides whether the vtu contains the phrase
  *                              "curved" or "linear".
+ * \return                      Always 1.
  */
 int
 t8_naca_plane_refinement (t8_forest_t forest, const std::string &fileprefix, int level, int rlevel, int steps,
@@ -338,6 +343,11 @@ t8_naca_plane_refinement (t8_forest_t forest, const std::string &fileprefix, int
   return 1;
 }
 
+/** Entry point of the program.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
+ */
 int
 main (int argc, char **argv)
 {

@@ -83,6 +83,8 @@ T8_EXTERN_C_BEGIN ();
  * \param [in] is_family    If 1, the first \a num_elements entries in \a elements form a family. If 0, they do not.
  * \param [in] num_elements The number of entries in \a elements elements that are defined.
  * \param [in] elements     The element or family of elements to consider for refinement/coarsening.
+ * \return                  1 if the element's centroid is inside the refinement radius (refine),
+ *                          -1 if \a elements is a family outside the coarsening radius (coarsen), 0 otherwise.
  */
 int
 t8_step3_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx_t which_tree,

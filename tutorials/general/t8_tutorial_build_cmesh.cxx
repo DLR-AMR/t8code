@@ -138,7 +138,10 @@ T8_EXTERN_C_BEGIN ();
  *   | / | 2 |
  *   |/0 |   |
  *   +---+---+
- *  */
+ *
+ * \param [in] comm  The MPI communicator used to commit the cmesh.
+ * \return           The committed cmesh.
+ */
 t8_cmesh_t
 t8_cmesh_new_periodic_hybrid_2d (sc_MPI_Comm comm)
 {
@@ -202,6 +205,8 @@ t8_cmesh_new_periodic_hybrid_2d (sc_MPI_Comm comm)
 
 /** Definition of a three dimensional mesh with linear geometry.
  * The mesh consists of two tetrahedra, two prisms, one pyramid, and one hexahedron.
+ * \param [in] comm  The MPI communicator used to commit the cmesh.
+ * \return           The committed cmesh.
  */
 t8_cmesh_t
 t8_cmesh_new_hybrid_gate_3d (sc_MPI_Comm comm)
