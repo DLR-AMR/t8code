@@ -77,7 +77,7 @@ t8_read_msh_partition (t8_cmesh_t cmesh, const char *prefix)
  *              file alone. The other processes will not hold any trees then.
  */
 static t8_cmesh_t
-t8_read_msh_file_build_cmesh (const char *prefix, int do_partition, int dim, int master)
+t8_read_msh_file_build_cmesh (const char *prefix, int do_partition, int dim, t8_procidx_t master)
 {
   t8_cmesh_t cmesh;
   int partitioned_read;
@@ -107,7 +107,8 @@ int
 main (int argc, char *argv[])
 {
   t8_procidx_t mpisize;
-  int mpiret, parsed, partition, dim, master;
+  int mpiret, parsed, partition, dim;
+  int master; /* A rank, but int and not t8_procidx_t, since it is read with sc_options_add_int */
   int helpme;
   sc_options_t *opt;
   const char *prefix;

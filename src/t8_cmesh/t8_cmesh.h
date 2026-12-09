@@ -488,7 +488,7 @@ t8_cmesh_load (const char *filename, sc_MPI_Comm comm);
  */
 t8_cmesh_t
 t8_cmesh_load_and_distribute (const char *fileprefix, int num_files, sc_MPI_Comm comm, t8_load_mode_t mode,
-                              t8_procidx_t procs_per_node);
+                              int procs_per_node);
 
 /** Check whether a given MPI communicator assigns the same rank and mpisize
   * as stored in a cmesh.

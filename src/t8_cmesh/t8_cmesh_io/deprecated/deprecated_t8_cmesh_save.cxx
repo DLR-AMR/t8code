@@ -689,7 +689,7 @@ t8_cmesh_load ([[maybe_unused]] const char *filename, [[maybe_unused]] sc_MPI_Co
  */
 static int
 t8_cmesh_load_proc_loads (const t8_procidx_t mpirank, const t8_procidx_t mpisize, const int num_files, sc_MPI_Comm comm,
-                          const t8_load_mode_t mode, int *file_to_load, t8_procidx_t num_procs_per_node)
+                          const t8_load_mode_t mode, int *file_to_load, int num_procs_per_node)
 {
   sc_MPI_Comm inter = sc_MPI_COMM_NULL, intra = sc_MPI_COMM_NULL;
   t8_procidx_t interrank, intrarank, intersize;
@@ -773,8 +773,8 @@ t8_cmesh_load_proc_loads (const t8_procidx_t mpirank, const t8_procidx_t mpisize
  * the next bigger nonloading process.
  */
 static int
-t8_cmesh_load_bigger_nonloading (const t8_procidx_t mpirank, const t8_procidx_t mpisize, const int num_files, const t8_load_mode_t mode,
-                                 sc_MPI_Comm comm, const t8_procidx_t num_procs_per_node)
+t8_cmesh_load_bigger_nonloading (const t8_procidx_t mpirank, const t8_procidx_t mpisize, const int num_files,
+                                 const t8_load_mode_t mode, sc_MPI_Comm comm, const int num_procs_per_node)
 {
   t8_procidx_t next_bigger_nonloading;
   sc_MPI_Comm inter = sc_MPI_COMM_NULL, intra = sc_MPI_COMM_NULL;
@@ -853,7 +853,7 @@ t8_cmesh_load_bigger_nonloading (const t8_procidx_t mpirank, const t8_procidx_t 
 t8_cmesh_t
 t8_cmesh_load_and_distribute ([[maybe_unused]] const char *fileprefix, [[maybe_unused]] const int num_files,
                               [[maybe_unused]] sc_MPI_Comm comm, [[maybe_unused]] const t8_load_mode_t mode,
-                              [[maybe_unused]] const t8_procidx_t procs_per_node)
+                              [[maybe_unused]] const int procs_per_node)
 {
   SC_ABORT ("The function t8_cmesh_load_and_distribute is currently not supported, because it's functionality is not "
             "up-to-date!\n");

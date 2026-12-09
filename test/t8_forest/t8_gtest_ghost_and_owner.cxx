@@ -82,8 +82,8 @@ t8_test_gao_adapt (t8_forest_t forest, [[maybe_unused]] t8_forest_t forest_from,
 static void
 t8_test_gao_check (t8_forest_t forest)
 {
-  int remote = -1;
-  int next_remote = -1;
+  t8_procidx_t remote = -1;
+  t8_procidx_t next_remote = -1;
   int num_remotes;
   int pos = 0;
 

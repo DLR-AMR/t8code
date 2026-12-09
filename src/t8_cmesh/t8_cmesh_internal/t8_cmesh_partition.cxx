@@ -78,7 +78,7 @@ t8_cmesh_partition_send_change_neighbor (const t8_cmesh_t cmesh, const t8_cmesh_
  */
 static void
 t8_partition_new_ghost_ids (const t8_cmesh_t cmesh, const t8_part_tree_t recv_part, const t8_locidx_t first_ghost,
-                            const t8_procidx_t proc)
+                            const int proc)
 {
   t8_locidx_t ghost_it;
   t8_cghost_t ghost;
@@ -530,7 +530,8 @@ t8_partition_compute_gab (const t8_cmesh_t cmesh_from, sc_array_t *send_as_ghost
  *  - we are the smallest rank under all procs sending a tree to p that
  *    has this tree as ghost or local tree . */
 static int
-t8_cmesh_send_ghost (const t8_cmesh_t cmesh, const struct t8_cmesh *cmesh_from, const int p, const t8_locidx_t tree)
+t8_cmesh_send_ghost (const t8_cmesh_t cmesh, const struct t8_cmesh *cmesh_from, const t8_procidx_t p,
+                     const t8_locidx_t tree)
 {
   t8_gloidx_t tree_id, *ghost_neighbors, neighbor;
   const t8_gloidx_t *from_offsets;
@@ -1210,8 +1211,8 @@ t8_cmesh_partition_sendloop (t8_cmesh_t cmesh, t8_cmesh_t cmesh_from, int *num_r
  */
 void
 t8_cmesh_partition_receive_message (t8_cmesh_t cmesh, sc_MPI_Comm comm, const t8_procidx_t proc_recv,
-                                    sc_MPI_Status *status, const t8_procidx_t *local_procid,
-                                    const t8_procidx_t recv_first, t8_locidx_t *num_ghosts)
+                                    sc_MPI_Status *status, const int *local_procid, const t8_procidx_t recv_first,
+                                    t8_locidx_t *num_ghosts)
 {
   int mpiret;
   int recv_bytes;
@@ -1314,7 +1315,7 @@ t8_cmesh_partition_recvloop (t8_cmesh_t cmesh, const t8_cmesh *cmesh_from, const
   }
   /* stores at i-th position the new local proc id of the respective process.
    * This is important to account for empty processes */
-  local_procid = T8_ALLOC_ZERO (t8_procidx_t, recv_last - recv_first + 1);
+  local_procid = T8_ALLOC_ZERO (int, recv_last - recv_first + 1);
   /* Allocate memory */
   for (iproc = 1; iproc < recv_last - recv_first + 1; iproc++) {
     local_procid[iproc] = !t8_offset_sendsto (iproc + recv_first, cmesh->mpirank, from_offsets, tree_offset)
@@ -1397,17 +1398,17 @@ t8_cmesh_partition_recvloop (t8_cmesh_t cmesh, const t8_cmesh *cmesh_from, const
     SC_ABORT_NOT_REACHED ();
   }
   t8_debugf ("Total number of ghosts in new partition: %i\n", num_ghosts);
-  cmesh->trees->ghost_to_proc = T8_ALLOC (t8_procidx_t, num_ghosts);
+  cmesh->trees->ghost_to_proc = T8_ALLOC (int, num_ghosts);
   cmesh->num_ghosts = num_ghosts;
   T8_FREE (local_procid);
 }
 
 static void
-t8_cmesh_partition_debug_listprocs (const t8_cmesh_t cmesh, const t8_cmesh_t cmesh_from, sc_MPI_Comm comm, int *fs,
-                                    int *ls, int *fr, int *lr)
+t8_cmesh_partition_debug_listprocs (const t8_cmesh_t cmesh, const t8_cmesh_t cmesh_from, sc_MPI_Comm comm,
+                                    t8_procidx_t *fs, t8_procidx_t *ls, t8_procidx_t *fr, t8_procidx_t *lr)
 {
-  t8_procidx_t mpisize, mpirank;
-  int mpiret, p;
+  t8_procidx_t mpisize, mpirank, p;
+  int mpiret;
   char out[BUFSIZ] = "";
   const t8_gloidx_t *from, *to;
 
@@ -1459,14 +1460,15 @@ t8_cmesh_partition_given (const t8_cmesh_t cmesh, const t8_cmesh_t cmesh_from, c
 {
   t8_procidx_t send_first, send_last; /* ranks of the processor to which we will send */
   int num_request_alloc;
-  t8_procidx_t iproc;
+  /* Not t8_procidx_t: iproc is a position in send_buffer and an index of a part, never a rank. */
+  int iproc;
   int num_send_mpi, mpiret;
   size_t my_buffer_bytes = -1;
   char **send_buffer = nullptr, *my_buffer = nullptr;
 
-  int fs, ls;
-  int fr = 0;
-  int lr = 0;
+  t8_procidx_t fs, ls;
+  t8_procidx_t fr = 0;
+  t8_procidx_t lr = 0;
 
   sc_MPI_Request *requests = nullptr;
   t8_locidx_t num_ghosts, itree, num_trees;

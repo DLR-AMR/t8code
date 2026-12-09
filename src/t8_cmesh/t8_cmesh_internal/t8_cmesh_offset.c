@@ -124,7 +124,8 @@ t8_offset_next_nonempty_rank (const t8_procidx_t rank, const t8_procidx_t mpisiz
 int
 t8_offset_consistent (const t8_procidx_t mpisize, const t8_shmem_array_t offset_shmem, const t8_gloidx_t num_trees)
 {
-  int i, ret = 1;
+  t8_procidx_t i;
+  int ret = 1;
   t8_gloidx_t last_tree;
   T8_ASSERT (t8_shmem_array_is_initialized (offset_shmem));
 
@@ -519,7 +520,8 @@ int
 t8_offset_range_send (const t8_procidx_t start, const t8_procidx_t end, const t8_procidx_t mpirank,
                       const t8_gloidx_t *offset_from, const t8_gloidx_t *offset_to)
 {
-  int count = 0, i;
+  int count = 0;
+  t8_procidx_t i;
 
   for (i = start; i <= end; i++) {
     if (t8_offset_sendsto (i, mpirank, offset_from, offset_to)) {

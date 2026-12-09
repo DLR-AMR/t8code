@@ -244,8 +244,8 @@ typedef struct t8_attribute_info
 typedef struct t8_cmesh_trees
 {
   sc_array_t *from_proc;                 /**< array of t8_part_tree, one for each process */
-  t8_procidx_t *tree_to_proc;            /**< for each tree its process */
-  t8_procidx_t *ghost_to_proc;           /**< for each ghost its process */
+  int *tree_to_proc;                     /**< for each tree the index of its part in from_proc (not an MPI rank) */
+  int *ghost_to_proc;                    /**< for each ghost the index of its part in from_proc (not an MPI rank) */
   sc_hash_t *ghost_globalid_to_local_id; /**< A hash table storing the map
                                                            global_id -> local_id for the ghost trees.
                                                            The local_id is the local ghost id starting at num_local_trees  */
