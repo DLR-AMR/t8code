@@ -20,7 +20,7 @@
 
 function( add_t8_tutorial )
     set( options "" )
-    set( oneValueArgs "NAME" )  
+    set( oneValueArgs "NAME" )
     set( multiValueArgs "SOURCES" )
     cmake_parse_arguments( ADD_T8_TUTORIAL "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN} )
 
@@ -34,7 +34,7 @@ function( add_t8_tutorial )
     add_executable( ${ADD_T8_TUTORIAL_NAME} ${ADD_T8_TUTORIAL_SOURCES} )
     target_link_libraries( ${ADD_T8_TUTORIAL_NAME} PRIVATE T8 SC::SC )
     target_include_directories( ${ADD_T8_TUTORIAL_NAME} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/.. )
-    
+
     set_target_properties(${ADD_T8_TUTORIAL_NAME} PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${TUTORIAL_BUILD_DIR}"
         LIBRARY_OUTPUT_DIRECTORY "${TUTORIAL_BUILD_DIR}"
@@ -50,7 +50,7 @@ endfunction()
 
 function( add_mesh_handle_tutorial )
     set( options "" )
-    set( oneValueArgs "NAME" )  
+    set( oneValueArgs "NAME" )
     set( multiValueArgs "SOURCES" )
     cmake_parse_arguments( ADD_MESH_TUTORIAL "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN} )
 
@@ -75,16 +75,18 @@ add_t8_tutorial( NAME t8_step7_interpolation            SOURCES general/t8_step7
 add_t8_tutorial( NAME t8_tutorial_build_cmesh           SOURCES general/t8_tutorial_build_cmesh.cxx general/t8_tutorial_build_cmesh_main.cxx)
 add_t8_tutorial( NAME t8_tutorial_search                SOURCES general/t8_tutorial_search.cxx general/t8_step3_adapt_forest.cxx )
 add_t8_tutorial( NAME t8_features_curved_meshes         SOURCES features/t8_features_curved_meshes.cxx)
-add_t8_tutorial( NAME t8_tutorial_build_scheme          SOURCES general/t8_tutorial_build_scheme.cxx)   
+add_t8_tutorial( NAME t8_tutorial_build_scheme          SOURCES general/t8_tutorial_build_scheme.cxx)
 copy_tutorial_file (features/t8_features_curved_meshes_generate_cmesh_hex.geo)
 copy_tutorial_file (features/t8_features_curved_meshes_generate_cmesh_quad.geo)
 copy_tutorial_file (features/t8_features_curved_meshes_generate_cmesh_tet.geo)
 copy_tutorial_file (features/t8_features_curved_meshes_generate_cmesh_tri.geo)
+copy_tutorial_file (features/t8_features_curved_meshes_generate_cmesh_hybrid_2d.geo)
 
 if( T8CODE_BUILD_MESH_HANDLE )
     add_mesh_handle_tutorial( NAME t8_mesh_step2_uniform_mesh SOURCES mesh_handle/t8_mesh_step2_uniform_mesh.cxx )
     add_mesh_handle_tutorial( NAME t8_mesh_step3_adapt_mesh SOURCES mesh_handle/t8_mesh_step3_adapt_mesh.cxx )
     add_mesh_handle_tutorial( NAME t8_mesh_step4_partition_balance_ghost SOURCES mesh_handle/t8_mesh_step4_partition_balance_ghost.cxx )
     add_mesh_handle_tutorial( NAME t8_mesh_step5_element_data SOURCES mesh_handle/t8_mesh_step5_element_data.cxx )
+    add_mesh_handle_tutorial( NAME t8_mesh_step7_interpolation SOURCES mesh_handle/t8_mesh_step7_interpolation.cxx )
     add_mesh_handle_tutorial( NAME t8_mesh_stepA_competences SOURCES mesh_handle/t8_mesh_stepA_competences.cxx )
 endif()

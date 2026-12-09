@@ -166,11 +166,12 @@ t8_geometry_linear::t8_geom_point_batch_inside_element (t8_forest_t forest, t8_l
      * point to.
      * The point is on this inner side if and only if the scalar product of
      * a point on the plane minus the point with the outer normal of the face
-     * is >= 0.
+     * is >= -tolerance.
      *
-     * In other words, let p be the point to check, n the outer normal and x a point
+     * In other words, let p be the point to check, n the outer unit normal and x a point
      * on the plane, then p is on the inner side if and only if
-     *  <x - p, n> >= 0
+     *  <x - p, n> >= -tolerance
+     * Since n has unit length, the tolerance is an absolute distance to the plane.
      */
 
     const int num_faces = scheme->element_get_num_faces (tree_class, element);
@@ -187,7 +188,7 @@ t8_geometry_linear::t8_geom_point_batch_inside_element (t8_forest_t forest, t8_l
       double point_on_face[3];
       t8_forest_element_coordinate (forest, ltreeid, element, afacecorner, point_on_face);
       for (int ipoint = 0; ipoint < num_points; ipoint++) {
-        const int is_inside_iface = t8_plane_point_inside (point_on_face, face_normal, &points[ipoint * 3]);
+        const int is_inside_iface = t8_plane_point_inside (point_on_face, face_normal, &points[ipoint * 3], tolerance);
         if (is_inside_iface == 0) {
           /* Point is on the outside of face iface. Update is_inside */
           is_inside[ipoint] = 0;
