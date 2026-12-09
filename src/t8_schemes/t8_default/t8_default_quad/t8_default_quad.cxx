@@ -426,7 +426,8 @@ t8_default_scheme_quad::element_transform_face (const t8_element_t *elem1, t8_el
     q = qin;
   }
 
-  p->level = q->level;
+  /* If sign is set, q is the output p, which does not hold the level yet. Thus take the level of the input. */
+  p->level = qin->level;
   /*
    * The faces of the root quadrant are enumerated like this:
    *

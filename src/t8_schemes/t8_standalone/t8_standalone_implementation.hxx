@@ -2066,6 +2066,8 @@ t8_standalone_scheme<T8_ECLASS_VERTEX>::element_transform_face ([[maybe_unused]]
                                                                 [[maybe_unused]] const int is_smaller_face) noexcept
 {
   T8_ASSERT (t8_standalone_scheme<T8_ECLASS_VERTEX>::element_is_valid (elem1));
+  element_copy (elem1, elem2);
+  T8_ASSERT (t8_standalone_scheme<T8_ECLASS_VERTEX>::element_is_valid (elem2));
   return;
 };
 

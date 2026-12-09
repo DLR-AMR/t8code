@@ -480,8 +480,6 @@ TEST_P (gtest_no_output_preparation_erased, boundary_faces_and_extrusion)
 /** Test through the scheme collection that element_transform_face writes every semantic field of its output for all
  * orientations, signs and values of is_smaller_face, and that it gives the same result in place. The eclasses vertex,
  * line, quad and triangle are the eclasses of faces; subelement schemes do not implement the face transformation.
- * Two cases are excluded because their producers do not write their whole output (known defects, not fixed here):
- * the standalone vertex and the default quad with sign 1.
  */
 TEST_P (gtest_no_output_preparation_erased, transform_face)
 {
@@ -490,22 +488,11 @@ TEST_P (gtest_no_output_preparation_erased, transform_face)
   if (!is_face_eclass || t8_eclass_scheme_is_subelement (scheme, eclass)) {
     GTEST_SKIP () << "No face transformation for this eclass scheme.";
   }
-  /* Known defects of two face transformations, which do not write their whole output. They are not fixed with the
-   * rest of the producers, see the description of this test. The affected cases are excluded:
-   * - The standalone vertex does not write its output at all.
-   * - The default quad takes the level of its output instead of the level of its input if sign is 1. */
-  const bool is_default_collection = std::get<0> (GetParam ()) == 0;
-  if (eclass == T8_ECLASS_VERTEX && !is_default_collection) {
-    GTEST_SKIP () << "The face transformation of the standalone vertex does not write its output.";
-  }
   const t8_test_element_ops ops = t8_test_make_erased_ops (scheme, eclass);
   const std::vector<t8_test_element_buffer> inputs = inputs_of (eclass);
   for (const t8_test_element_buffer &input : inputs) {
     for (int orientation = 0; orientation < t8_eclass_num_vertices[eclass]; ++orientation) {
       for (int sign = 0; sign < 2; ++sign) {
-        if (eclass == T8_ECLASS_QUAD && is_default_collection && sign == 1) {
-          continue;
-        }
         for (int is_smaller_face = 0; is_smaller_face < 2; ++is_smaller_face) {
           SCOPED_TRACE (std::string ("orientation ") + std::to_string (orientation) + ", sign " + std::to_string (sign)
                         + ", is_smaller_face " + std::to_string (is_smaller_face));
