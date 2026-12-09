@@ -721,21 +721,21 @@ struct t8_adaptor
       context.el_considered += derived ().refine_special (context, family, refine_value - 1);
       return;
     }
-    /* Execute the adapt action*/
-    switch (static_cast<t8_adapt_action> (refine_value)) {
-    case t8_adapt_action::refine:
-      context.el_considered += derived ().refine (context, family);
-      break;
-    case t8_adapt_action::coarsen:
-      context.el_considered += derived ().coarsen (context, family);
-      break;
-    case t8_adapt_action::keep:
+    /* Execute the adapt action. An if-chain with the most frequent action first measured slightly faster than a
+     * switch. */
+    if (refine_value == static_cast<int> (t8_adapt_action::keep)) {
       context.el_considered += derived ().keep (context, family);
-      break;
-    case t8_adapt_action::remove:
+    }
+    else if (refine_value == static_cast<int> (t8_adapt_action::refine)) {
+      context.el_considered += derived ().refine (context, family);
+    }
+    else if (refine_value == static_cast<int> (t8_adapt_action::coarsen)) {
+      context.el_considered += derived ().coarsen (context, family);
+    }
+    else if (refine_value == static_cast<int> (t8_adapt_action::remove)) {
       context.el_considered += derived ().remove (context, family);
-      break;
-    default:
+    }
+    else {
       SC_ABORTF ("The adapt callback returned the invalid value %i.", refine_value);
     }
   }
