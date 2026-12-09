@@ -312,11 +312,12 @@ t8_default_scheme_prism::element_get_face_neighbor_inside (const t8_element_t *e
   T8_ASSERT (0 <= face && face < T8_DPRISM_FACES);
   T8_ASSERT (neigh_face != NULL);
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (neigh));
 
   *neigh_face = t8_dprism_face_neighbour (p, face, n);
   /* return true if neigh is inside the root */
-  return t8_dprism_is_inside_root (n);
+  const int inside = t8_dprism_is_inside_root (n);
+  T8_ASSERT (!inside || element_is_valid (neigh));
+  return inside;
 }
 
 void
