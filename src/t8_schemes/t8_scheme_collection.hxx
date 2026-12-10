@@ -460,7 +460,7 @@ t8_is_element_visitor (std::index_sequence<TPairs...>)
   }
 }
 
-/** A visitor for \ref t8_scheme::visit: A callable that can be called with a `std::type_identity` of every typed
+/** A visitor for `t8_scheme::visit`. It is a callable that can be called with a `std::type_identity` of every typed
  * element of every pair of collection and eclass, and returns the same type for all of them.
  * \tparam TVisitor The type to check.
  */

@@ -21,8 +21,9 @@
 */
 
 /** \file t8_gtest_typed_elements.hxx
- * Helpers for the tests of \ref t8_typed_element: The list of all typed elements as a gtest type list, test names, test
- * levels, schemes and uniform elements, and a comparison of a typed element with a type-erased element.
+ * Helpers for the tests of \ref t8_typed_element. They provide the list of all typed elements as a gtest type list,
+ * test names, test levels, schemes and uniform elements, and a comparison of a typed element with a type-erased
+ * element.
  */
 
 #ifndef T8_GTEST_TYPED_ELEMENTS_HXX
@@ -58,7 +59,7 @@ struct t8_test_pairs_to_types<std::index_sequence<TPairs...>>
 /** All 24 typed elements (3 collections times 8 eclasses) as a gtest type list for typed tests. */
 using all_typed_elements = t8_test_pairs_to_types<std::make_index_sequence<t8_scheme_num_pairs>>::type;
 
-/** Name generator for typed tests over \ref all_typed_elements: The name of the collection and of the eclass. */
+/** Name generator for typed tests over \ref all_typed_elements. It gives the name of the collection and of the eclass. */
 struct t8_test_typed_element_names
 {
   /** Get the name of a type of the type list.
