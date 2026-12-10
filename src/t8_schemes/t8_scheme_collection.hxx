@@ -233,7 +233,6 @@ t8_eclass_has_face_eclass (const t8_eclass_t eclass, const t8_eclass_t face_ecla
  * p4est quads, even if the collection has standalone quads, and the eclass schemes of the standalone family write
  * standalone elements. A typed face element is converted from the native face element to the element of the
  * collection with \ref t8_convert_face_element.
- * \tparam TEclassScheme The eclass scheme of the element.
  * The member `type` of a specialization is the native face scheme.
  * \tparam TEclassScheme The eclass scheme of the element.
  * \tparam TFaceEclass The eclass of the face.
@@ -988,10 +987,12 @@ struct t8_typed_element
    *                           face of another tree if the eclass of its tree is smaller, or if the eclasses are equal
    *                           and its face number is smaller.
    * \return The face element with respect to the coordinate system of the other tree.
-   * \note Not implemented for the subelement schemes, which abort.
+   * \note Only for face elements, that is for eclasses of dimension 2 or less. Not implemented for the subelement
+   *       schemes, which abort.
    */
   [[nodiscard]] t8_typed_element
   transform_face (const int orientation, const int sign, const bool is_smaller_face) const
+    requires (t8_eclass_to_dimension[TEclass] <= 2)
   {
     t8_typed_element transformed = *this;
     eclass_scheme_type {}.element_transform_face (handle (), transformed.handle (), orientation, sign, is_smaller_face);
