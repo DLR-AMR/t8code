@@ -468,8 +468,9 @@ TYPED_TEST (gtest_eclass_scheme_properties, face_functions_accept_null_scheme)
     GTEST_SKIP () << "Vertices have no faces.";
   }
   else {
-    /* The face element is stored in a raw buffer. Every face element type is at most as large as the largest
-     * element type, which is at most 24 bytes. */
+    /* The face element is stored in a raw buffer of 24 bytes, the size of the largest element type. The type of the
+     * face element depends on the collection, so this test only checks that the element of this eclass scheme fits;
+     * the face elements are written by schemes of the same families, whose element types are not larger. */
     constexpr size_t buffer_size = 24;
     static_assert (sizeof (element_type) <= buffer_size);
     const TypeParam scheme {};
