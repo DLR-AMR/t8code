@@ -368,6 +368,17 @@ struct t8_face_neighbor_result
   bool is_inside;    /**< True if the neighbor lies inside the root tree. */
 };
 
+/** The result of the extrusion of a face: the element of the root tree that has the face as a face, and the number of
+ * that face of the element.
+ * \tparam TElement The type of the element.
+ */
+template <typename TElement>
+struct t8_extrude_result
+{
+  TElement element; /**< The element that has the face as a face and lies in the root tree. */
+  int face;         /**< The number of the face of \a element that coincides with the extruded face. */
+};
+
 /** One element of the eclass \a TEclass in the scheme collection \a TScheme, as a value. Its only data member is the
  * element of the eclass scheme t8_eclass_scheme_of<TScheme, TEclass>. Size, alignment and bytes are therefore those of
  * the element of the eclass scheme, and arrays of it have the stride of the elements of the eclass. It is an
@@ -894,6 +905,96 @@ struct t8_typed_element
     result.is_inside = eclass_scheme_type {}.element_get_face_neighbor_inside (handle (), result.neighbor.handle (),
                                                                                face, &result.neighbor_face);
     return result;
+  }
+
+  /** Construct the boundary face of the element at a face as a typed element of the face eclass. The eclass scheme
+   * writes the face in its native face element, which is converted to the element of the collection, see
+   * \ref t8_convert_face_element. The face eclass has to occur among the faces of the eclass of the element: a
+   * prism has quad and triangle faces. Use \ref visit_boundary_face if the face eclass is only known at run time.
+   * \tparam TFaceEclass The eclass of the face, the eclass of face number \a face.
+   * \param [in] face A face of the element.
+   * \return The boundary face of the element at \a face.
+   */
+  template <t8_eclass_t TFaceEclass>
+    requires (t8_eclass_has_face_eclass (TEclass, TFaceEclass))
+  [[nodiscard]] t8_typed_element<TScheme, TFaceEclass>
+  get_boundary_face (const int face) const
+  {
+    using native_scheme = t8_native_face_scheme_t<eclass_scheme_type, TFaceEclass>;
+    T8_ASSERT (0 <= face && face < t8_eclass_num_faces[TEclass]);
+    T8_ASSERT (t8_eclass_face_types[TEclass][face] == TFaceEclass);
+    typename native_scheme::element_type native_face = native_scheme::root ();
+    eclass_scheme_type {}.element_get_boundary_face (handle (), face, t8_element_handle (&native_face), nullptr);
+    const t8_typed_element<TScheme, TFaceEclass> boundary {
+      t8_convert_face_element<t8_eclass_scheme_of<TScheme, TFaceEclass>> (native_face)
+    };
+    T8_ASSERT (boundary.is_valid ());
+    return boundary;
+  }
+
+  /** Construct the boundary face of the element at a face and pass it to a function. The function is called with a
+   * typed element of the eclass of the face, which is known at run time only: a quad or a triangle for a prism and a
+   * pyramid, the one face eclass for all other eclasses. It has to return the same type for all of them.
+   * \tparam TFunc The type of the function.
+   * \param [in] face A face of the element.
+   * \param [in] func A function that takes the boundary face as typed element.
+   * \return The result of \a func.
+   */
+  template <typename TFunc>
+    requires (TEclass != T8_ECLASS_VERTEX)
+  decltype (auto)
+  visit_boundary_face (const int face, TFunc &&func) const
+  {
+    T8_ASSERT (0 <= face && face < t8_eclass_num_faces[TEclass]);
+    if constexpr (TEclass == T8_ECLASS_PRISM || TEclass == T8_ECLASS_PYRAMID) {
+      if (t8_eclass_face_types[TEclass][face] == T8_ECLASS_QUAD) {
+        return func (get_boundary_face<T8_ECLASS_QUAD> (face));
+      }
+      return func (get_boundary_face<T8_ECLASS_TRIANGLE> (face));
+    }
+    else {
+      return func (get_boundary_face<static_cast<t8_eclass_t> (t8_eclass_face_types[TEclass][0])> (face));
+    }
+  }
+
+  /** Given a boundary face inside a face of the root tree, construct the element of the root tree that has the face as
+   * a face. The face is converted to the native face element of the eclass scheme.
+   * \tparam TFaceEclass The eclass of the face.
+   * \param [in] face A face element.
+   * \param [in] root_face The number of the face of the root tree in which \a face lies.
+   * \return The element and its face that coincides with \a face.
+   */
+  template <t8_eclass_t TFaceEclass>
+    requires (t8_eclass_has_face_eclass (TEclass, TFaceEclass))
+  [[nodiscard]] static t8_extrude_result<t8_typed_element>
+  extrude_face (const t8_typed_element<TScheme, TFaceEclass> &face, const int root_face)
+  {
+    using native_scheme = t8_native_face_scheme_t<eclass_scheme_type, TFaceEclass>;
+    T8_ASSERT (0 <= root_face && root_face < t8_eclass_num_faces[TEclass]);
+    const typename native_scheme::element_type native_face = t8_convert_face_element<native_scheme> (face.value);
+    t8_extrude_result<t8_typed_element> result { root (), -1 };
+    result.face = eclass_scheme_type {}.element_extrude_face (t8_element_handle (&native_face),
+                                                              result.element.handle (), root_face, nullptr);
+    T8_ASSERT (result.element.is_valid ());
+    return result;
+  }
+
+  /** Transform a face element into the coordinate system of the neighbor tree. The element is a face element.
+   * The result starts as a copy of the element.
+   * \param [in] orientation The orientation of the tree-tree connection, see t8_cmesh_set_join.
+   * \param [in] sign Either 0 (both faces have opposite orientation) or 1 (both faces have the same orientation).
+   * \param [in] is_smaller_face True if the element belongs to the smaller face. A face of a tree is smaller than a
+   *                           face of another tree if the eclass of its tree is smaller, or if the eclasses are equal
+   *                           and its face number is smaller.
+   * \return The face element with respect to the coordinate system of the other tree.
+   * \note Not implemented for the subelement schemes, which abort.
+   */
+  [[nodiscard]] t8_typed_element
+  transform_face (const int orientation, const int sign, const bool is_smaller_face) const
+  {
+    t8_typed_element transformed = *this;
+    eclass_scheme_type {}.element_transform_face (handle (), transformed.handle (), orientation, sign, is_smaller_face);
+    return transformed;
   }
 
   /** The number of elements that the batch MPI functions pass to the eclass scheme at once. */
