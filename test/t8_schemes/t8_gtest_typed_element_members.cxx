@@ -301,7 +301,7 @@ TYPED_TEST (gtest_typed_element_members, face_producers_match_the_scheme)
     for (const typed_element &element : this->elements) {
       const int element_level = element.get_level ();
       for (int face = 0; face < element.get_num_faces (); ++face) {
-        /* The descendants at the face are compared at the level of the element. */
+        /* The descendants at the face are compared at the level of the element and at the next level. */
         for (int descendant_level = element_level; descendant_level <= element_level + 1; ++descendant_level) {
           /* The outputs of the type-erased functions are prepared with the root: The default pyramid does not write
            * every field of its output in the descendant-face functions (the assertion on the output aborts in Debug
