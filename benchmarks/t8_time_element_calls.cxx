@@ -756,6 +756,7 @@ main (int argc, char **argv)
   sc_init (sc_MPI_COMM_WORLD, 1, 1, NULL, SC_LP_ESSENTIAL);
   t8_init (SC_LP_ESSENTIAL);
 
+  const int lowest_case_level = 5; /* The lowest level of a case without a level delta: the hexes. */
   int level_delta = 0;
   int repetitions = 11;
   int help = 0;
@@ -771,7 +772,8 @@ main (int argc, char **argv)
   if (help) {
     sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, options, NULL);
   }
-  else if (parsed < 0 || repetitions < 1) {
+  else if (parsed < 0 || repetitions < 1 || level_delta + lowest_case_level < 1) {
+    /* A level below 1 has no parent of its elements, which the benchmark needs. */
     sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, options, NULL);
     return_value = 2;
   }
