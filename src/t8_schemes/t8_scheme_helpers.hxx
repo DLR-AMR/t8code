@@ -118,7 +118,8 @@ template <T8ElementValue T>
 t8_element_load (const t8_element_t *element) noexcept
 {
   T value;
-  std::memcpy (&value, element, sizeof (T));
+  /* The cast to void * is for -Wclass-memaccess: T is trivially copyable, but may have default member initializers. */
+  std::memcpy (static_cast<void *> (&value), element, sizeof (T));
   return value;
 }
 
@@ -132,7 +133,7 @@ template <T8ElementValue T>
 inline void
 t8_element_store (t8_element_t *element, const T &value) noexcept
 {
-  std::memcpy (element, &value, sizeof (T));
+  std::memcpy (element, static_cast<const void *> (&value), sizeof (T));
 }
 
 /** Detect whether \a T can be constructed by value-initialization with braces, \a T {}.
