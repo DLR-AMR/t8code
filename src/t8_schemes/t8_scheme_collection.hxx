@@ -439,4 +439,32 @@ t8_typed_elements_are_plain_values (std::index_sequence<TPairs...>)
 static_assert (t8_typed_elements_are_plain_values (std::make_index_sequence<t8_scheme_num_pairs> {}),
                "Every t8_typed_element must be a trivially copyable aggregate with the size of its element.");
 
+/** Check whether a visitor can be called with every typed element of the pairs, and with the same result type.
+ * \tparam TVisitor The visitor type.
+ * \tparam TPairs The numbers of the pairs.
+ * \return True if \a TVisitor is invocable with `std::type_identity<t8_scheme_pair_typed_element<TPair>>` for all pairs
+ *         and the result types agree.
+ */
+template <typename TVisitor, std::size_t... TPairs>
+consteval bool
+t8_is_element_visitor (std::index_sequence<TPairs...>)
+{
+  if constexpr ((std::is_invocable_v<TVisitor &, std::type_identity<t8_scheme_pair_typed_element<TPairs>>> && ...)) {
+    using first_result = std::invoke_result_t<TVisitor &, std::type_identity<t8_scheme_pair_typed_element<0>>>;
+    return (std::is_same_v<first_result,
+                           std::invoke_result_t<TVisitor &, std::type_identity<t8_scheme_pair_typed_element<TPairs>>>>
+            && ...);
+  }
+  else {
+    return false;
+  }
+}
+
+/** A visitor for \ref t8_scheme::visit: A callable that can be called with a `std::type_identity` of every typed
+ * element of every pair of collection and eclass, and returns the same type for all of them.
+ * \tparam TVisitor The type to check.
+ */
+template <typename TVisitor>
+concept T8ElementVisitor = t8_is_element_visitor<TVisitor> (std::make_index_sequence<t8_scheme_num_pairs> {});
+
 #endif /* !T8_SCHEME_COLLECTION_HXX */

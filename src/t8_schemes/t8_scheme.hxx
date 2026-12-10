@@ -225,6 +225,33 @@ struct t8_scheme
     return pool;
   }
 
+  /** Call a visitor with the typed element of one pair of collection and eclass. This is one entry of the table built
+   * by make_visit_table.
+   * \tparam TPair    The number of the pair, see \ref t8_scheme_pair_typed_element.
+   * \tparam TVisitor The type of the visitor.
+   * \param [in,out] func The visitor.
+   * \return The result of the visitor.
+   */
+  template <std::size_t TPair, typename TVisitor>
+  static decltype (auto)
+  visit_entry (TVisitor &func)
+  {
+    return func (std::type_identity<t8_scheme_pair_typed_element<TPair>> {});
+  }
+
+  /** Build a table with one visit_entry function pointer per pair of collection and eclass.
+   * \tparam TVisitor The type of the visitor.
+   * \tparam TPairs   The numbers of all pairs.
+   * \return The table of function pointers, indexed by collection index times the number of eclasses plus eclass.
+   */
+  template <typename TVisitor, std::size_t... TPairs>
+  static constexpr auto
+  make_visit_table (std::index_sequence<TPairs...>)
+  {
+    using result_type = decltype (visit_entry<0, TVisitor> (std::declval<TVisitor &> ()));
+    return std::array<result_type (*) (TVisitor &), sizeof...(TPairs)> { &visit_entry<TPairs, TVisitor>... };
+  }
+
   /** Call \a TFunc on the alternative \a TIndex of an eclass scheme variant.
    * This is one entry of the dispatch table built by make_dispatch_table.
    * \tparam TIndex   The index of the variant alternative.
@@ -338,6 +365,31 @@ struct t8_scheme
                     "The scheme has no collection index. Create it with t8_scheme_new<TScheme> () (the standard "
                     "constructors and t8_scheme_builder set none until Phase 3).\n");
     return collection_index;
+  }
+
+  /** Call \a func with the typed element of the collection of this scheme and an eclass: \a func is called with a
+   * `std::type_identity<t8_typed_element<TScheme, TEclass>>`, where TScheme is the collection of this scheme and
+   * TEclass is \a tree_class. The call costs one indirect call through a table with one entry for every pair of
+   * collection and eclass. \a func is instantiated once for every pair, it may capture, and it must return the same
+   * type for all pairs.
+   * \note Aborts if the scheme has no collection index, see \ref get_collection_index. Only schemes of
+   *       \ref t8_scheme_new can be visited until the standard constructors are switched to it.
+   * \tparam TFunc A visitor, see \ref T8ElementVisitor.
+   * \param [in] tree_class The eclass of the typed element.
+   * \param [in,out] func   The visitor.
+   * \return The result of \a func.
+   */
+  template <typename TFunc>
+    requires T8ElementVisitor<std::remove_reference_t<TFunc>>
+  inline decltype (auto)
+  visit (const t8_eclass_t tree_class, TFunc &&func) const
+  {
+    using visitor_type = std::remove_reference_t<TFunc>;
+    static constexpr auto visit_table
+      = make_visit_table<visitor_type> (std::make_index_sequence<t8_scheme_num_pairs> {});
+    T8_ASSERT (T8_ECLASS_ZERO <= tree_class && tree_class < T8_ECLASS_COUNT);
+    return visit_table[get_collection_index () * static_cast<std::size_t> (T8_ECLASS_COUNT)
+                       + static_cast<std::size_t> (tree_class)](func);
   }
 
   /** Get the number of eclass schemes inside the scheme.
