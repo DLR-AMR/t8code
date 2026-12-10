@@ -99,13 +99,17 @@ struct benchmark_case
 
 /** The variants of the sweeps. */
 enum variant {
-  V0_ERASED, /**< The type-erased functions of the scheme: one dispatch on the variant per call. */
-  V2_TREE,   /**< One visit for the whole tree, typed members inside. */
+  V0_ERASED,  /**< The type-erased functions of the scheme: one dispatch on the variant per call. */
+  V1_CALL,    /**< One visit per call, which forwards the handles to the eclass scheme. */
+  V2_TREE,    /**< One visit for the whole tree, typed members inside. */
+  V3_ELEMENT, /**< One visit per leaf, typed members inside. */
+  V4_ADAPTER, /**< One visit per call, which loads the inputs into typed elements and stores the outputs. */
   NUM_VARIANTS
 };
 
 /** The names of the variants, for the table. */
-static const char *const variant_names[NUM_VARIANTS] = { "V0 erased", "V2 per tree" };
+static const char *const variant_names[NUM_VARIANTS]
+  = { "V0 erased", "V1 visit/call", "V2 visit/tree", "V3 visit/leaf", "V4 load+store" };
 
 /** Create the scheme of a collection by t8_scheme_new.
  * \param [in] collection The index of the collection.
@@ -188,6 +192,186 @@ struct erased_calls
   get_nca (const t8_element_t *a, const t8_element_t *b, t8_element_t *nca) const
   {
     scheme->element_get_nca (eclass, a, b, nca);
+  }
+};
+
+/** The calls of the sweep through one visit per call, which forwards the type-erased elements to the eclass scheme of
+ * the visited typed element without copies (V1). The results are converted to one type, since a visitor has to return
+ * the same type for all pairs. */
+struct visit_forward_calls
+{
+  const t8_scheme *scheme; /**< The scheme, created by t8_scheme_new. */
+  t8_eclass_t eclass;      /**< The eclass of the elements. */
+
+  /** \return The level of \a element. \param [in] element The element. */
+  int
+  get_level (const t8_element_t *element) const
+  {
+    return scheme->visit (eclass, [element] (auto type) {
+      using eclass_scheme = typename decltype (type)::type::eclass_scheme_type;
+      return static_cast<int> (eclass_scheme {}.element_get_level (element));
+    });
+  }
+
+  /** \return The child id of \a element. \param [in] element The element. */
+  int
+  get_child_id (const t8_element_t *element) const
+  {
+    return scheme->visit (eclass, [element] (auto type) {
+      using eclass_scheme = typename decltype (type)::type::eclass_scheme_type;
+      return static_cast<int> (eclass_scheme {}.element_get_child_id (element));
+    });
+  }
+
+  /** Write the parent of \a element into \a parent.
+   * \param [in] element The element.
+   * \param [out] parent The parent.
+   */
+  void
+  get_parent (const t8_element_t *element, t8_element_t *parent) const
+  {
+    scheme->visit (eclass, [element, parent] (auto type) {
+      using eclass_scheme = typename decltype (type)::type::eclass_scheme_type;
+      eclass_scheme {}.element_get_parent (element, parent);
+    });
+  }
+
+  /** Write a child of \a element into \a child.
+   * \param [in] element The element.
+   * \param [in] child_id The child id.
+   * \param [out] child The child.
+   */
+  void
+  get_child (const t8_element_t *element, const int child_id, t8_element_t *child) const
+  {
+    scheme->visit (eclass, [element, child_id, child] (auto type) {
+      using eclass_scheme = typename decltype (type)::type::eclass_scheme_type;
+      eclass_scheme {}.element_get_child (element, child_id, child);
+    });
+  }
+
+  /** \return True if the elements are equal. \param [in] a The first element. \param [in] b The second element. */
+  bool
+  is_equal (const t8_element_t *a, const t8_element_t *b) const
+  {
+    return scheme->visit (eclass, [a, b] (auto type) {
+      using eclass_scheme = typename decltype (type)::type::eclass_scheme_type;
+      return static_cast<bool> (eclass_scheme {}.element_is_equal (a, b));
+    });
+  }
+
+  /** \return The linear id of \a element at \a level. \param [in] element The element. \param [in] level The level. */
+  t8_linearidx_t
+  get_linear_id (const t8_element_t *element, const int level) const
+  {
+    return scheme->visit (eclass, [element, level] (auto type) {
+      using eclass_scheme = typename decltype (type)::type::eclass_scheme_type;
+      return static_cast<t8_linearidx_t> (eclass_scheme {}.element_get_linear_id (element, level));
+    });
+  }
+
+  /** Write the nearest common ancestor of two elements into \a nca.
+   * \param [in] a The first element.
+   * \param [in] b The second element.
+   * \param [out] nca The nearest common ancestor.
+   */
+  void
+  get_nca (const t8_element_t *a, const t8_element_t *b, t8_element_t *nca) const
+  {
+    scheme->visit (eclass, [a, b, nca] (auto type) {
+      using eclass_scheme = typename decltype (type)::type::eclass_scheme_type;
+      eclass_scheme {}.element_get_nca (a, b, nca);
+    });
+  }
+};
+
+/** The calls of the sweep through one visit per call, which loads the inputs into typed elements, calls the typed member
+ * and stores the output back into the type-erased element (V4). This is an adapter between the type-erased and the
+ * typed interface. */
+struct visit_adapter_calls
+{
+  const t8_scheme *scheme; /**< The scheme, created by t8_scheme_new. */
+  t8_eclass_t eclass;      /**< The eclass of the elements. */
+
+  /** \return The level of \a element. \param [in] element The element. */
+  int
+  get_level (const t8_element_t *element) const
+  {
+    return scheme->visit (eclass, [element] (auto type) {
+      using typed_element = typename decltype (type)::type;
+      return static_cast<int> (t8_element_load<typed_element> (element).get_level ());
+    });
+  }
+
+  /** \return The child id of \a element. \param [in] element The element. */
+  int
+  get_child_id (const t8_element_t *element) const
+  {
+    return scheme->visit (eclass, [element] (auto type) {
+      using typed_element = typename decltype (type)::type;
+      return static_cast<int> (t8_element_load<typed_element> (element).get_child_id ());
+    });
+  }
+
+  /** Write the parent of \a element into \a parent.
+   * \param [in] element The element.
+   * \param [out] parent The parent.
+   */
+  void
+  get_parent (const t8_element_t *element, t8_element_t *parent) const
+  {
+    scheme->visit (eclass, [element, parent] (auto type) {
+      using typed_element = typename decltype (type)::type;
+      t8_element_store (parent, t8_element_load<typed_element> (element).get_parent ());
+    });
+  }
+
+  /** Write a child of \a element into \a child.
+   * \param [in] element The element.
+   * \param [in] child_id The child id.
+   * \param [out] child The child.
+   */
+  void
+  get_child (const t8_element_t *element, const int child_id, t8_element_t *child) const
+  {
+    scheme->visit (eclass, [element, child_id, child] (auto type) {
+      using typed_element = typename decltype (type)::type;
+      t8_element_store (child, t8_element_load<typed_element> (element).get_child (child_id));
+    });
+  }
+
+  /** \return True if the elements are equal. \param [in] a The first element. \param [in] b The second element. */
+  bool
+  is_equal (const t8_element_t *a, const t8_element_t *b) const
+  {
+    return scheme->visit (eclass, [a, b] (auto type) {
+      using typed_element = typename decltype (type)::type;
+      return static_cast<bool> (t8_element_load<typed_element> (a).is_equal (t8_element_load<typed_element> (b)));
+    });
+  }
+
+  /** \return The linear id of \a element at \a level. \param [in] element The element. \param [in] level The level. */
+  t8_linearidx_t
+  get_linear_id (const t8_element_t *element, const int level) const
+  {
+    return scheme->visit (eclass, [element, level] (auto type) {
+      using typed_element = typename decltype (type)::type;
+      return static_cast<t8_linearidx_t> (t8_element_load<typed_element> (element).get_linear_id (level));
+    });
+  }
+
+  /** Write the nearest common ancestor of two elements into \a nca.
+   * \param [in] a The first element.
+   * \param [in] b The second element.
+   * \param [out] nca The nearest common ancestor.
+   */
+  void
+  get_nca (const t8_element_t *a, const t8_element_t *b, t8_element_t *nca) const
+  {
+    scheme->visit (eclass, [a, b, nca] (auto type) {
+      using typed_element = typename decltype (type)::type;
+      t8_element_store (nca, t8_element_load<typed_element> (a).get_nca (t8_element_load<typed_element> (b)));
+    });
   }
 };
 
@@ -285,6 +469,30 @@ sweep_visit_per_tree (const t8_scheme *scheme, const t8_eclass_t eclass, const v
   });
 }
 
+/** Sweep over the leaves with one visit of the scheme for every leaf and the typed members inside (V3).
+ * \param [in] scheme The scheme.
+ * \param [in] eclass The eclass of the leaves.
+ * \param [in] leaves The leaves, an array of the typed element of the eclass of the scheme.
+ * \param [in] num_leaves The number of leaves.
+ * \param [in] mask The number of children of the parent minus one.
+ * \return The checksum of the results.
+ */
+static std::uint64_t
+sweep_visit_per_leaf (const t8_scheme *scheme, const t8_eclass_t eclass, const void *leaves,
+                      const std::size_t num_leaves, const int mask)
+{
+  std::uint64_t checksum = 0;
+  for (std::size_t ileaf = 0; ileaf < num_leaves; ++ileaf) {
+    const std::size_t inext = ileaf + 1 == num_leaves ? 0 : ileaf + 1;
+    checksum = scheme->visit (eclass, [&] (auto type) -> std::uint64_t {
+      using typed_element = typename decltype (type)::type;
+      const typed_element *typed_leaves = static_cast<const typed_element *> (leaves);
+      return typed_leaf_checksum (typed_leaves[ileaf], typed_leaves[inext], mask, checksum);
+    });
+  }
+  return checksum;
+}
+
 /** The results of a case: the best time per leaf and the checksum of every variant. */
 struct case_result
 {
@@ -339,23 +547,27 @@ run_case (const t8_scheme *scheme, const int level, const int repetitions, case_
   }
   const int mask = leaves[0].get_parent ().get_num_children () - 1;
   const erased_calls erased { scheme, eclass };
+  const visit_forward_calls forwarded { scheme, eclass };
+  const visit_adapter_calls adapted { scheme, eclass };
   const TElement *volatile leaves_pointer = leaves.data ();
 
   result.num_leaves = num_leaves;
   result.best_ns_per_leaf.fill (1e300);
+  auto measure = [&] (const variant ivariant, auto &&sweep) {
+    std::uint64_t checksum = 0;
+    const double ns = time_ns_per_leaf (sweep, num_leaves, checksum);
+    result.best_ns_per_leaf[ivariant] = std::min (result.best_ns_per_leaf[ivariant], ns);
+    result.checksum[ivariant] = checksum;
+  };
   for (int irepetition = 0; irepetition < repetitions; ++irepetition) {
     /* The variants are interleaved, so that a drift of the machine hits all of them. */
-    std::uint64_t checksum = 0;
-    double ns = time_ns_per_leaf (
-      [&] { return sweep_calls<TElement> (erased, leaves_pointer, num_leaves, opaque (mask)); }, num_leaves, checksum);
-    result.best_ns_per_leaf[V0_ERASED] = std::min (result.best_ns_per_leaf[V0_ERASED], ns);
-    result.checksum[V0_ERASED] = checksum;
-
-    ns = time_ns_per_leaf (
-      [&] { return sweep_visit_per_tree (scheme, opaque (eclass), leaves_pointer, num_leaves, opaque (mask)); },
-      num_leaves, checksum);
-    result.best_ns_per_leaf[V2_TREE] = std::min (result.best_ns_per_leaf[V2_TREE], ns);
-    result.checksum[V2_TREE] = checksum;
+    measure (V0_ERASED, [&] { return sweep_calls<TElement> (erased, leaves_pointer, num_leaves, opaque (mask)); });
+    measure (V1_CALL, [&] { return sweep_calls<TElement> (forwarded, leaves_pointer, num_leaves, opaque (mask)); });
+    measure (V2_TREE,
+             [&] { return sweep_visit_per_tree (scheme, opaque (eclass), leaves_pointer, num_leaves, opaque (mask)); });
+    measure (V3_ELEMENT,
+             [&] { return sweep_visit_per_leaf (scheme, opaque (eclass), leaves_pointer, num_leaves, opaque (mask)); });
+    measure (V4_ADAPTER, [&] { return sweep_calls<TElement> (adapted, leaves_pointer, num_leaves, opaque (mask)); });
   }
 }
 
