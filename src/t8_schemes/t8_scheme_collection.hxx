@@ -34,6 +34,7 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <span>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -207,5 +208,235 @@ t8_tuple_types_are_unique (std::type_identity<std::tuple<TTypes...>>)
 
 static_assert (t8_tuple_types_are_unique (std::type_identity<t8_scheme_collections> {}),
                "Every scheme collection may be listed only once in t8_scheme_collections.");
+
+/** One element of the eclass \a TEclass in the scheme collection \a TScheme, as a value. Its only data member is the
+ * element of the eclass scheme t8_eclass_scheme_of<TScheme, TEclass>. Size, alignment and bytes are therefore those of
+ * the element of the eclass scheme, and arrays of it have the stride of the elements of the eclass. It is an
+ * aggregate and trivially copyable: a byte copy is an element. The member functions call the eclass scheme directly,
+ * without dispatch.
+ * A result that is an element starts from \ref root (), so that every semantic field of it is set, and the eclass scheme
+ * overwrites the fields that it computes.
+ * \tparam TScheme The scheme collection.
+ * \tparam TEclass The eclass of the element.
+ */
+template <T8SchemeCollection TScheme, t8_eclass_t TEclass>
+struct t8_typed_element
+{
+  using scheme_type = TScheme;                                      /**< The collection. */
+  using eclass_scheme_type = t8_eclass_scheme_of<TScheme, TEclass>; /**< The eclass scheme. */
+  using value_type = typename eclass_scheme_type::element_type;     /**< The stored element. */
+
+  static constexpr t8_eclass_t eclass = TEclass;                        /**< The eclass of the element. */
+  static constexpr int max_level = eclass_scheme_type::get_maxlevel (); /**< Maximum level. */
+  static constexpr int max_num_children
+    = eclass_scheme_type::get_max_num_children (); /**< Maximum number of children. */
+
+  value_type value; /**< The element. It is public, so that the type stays an aggregate. */
+
+  /** The root element, with every semantic field set.
+   * \return The root element of the eclass scheme.
+   */
+  [[nodiscard]] static constexpr t8_typed_element
+  root () noexcept
+  {
+    return t8_typed_element { eclass_scheme_type::root () };
+  }
+
+  /** Get the element as a type-erased element, for the type-erased functions of \ref t8_scheme and the C interface.
+   * \return The address of the element.
+   */
+  [[nodiscard]] t8_element_t *
+  handle () noexcept
+  {
+    return t8_element_handle (&value);
+  }
+
+  /** Get the element as a const type-erased element, for the type-erased functions of \ref t8_scheme and the C
+   * interface.
+   * \return The address of the element.
+   */
+  [[nodiscard]] const t8_element_t *
+  handle () const noexcept
+  {
+    return t8_element_handle (&value);
+  }
+
+  /** Get the refinement level of the element.
+   * \return The level, 0 for the root.
+   */
+  [[nodiscard]] int
+  get_level () const
+  {
+    return eclass_scheme_type {}.element_get_level (handle ());
+  }
+
+  /** Get the child id of the element, that is its position among the children of its parent.
+   * \return The child id.
+   */
+  [[nodiscard]] int
+  get_child_id () const
+  {
+    return eclass_scheme_type {}.element_get_child_id (handle ());
+  }
+
+  /** Get the number of children of the element if it is refined. Extra arguments, such as the subelement type, exist
+   * only for eclass schemes that accept them.
+   * \tparam TArgs The types of the extra arguments.
+   * \param [in] args The extra arguments.
+   * \return The number of children.
+   */
+  template <typename... TArgs>
+    requires requires (const eclass_scheme_type &scheme, const t8_element_t *element, TArgs... args) {
+      scheme.element_get_num_children (element, args...);
+    }
+  [[nodiscard]] int
+  get_num_children (TArgs... args) const
+  {
+    return eclass_scheme_type {}.element_get_num_children (handle (), args...);
+  }
+
+  /** Get the linear id of the element at a level.
+   * \param [in] level A level, at most the level of the element.
+   * \return The linear id of the ancestor of the element at \a level (the element itself if \a level is its level).
+   */
+  [[nodiscard]] t8_linearidx_t
+  get_linear_id (const int level) const
+  {
+    return eclass_scheme_type {}.element_get_linear_id (handle (), level);
+  }
+
+  /** Construct the element with a given linear id at a given level.
+   * \param [in] level The level of the element.
+   * \param [in] id The linear id, 0 <= \a id < the number of elements of \a level.
+   * \return The element.
+   */
+  [[nodiscard]] static t8_typed_element
+  from_linear_id (const int level, const t8_linearidx_t id)
+  {
+    t8_typed_element element = root ();
+    eclass_scheme_type {}.element_set_linear_id (element.handle (), level, id);
+    return element;
+  }
+
+  /** Check whether two elements are equal.
+   * \param [in] other The other element.
+   * \return True if the elements are equal.
+   */
+  [[nodiscard]] bool
+  is_equal (const t8_typed_element &other) const
+  {
+    return eclass_scheme_type {}.element_is_equal (handle (), other.handle ());
+  }
+
+  /** Get the parent of the element.
+   * \return The parent. The element must not be the root.
+   */
+  [[nodiscard]] t8_typed_element
+  get_parent () const
+  {
+    t8_typed_element parent = root ();
+    eclass_scheme_type {}.element_get_parent (handle (), parent.handle ());
+    return parent;
+  }
+
+  /** Get a child of the element.
+   * \param [in] child_id The id of the child, 0 <= \a child_id < number of children.
+   * \return The child.
+   */
+  [[nodiscard]] t8_typed_element
+  get_child (const int child_id) const
+  {
+    t8_typed_element child = root ();
+    eclass_scheme_type {}.element_get_child (handle (), child_id, child.handle ());
+    return child;
+  }
+
+  /** Write all children of the element into a span. The span may contain this element: it is copied before the span is
+   * written, as with the type-erased function. Extra arguments, such as the subelement type, exist only for eclass
+   * schemes that accept them.
+   * \tparam TArgs The types of the extra arguments.
+   * \param [out] children A span with room for exactly the children. On output all children, in order.
+   * \param [in] args The extra arguments.
+   */
+  template <typename... TArgs>
+    requires requires (const eclass_scheme_type &scheme, const t8_element_t *element, t8_element_t **children,
+                       TArgs... args) { scheme.element_get_children (element, 1, children, args...); }
+  void
+  get_children (const std::span<t8_typed_element> children, TArgs... args) const
+  {
+    T8_ASSERT (children.size () == static_cast<std::size_t> (get_num_children (args...)));
+    T8_ASSERT (children.size () <= static_cast<std::size_t> (max_num_children));
+    const t8_typed_element self = *this;
+    std::array<t8_element_t *, max_num_children> pointers;
+    for (std::size_t ichild = 0; ichild < children.size (); ++ichild) {
+      children[ichild] = root ();
+      pointers[ichild] = children[ichild].handle ();
+    }
+    eclass_scheme_type {}.element_get_children (self.handle (), static_cast<int> (children.size ()), pointers.data (),
+                                                args...);
+  }
+
+  /** Check whether elements form a family: the children of one parent, in the order of the children.
+   * \param [in] family The elements. Their number must be the number of children of the parent, and at most
+   *                    \ref max_num_children.
+   * \return True if the elements form a family.
+   */
+  [[nodiscard]] static bool
+  are_family (const std::span<const t8_typed_element> family)
+  {
+    T8_ASSERT (family.size () <= static_cast<std::size_t> (max_num_children));
+    std::array<const t8_element_t *, max_num_children> pointers {};
+    for (std::size_t ielement = 0; ielement < family.size (); ++ielement) {
+      pointers[ielement] = family[ielement].handle ();
+    }
+    return eclass_scheme_type {}.elements_are_family (pointers.data ());
+  }
+
+  /** Get the nearest common ancestor of this element and another element: the element of highest level that has both as
+   * descendants.
+   * \param [in] other The other element.
+   * \return The nearest common ancestor.
+   */
+  [[nodiscard]] t8_typed_element
+  get_nca (const t8_typed_element &other) const
+  {
+    t8_typed_element nca = root ();
+    eclass_scheme_type {}.element_get_nca (handle (), other.handle (), nca.handle ());
+    return nca;
+  }
+};
+
+/** The number of pairs (collection, eclass) that t8code is compiled for. */
+inline constexpr std::size_t t8_scheme_num_pairs
+  = t8_scheme_num_collections * static_cast<std::size_t> (T8_ECLASS_COUNT);
+
+/** The typed element of the pair number \a TPair: pairs are ordered by collection index, then by eclass.
+ * \tparam TPair The number of the pair, 0 <= \a TPair < \ref t8_scheme_num_pairs.
+ */
+template <std::size_t TPair>
+using t8_scheme_pair_typed_element
+  = t8_typed_element<std::tuple_element_t<TPair / static_cast<std::size_t> (T8_ECLASS_COUNT), t8_scheme_collections>,
+                     static_cast<t8_eclass_t> (TPair % static_cast<std::size_t> (T8_ECLASS_COUNT))>;
+
+/** Check that every typed element of the pairs is a value (\ref T8ElementValue), an aggregate, and has the size and the
+ * alignment of its stored element.
+ * \tparam TPairs The numbers of the pairs.
+ * \return True if all pairs fulfill the requirements.
+ */
+template <std::size_t... TPairs>
+consteval bool
+t8_typed_elements_are_plain_values (std::index_sequence<TPairs...>)
+{
+  return ((T8ElementValue<t8_scheme_pair_typed_element<TPairs>>
+           && std::is_aggregate_v<t8_scheme_pair_typed_element<TPairs>>
+           && sizeof (t8_scheme_pair_typed_element<TPairs>)
+                == sizeof (typename t8_scheme_pair_typed_element<TPairs>::value_type)
+           && alignof (t8_scheme_pair_typed_element<TPairs>)
+                == alignof (typename t8_scheme_pair_typed_element<TPairs>::value_type))
+          && ...);
+}
+
+static_assert (t8_typed_elements_are_plain_values (std::make_index_sequence<t8_scheme_num_pairs> {}),
+               "Every t8_typed_element must be a trivially copyable aggregate with the size of its element.");
 
 #endif /* !T8_SCHEME_COLLECTION_HXX */
