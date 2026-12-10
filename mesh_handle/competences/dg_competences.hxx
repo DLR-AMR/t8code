@@ -137,7 +137,7 @@ enum class face_type {
   /** Mortar where at least one side (large or small) is remote.
    * If the large side is remote, the face may be \c incomplete: it lists only the small sides that are owned by this
    * rank. Small sides owned by a third rank are not reachable. Do not assume sides.size() equals the number of
-   * children of the large element.
+   * children of the large element. Use \ref face_side::subface_index to identify which children are present.
    */
   MPI_MORTAR,
 };
@@ -148,6 +148,11 @@ struct face_side
   int element_id;         ///< Mesh element handle id of the side's element.
   int local_face_id;      ///< The face of that element pointing to this interface.
   int rank = LOCAL_RANK;  ///< LOCAL_RANK if owned locally, else MPI rank of owner.
+  /** Only for the small sides of a MORTAR or MPI_MORTAR face: The index of the subface of the large side's face that
+   * is covered by this side. The order is the one of \ref t8_scheme::element_get_children_at_face of the large element
+   * at its face and is thus independent of the face orientation and of the element's owner rank.
+   * -1 for all other sides (boundary, conformal and the large side of a mortar). */
+  int subface_index = -1;
 };
 
 /** Class for a face. A face can have multiple \ref face_side s if different elements share the same face.
@@ -161,7 +166,9 @@ struct face
    * - CONFORMAL / MPI_CONFORMAL: sides[0] = primary (smaller handle id); sides[1] = secondary.
    *                              For MPI_CONFORMAL the local side is always the primary side with the smaller handle id (local ids < ghost ids).
    * - MORTAR / MPI_MORTAR: sides[0] = large side;
-   *                        sides[1..N] = small sides (in face-corner order of the large element)
+   *                        sides[1..N] = small sides. Their order in the vector is unspecified (e.g., local before
+   *                        ghost elements). Use \ref face_side::subface_index to determine which subface of the large
+   *                        side's face a small side covers.
    *                        For MPI_MORTAR with a remote large side, sides[1..N] are exactly the locally owned
    *                        small sides and N may be smaller than the number of face children of the large element.
    */
@@ -282,9 +289,10 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
             }
 
             // Check if the ghost is already inserted by another small mortar. If yes, only add the face to the neighbor's \a sides array.
+            const int subface_index = compute_subface_index (elem, iface, *neighs[0], dual_faces[0]);
             if (!m_element_face_vector[neigh_id].empty () && m_element_face_vector[neigh_id][dual_faces[0]] != -1) {
               m_faces[m_element_face_vector[neigh_id][dual_faces[0]]].sides.push_back (
-                { handle_id, iface, LOCAL_RANK });
+                { handle_id, iface, LOCAL_RANK, subface_index });
               m_element_face_vector[handle_id][iface] = m_element_face_vector[neigh_id][dual_faces[0]];
               continue;
             }
@@ -293,7 +301,7 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
             const int orientation = elem.get_face_orientation (iface);
             face f { face_type::MPI_MORTAR,
                      { { neigh_id, dual_faces[0], neigh_rank },  // Large mortar first.
-                       { handle_id, iface, LOCAL_RANK } },
+                       { handle_id, iface, LOCAL_RANK, subface_index } },
                      orientation };
 
             const int face_idx = static_cast<int> (m_faces.size ());
@@ -324,7 +332,8 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
           for (int ineigh = 0; ineigh < num_neighs; ++ineigh) {
             const int neigh_id = neighs[ineigh]->get_element_handle_id ();
             const int neigh_rank = mesh.get_rank (neigh_id);
-            f.sides.push_back ({ neigh_id, dual_faces[ineigh], neigh_rank });
+            const int subface_index = compute_subface_index (*neighs[ineigh], dual_faces[ineigh], elem, iface);
+            f.sides.push_back ({ neigh_id, dual_faces[ineigh], neigh_rank, subface_index });
 
             if (m_element_face_vector[neigh_id].empty ()) {
               m_element_face_vector[neigh_id].assign (neighs[ineigh]->get_num_faces (), -1);
@@ -361,6 +370,25 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
   }
 
  protected:
+  /**
+   * Compute the index of the subface of the large element's face that is covered by the small element.
+   * \param [in] small_elem  The finer element (one level finer than \a large_elem).
+   * \param [in] small_face  The face of \a small_elem that touches \a large_elem.
+   * \param [in] large_elem  The coarser element.
+   * \param [in] large_face  The face of \a large_elem that touches \a small_elem (dual face of \a small_face).
+   * \return The subface index in the order of \ref t8_scheme::element_get_children_at_face of \a large_elem.
+   */
+  template <typename TElement>
+  int
+  compute_subface_index (const TElement& small_elem, const int small_face, const TElement& large_elem,
+                         const int large_face) const
+  {
+    const t8_forest_t forest = this->underlying ().get_forest ();
+    const t8_eclass_t large_tree_class = t8_forest_get_tree_class (forest, large_elem.get_local_tree_id ());
+    return t8_forest_leaf_neighbor_subface (forest, small_elem.get_local_tree_id (), small_elem.get_forest_element (),
+                                            small_face, large_tree_class, large_elem.get_forest_element (), large_face);
+  }
+
   /** Vector with one entry per unique face. */
   mutable std::vector<face> m_faces;
   /** For each element (local + ghost), the list of indices into m_faces
