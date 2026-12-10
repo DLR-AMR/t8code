@@ -34,7 +34,9 @@
 
 #include <t8.h>
 #include <t8_forest/t8_forest_general.h>
+#include <mesh_handle/concepts.hxx>
 #include <memory>
+#include <utility>
 
 namespace t8_mesh_handle
 {
@@ -78,7 +80,7 @@ struct mesh_interpolate_context_base
  * mesh type.
  * \tparam TMesh The mesh handle class.
  */
-template <typename TMesh>
+template <T8MeshType TMesh>
 struct mesh_interpolate_context final: public mesh_interpolate_context_base
 {
   using callback_type =
@@ -90,7 +92,7 @@ struct mesh_interpolate_context final: public mesh_interpolate_context_base
    * \param [in] interpolate_callback The interpolate callback. Moved into the context.
    */
   mesh_interpolate_context (const TMesh& mesh_old, TMesh& mesh_new, callback_type&& interpolate_callback)
-    : m_mesh_old (mesh_old), m_mesh_new (mesh_new), m_callback (std::forward<callback_type> (interpolate_callback))
+    : m_mesh_old (mesh_old), m_mesh_new (mesh_new), m_callback (std::move (interpolate_callback))
   {
   }
 
@@ -148,9 +150,10 @@ struct interpolate_registry
   get (t8_forest_t forest);
 };
 
-/** Wrapper around the mesh handle interpolation functionality to be able to pass the callback to the classic replace
- * routine \ref t8_forest_iterate_replace of a forest. The function header fits the definition of
- * \ref t8_forest_replace_t.
+/** Bridge between the mesh handle interpolation functionality and the classic replace routine
+ * \ref t8_forest_iterate_replace of a forest. This function is passed as callback to \ref t8_forest_iterate_replace
+ * and calls the user-defined interpolate callback of the mesh handle via the context registered in
+ * \ref interpolate_registry. The function header fits the definition of \ref t8_forest_replace_t.
  * \param [in] forest_old      The forest that is adapted fitting the old element data.
  * \param [in, out] forest_new The forest that is newly constructed from \a forest_old.
  *                             Data will be interpolated to match this forest.
@@ -163,11 +166,11 @@ struct interpolate_registry
  *                             0 <= first_outgoing < which_tree->num_elements
  * \param [in] num_incoming    The number of incoming elements.
  * \param [in] first_incoming  The tree local index of the first incoming element.
- *                             0 <= first_incom < new_which_tree->num_elements
+ *                             0 <= first_incoming < new_which_tree->num_elements
  */
 void
 forest_replace_callback_bridge (t8_forest_t forest_old, t8_forest_t forest_new, t8_locidx_t which_tree,
-                                const t8_eclass_t tree_class, const t8_scheme_c* scheme, const int refine,
+                                const t8_eclass_t tree_class, const t8_scheme* scheme, const int refine,
                                 const int num_outgoing, const t8_locidx_t first_outgoing, const int num_incoming,
                                 const t8_locidx_t first_incoming);
 

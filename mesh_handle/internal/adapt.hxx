@@ -32,6 +32,7 @@
 #include <mesh_handle/concepts.hxx>
 #include <memory>
 #include <span>
+#include <utility>
 
 namespace t8_mesh_handle
 {
@@ -104,7 +105,7 @@ struct mesh_adapt_context final: mesh_adapt_context_base
 
 /** Registry pattern is used to register contexts, which provides access to the adapt callback and the mesh handle.
  * This globally accessible static class is required to get the handle and the callback in the forest callback,
- * as the predefined header permits to give these as function arguments.
+ * as the predefined header does not permit to give these as function arguments.
  */
 struct adapt_registry
 {
@@ -131,7 +132,9 @@ struct adapt_registry
   get (t8_forest_t forest);
 };
 
-/** Wrapper around the mesh handle adapt functionality to be able to pass the callback to the classic adapt routine of a forest.
+/** Bridge between the mesh handle adapt functionality and the classic adapt routine of a forest.
+ * This function is passed as callback to \ref t8_forest_set_adapt and calls the user-defined adapt callback
+ * of the mesh handle via the context registered in \ref adapt_registry.
  * The function header fits the definition of \ref t8_forest_adapt_t.
  * \param [in] forest       Unused; forest to which the new elements belong.
  * \param [in] forest_from  Forest that is adapted.

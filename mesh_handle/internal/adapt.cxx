@@ -22,8 +22,10 @@
 
 /** \file adapt.cxx
  * Implementation of the non-templated adapt helpers of the mesh handle declared in \ref adapt.hxx.
- * These are compiled into the mesh handle library such that the adapt registry exists exactly once
- * and the callback wrapper is not defined in every translation unit including the header.
+ * These are compiled into the mesh handle library such that the registry
+ * \ref t8_mesh_handle::detail::adapt_registry exists exactly once and the forest callback bridge
+ * \ref t8_mesh_handle::detail::forest_adapt_callback_bridge is not defined in every translation unit
+ * including the header.
  */
 
 #include <mesh_handle/internal/adapt.hxx>
