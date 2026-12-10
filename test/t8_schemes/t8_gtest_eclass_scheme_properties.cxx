@@ -47,13 +47,14 @@ class gtest_eclass_scheme_properties: public ::testing::Test {};
 
 TYPED_TEST_SUITE (gtest_eclass_scheme_properties, all_eclass_schemes);
 
-/** Test that the element type of every eclass scheme satisfies \ref T8ElementValue and that the static
- * get_element_size equals sizeof (element_type). Catches schemes whose element type is not plain data or whose size
- * is computed from something else.
+/** Test that every eclass scheme satisfies \ref T8EclassScheme, that its element type satisfies \ref T8ElementValue and
+ * that the static get_element_size equals sizeof (element_type). Catches schemes whose element type is not plain data
+ * or whose size is computed from something else.
  */
 TYPED_TEST (gtest_eclass_scheme_properties, element_type_is_value)
 {
   using element_type = typename TypeParam::element_type;
+  static_assert (T8EclassScheme<TypeParam>);
   static_assert (T8ElementValue<element_type>);
   static_assert (TypeParam::get_element_size () == sizeof (element_type));
   EXPECT_EQ (TypeParam::get_element_size (), sizeof (element_type));
