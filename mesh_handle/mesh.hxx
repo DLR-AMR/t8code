@@ -443,7 +443,7 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
 
     // Set up the forest for adaptation using the wrapper callback.
     // Recursive adaptation is currently not supported.
-    t8_forest_set_adapt (m_uncommitted_forest, m_forest, detail::mesh_adapt_callback_wrapper, false);
+    t8_forest_set_adapt (m_uncommitted_forest, m_forest, detail::forest_adapt_callback_bridge, false);
   }
 
   /** If this function is called, the mesh will be partitioned on committing.
@@ -630,7 +630,7 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
             m_forest, std::make_unique<detail::mesh_interpolate_context<SelfType>> (
                         *this, new_mesh, callback_type (this->m_interpolate_callback)));
           t8_global_productionf ("MESH HANDLE start data interpolation.\n");
-          t8_forest_iterate_replace (m_uncommitted_forest, m_forest, detail::mesh_replace_callback_wrapper);
+          t8_forest_iterate_replace (m_uncommitted_forest, m_forest, detail::forest_replace_callback_bridge);
           t8_global_productionf ("MESH HANDLE finished data interpolation.\n");
           detail::interpolate_registry::unregister_context (m_forest);
           // Override the element data of the current mesh with the interpolated data from the "new mesh".

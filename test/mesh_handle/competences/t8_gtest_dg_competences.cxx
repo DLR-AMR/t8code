@@ -27,7 +27,9 @@ along with t8code; if not, write to the Free Software Foundation, Inc.,
 #include <gtest/gtest.h>
 #include <mesh_handle/t8_gtest_common.hxx>
 #include <t8.h>
+#include <t8_eclass/t8_eclass.h>
 #include <mesh_handle/mesh_handle.hxx>
+#include <array>
 
 /** Store the rank on each element. */
 struct rank_data_per_element
@@ -224,5 +226,39 @@ TEST (t8_gtest_dg_competences, face_vector_mesh_competence)
     for (const auto& side : face.sides) {
       EXPECT_EQ (element_face_vector[side.element_id][side.local_face_id], iface);
     }
+
+    /* --- Check the subface indices. --- */
+    if (face.type != face_type::MORTAR && face.type != face_type::MPI_MORTAR) {
+      for (const auto& side : face.sides) {
+        EXPECT_EQ (side.subface_index, -1) << "Only small mortar sides have a valid subface index.";
+      }
+      continue;
+    }
+    EXPECT_EQ (face.sides[0].subface_index, -1) << "The large mortar side does not have a subface index.";
+    // The face of each small side must coincide with the face of the large element's child given by the subface index.
+    // This is independent of the tree orientation and implies that the subface indices are unique.
+    const t8_forest_t forest = mesh->get_forest ();
+    const t8_scheme* scheme = t8_forest_get_scheme (forest);
+    const t8_eclass_t large_class = t8_forest_get_tree_class (forest, elem_first.get_local_tree_id ());
+    const t8_element_t* large = elem_first.get_forest_element ();
+    const int large_face = face.sides[0].local_face_id;
+    const int num_face_children = scheme->element_get_num_face_children (large_class, large, large_face);
+    ASSERT_LE (num_face_children, T8_ECLASS_MAX_FACE_CHILDREN) << "Too many face children for the children array.";
+    std::array<t8_element_t*, T8_ECLASS_MAX_FACE_CHILDREN> children;
+    scheme->element_new (large_class, num_face_children, children.data ());
+    scheme->element_get_children_at_face (large_class, large, large_face, children.data (), num_face_children, nullptr);
+    for (size_t iside = 1; iside < face.sides.size (); ++iside) {
+      const int isub = face.sides[iside].subface_index;
+      ASSERT_TRUE (0 <= isub && isub < num_face_children) << "Small mortar side must have a valid subface index.";
+      t8_3D_vec child_centroid;
+      t8_forest_element_face_centroid (forest, elem_first.get_local_tree_id (), children[isub],
+                                       scheme->element_face_get_child_face (large_class, large, large_face, isub),
+                                       child_centroid.data ());
+      const t8_3D_vec small_centroid
+        = (*mesh)[face.sides[iside].element_id].get_face_centroid (face.sides[iside].local_face_id);
+      EXPECT_TRUE (t8_eq (child_centroid, small_centroid, T8_PRECISION_SQRT_EPS))
+        << "Subface index does not match geometry.";
+    }
+    scheme->element_destroy (large_class, num_face_children, children.data ());
   }
 }

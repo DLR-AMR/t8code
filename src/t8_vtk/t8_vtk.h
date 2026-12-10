@@ -80,8 +80,18 @@ T8_EXTERN_C_BEGIN ();
 /** Writes the pvtu header file that links to the processor local files.
  * It is used by the cmesh and forest vtk routines.
  * This function should only be called by one process.
- * Return 0 on success. */
-/* TODO: document */
+ * \param [in] filename    The prefix of the output files. The pvtu file is written to \a filename.pvtu and
+ *                         links to the files \a filename_XXXX.vtu with XXXX = 0000, ..., \a num_procs - 1.
+ * \param [in] num_procs   The number of processes, i.e. the number of process local vtu files to link to.
+ * \param [in] write_tree  If true, the tree id is written as cell data.
+ * \param [in] write_rank  If true, the mpirank is written as cell data.
+ * \param [in] write_level If true, the refinement level is written as cell data.
+ * \param [in] write_id    If true, the element id is written as cell data.
+ * \param [in] num_data    The number of user defined data fields in \a data.
+ * \param [in] data        An array of \a num_data user defined data fields. All scalar fields must
+ *                         come before all vector fields.
+ * \return                 0 on success, -1 if the file could not be opened, written or closed.
+ */
 int
 t8_write_pvtu (const char *filename, int num_procs, int write_tree, int write_rank, int write_level, int write_id,
                int num_data, t8_vtk_data_field_t *data);

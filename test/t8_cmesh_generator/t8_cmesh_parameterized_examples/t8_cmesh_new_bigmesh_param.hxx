@@ -46,6 +46,7 @@ std::function<t8_cmesh_t (t8_eclass_t, int, sc_MPI_Comm)> bigmesh
  * \param [in] eclass The eclass of the mesh.
  * \param [in] num_trees The number of trees of the mesh.
  * \param [in] comm The communicator.
+ * \return A string encoding the parameter values, used to name the test case.
  */
 std::string
 make_param_string (const t8_eclass_t eclass, const int num_trees, const sc_MPI_Comm comm)

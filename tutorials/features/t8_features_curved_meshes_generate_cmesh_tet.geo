@@ -20,7 +20,7 @@
   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 */
 
-/* This file will create a brep and msh file of a Joukowsky airfoil.
+/* This file will create a brep and msh file of a NACA 6412 airfoil.
  * We can then use these files to generate a curved adaptive mesh in
  * t8code.
 */
@@ -31,85 +31,124 @@
 SetFactory("OpenCASCADE");
 
 /* Now, we can define the points of our airfoil. The coordinates
- * are calculated via the Joukowsky transform. */
+ * were taken from https://m-selig.ae.illinois.edu/ads/coord/naca6412.dat */
 lc = 1;
-center_chi = -0.08;
-center_eta = 0.08;
-radius = Sqrt(((1 - center_chi) * (1 - center_chi)) + center_eta);
-delta_angle = (2 * Pi) / 100;
 
-Macro XYCoords
-  chi = (radius * Cos(angle)) + center_chi;
-  eta = (radius * Sin(angle)) + center_eta;
-  If (((chi * chi) + (eta * eta)) == 0)
-    x = chi;
-    y = eta;
-  Else
-    x = chi * (1 + (1 / ((chi * chi) + (eta * eta))));
-    y = eta * (1 - (1 / ((chi * chi) + (eta * eta))));
-  EndIf
-Return
+/* Trailing edge */
+Point(1000) = {1.00000,  0.00000, 0, lc};
 
-/* Generate 100 point, defining the airfoil geometry via Joukowsky transform. */
-angle =  0;
-For i In {0 : 100}
-  Call XYCoords;
-  Point(1000 + i) = {x, y, 0, lc};
-  angle = angle + delta_angle;
-EndFor
+/* Dorsal side. We skip the first data point after the trailing edge
+ * (0.99758, 0.00216), because the shortened trailing edge would otherwise
+ * give the spline a small hook directly in front of it. */
+Point(1002) = {0.98961,  0.00490, 0, lc};
+Point(1003) = {0.97640,  0.00935, 0, lc};
+Point(1004) = {0.95808,  0.01538, 0, lc};
+Point(1005) = {0.93481,  0.02278, 0, lc};
+Point(1006) = {0.90682,  0.03130, 0, lc};
+Point(1007) = {0.87436,  0.04068, 0, lc};
+Point(1008) = {0.83777,  0.05062, 0, lc};
+Point(1009) = {0.79740,  0.06082, 0, lc};
+Point(1010) = {0.75366,  0.07097, 0, lc};
+Point(1011) = {0.70702,  0.08079, 0, lc};
 
-/* Build a spline fit for the points. Starting and ending with the 
- * trailing edge. */
-Spline(100) = {1000:1099, 1000};
+/* To have a sharp kink at the trailing edge we need to construct
+ * the airfoil using two splines. This point is aligned-ish with the
+ * points surrounding it so this will be our second splitting point. */
+Point(1012) = {0.65703,  0.08953, 0, lc};
+
+Point(1013) = {0.60703,  0.09827, 0, lc};
+Point(1014) = {0.55477,  0.10543, 0, lc};
+Point(1015) = {0.50176,  0.11124, 0, lc};
+Point(1016) = {0.44863,  0.11554, 0, lc};
+Point(1017) = {0.39587,  0.11817, 0, lc};
+Point(1018) = {0.34306,  0.11841, 0, lc};
+Point(1019) = {0.29199,  0.11583, 0, lc};
+Point(1020) = {0.24336,  0.11060, 0, lc};
+Point(1021) = {0.19780,  0.10302, 0, lc};
+Point(1022) = {0.15592,  0.09344, 0, lc};
+Point(1023) = {0.11825,  0.08231, 0, lc};
+Point(1024) = {0.08524,  0.07012, 0, lc};
+Point(1025) = {0.05726,  0.05736, 0, lc};
+Point(1026) = {0.03460,  0.04452, 0, lc};
+Point(1027) = {0.01745,  0.03204, 0, lc};
+Point(1028) = {0.00595,  0.02029, 0, lc};
+Point(1029) = {0.00014,  0.00955, 0, lc};
+
+/* Leading edge */
+Point(2000) = {0.00000,  0.00000, 0, lc};
+
+/* Ventral side */
+Point(2001) = {0.00534, -0.00792, 0, lc};
+Point(2002) = {0.01590, -0.01383, 0, lc};
+Point(2003) = {0.03149, -0.01781, 0, lc};
+Point(2004) = {0.05186, -0.01999, 0, lc};
+Point(2005) = {0.07672, -0.02054, 0, lc};
+Point(2006) = {0.10574, -0.01967, 0, lc};
+Point(2007) = {0.13861, -0.01763, 0, lc};
+Point(2008) = {0.17495, -0.01470, 0, lc};
+Point(2009) = {0.21441, -0.01121, 0, lc};
+Point(2010) = {0.25664, -0.00748, 0, lc};
+Point(2011) = {0.30127, -0.00384, 0, lc};
+Point(2012) = {0.34792, -0.00064, 0, lc};
+Point(2013) = {0.39622,  0.00182, 0, lc};
+Point(2014) = {0.44685,  0.00370, 0, lc};
+Point(2015) = {0.49824,  0.00542, 0, lc};
+Point(2016) = {0.54976,  0.00684, 0, lc};
+Point(2017) = {0.60088,  0.00786, 0, lc};
+Point(2018) = {0.65105,  0.00843, 0, lc};
+Point(2019) = {0.69972,  0.00853, 0, lc};
+Point(2020) = {0.74634,  0.00819, 0, lc};
+Point(2021) = {0.79039,  0.00747, 0, lc};
+Point(2022) = {0.83137,  0.00643, 0, lc};
+Point(2023) = {0.86878,  0.00520, 0, lc};
+Point(2024) = {0.90220,  0.00386, 0, lc};
+Point(2025) = {0.93121,  0.00252, 0, lc};
+Point(2026) = {0.95546,  0.00129, 0, lc};
+Point(2027) = {0.97465,  0.00024, 0, lc};
+
+/* Build two splines with the points. Starting and ending with the
+ * trailing edge and the other splitting point. */
+Spline(100) = {1000, 1002:1012};
+Spline(101) = {1012:1029, 2000:2027, 1000};
+
 
 /* Definition of the corner points of the flow domain. */
-Point(2040) = {-2.5, -2, 0, 1.0};
-Point(2041) = {-2.5, 2, 0, 1.0};
-Point(2042) = {4, 2, 0, 1.0};
-Point(2043) = {4, -2, 0, 1.0};
+Point(2030) = {-0.2, -0.5, 0, 1.0};
+Point(2031) = {-0.2, 0.5, 0, 1.0};
+Point(2032) = {1.5, 0.5, 0, 1.0};
+Point(2033) = {1.5, -0.5, 0, 1.0};
 
 /* Build lines through the points. */
-Line(101) = {2040, 2041};
-Line(102) = {2041, 2042};
-Line(103) = {2042, 2043};
-Line(104) = {2043, 2040};
+Line(200) = {2030, 2031};
+Line(201) = {2031, 2032};
+Line(202) = {2032, 2033};
+Line(203) = {2033, 2030};
 
 /* Close lines to loop */
-Curve Loop(1) = {101, 102, 103, 104};
-Curve Loop(2) = {100};
+Curve Loop(1) = {200, 201, 202, 203};
+Curve Loop(2) = {100, 101};
 
 /* Make surface with profile cutout */
 Plane Surface(1) = {1, 2};
 /* And extrude the surface to get a volume. */
-Extrude {0, 0, 0.5} {
-  Surface{1}; 
+Extrude {0, 0, 0.1} {
+  Surface{1};
 }
-/* Due to the indexing behavior if Gmsh, we have to save the .brep file
+/* Due to the indexing behavior of Gmsh, we have to save the .brep file
  * and reopen it again. */
 Save "airfoil_windtunnel_tetrahedra.brep";
 
-/* After creating the geometry we delete and start by loading
+/* After creating the geometry we delete everything and start by loading
  * in the brep file. This is necessary because Gmsh gives the geometries its
- * own indices and after reloading the brep file it uses the brep 
+ * own indices and after reloading the brep file it uses the brep
  * numeration. */
 Delete All;
 /* We re-open our brep file. */
 Merge "airfoil_windtunnel_tetrahedra.brep";
 
-/* We want a triangle mesh and therefore have to use the right meshing algorithms.
- * Here we use the Frontal-Delaunay 2D meshing algorithm. Feel free to experiment here.
- * The recombination of elements has to be deactivated, in order to receive a triangular mesh.
- * The following algorithms are available with Gmsh 4.11.0:
- *
- * 2D mesh algorithms:             1: MeshAdapt, 2: Automatic, 3: Initial mesh only, 
- *                                 5: Delaunay, 6: Frontal-Delaunay, 7: BAMG, 
- *                                 8: Frontal-Delaunay for Quads, 9: Packing of Parallelograms, 
- *                                11: Quasi-structured Quad
- *
- * For other Gmsh versions check the Gmsh website: 
- * https://gmsh.info/doc/texinfo/gmsh.html#Mesh-options */
+Mesh.MeshSizeFromCurvature = 7;
 
-/* Now we can create the three-dimensional mesh. */
+/* Now, we can create the three-dimensional mesh. */
 Mesh 3;
 
 /* Lastly, we can save the mesh. Note, that we are using msh version 4.X

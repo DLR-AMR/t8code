@@ -60,10 +60,6 @@ on:
 
 jobs:
   t8code_cmake_tests:
-  #
-  # Container setup: To avoid unwanted side effects of gcc or mpich, an own Clang version of the
-  #                  t8-dependencies Docker image is used. Aside from some basic packages, it contains a manually built
-  #                  Clang version of OpenMPI.
     timeout-minutes: 25
     runs-on: macos-latest
     steps:
@@ -124,7 +120,7 @@ jobs:
       if: failure()
       uses: actions/upload-artifact@v7
       with:
-        name: cmake_w_clang_and_ompi_${{ inputs.BUILD_TYPE }}_MPI_${{ inputs.MPI }}.log
+        name: cmake_macos_${{ inputs.BUILD_TYPE }}_MPI_${{ inputs.MPI }}.log
         path: build/CMakeFiles/CMakeOutput.log
     # Build with ninja
     - name: ninja
@@ -152,5 +148,5 @@ jobs:
       if: failure()
       uses: actions/upload-artifact@v7
       with:
-        name: test-suite_w_clang_and_ompi_${{ inputs.BUILD_TYPE }}_MPI_${{ inputs.MPI }}.log
+        name: test-suite_macos_${{ inputs.BUILD_TYPE }}_MPI_${{ inputs.MPI }}.log
         path: build/Testing/Temporary/LastTest.log

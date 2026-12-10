@@ -41,7 +41,9 @@
 
 T8_EXTERN_C_BEGIN ();
 
-/** Return the default element implementation of t8code. */
+/** Return the default element implementation of t8code.
+ * \return A pointer to the newly created default scheme.
+ */
 const t8_scheme *
 t8_scheme_new_default (void);
 
