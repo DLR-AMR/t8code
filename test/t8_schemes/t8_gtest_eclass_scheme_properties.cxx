@@ -36,6 +36,7 @@
 #include <t8_schemes/t8_default/t8_default.hxx>
 #include <t8_schemes/t8_standalone/t8_standalone.hxx>
 #include <t8_schemes/t8_subelement/t8_subelement.hxx>
+#include <array>
 #include <cstring>
 #include <variant>
 #include <vector>
@@ -445,3 +446,73 @@ TYPED_TEST (gtest_eclass_scheme_properties, root_sets_semantic_fields)
   }
   EXPECT_EQ (TypeParam {}.element_get_level (t8_element_handle (&root)), 0);
 }
+
+#if defined(__GNUC__) && !defined(__clang__)
+/* GCC 13 cannot bound the tree face that the standalone hex computes at run time and, once everything is inlined in a
+ * release build, warns about a coordinate index 2 of the quad face. The index is 2 only for a tree face >= 6, which a
+ * hexahedron does not have. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
+
+/** Test that the face functions of every eclass scheme accept a null scheme: For the root and its children, every
+ * boundary face of the root tree is computed with element_get_boundary_face and extruded again with
+ * element_extrude_face, both with scheme == nullptr, and the result equals the original element. Before the face
+ * asserts accepted a null scheme, a debug build dereferenced the null pointer. Skipped for dimension 0 (no faces).
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, face_functions_accept_null_scheme)
+{
+  using element_type = typename TypeParam::element_type;
+  constexpr t8_eclass_t eclass = TypeParam::get_eclass ();
+  if constexpr (t8_eclass_to_dimension[eclass] == 0) {
+    GTEST_SKIP () << "Vertices have no faces.";
+  }
+  else {
+    /* The face element is stored in a raw buffer. Every face element type is at most as large as the largest
+     * element type, which is at most 24 bytes. */
+    constexpr size_t buffer_size = 24;
+    static_assert (sizeof (element_type) <= buffer_size);
+    const TypeParam scheme {};
+
+    /* The root element and all of its children. */
+    const element_type root = TypeParam::root ();
+    std::array<element_type, TypeParam::get_max_num_children ()> children;
+    std::array<t8_element_t *, TypeParam::get_max_num_children ()> child_handles;
+    for (size_t ichild = 0; ichild < children.size (); ++ichild) {
+      child_handles[ichild] = t8_element_handle (&children[ichild]);
+    }
+    const int num_children = scheme.element_get_num_children (t8_element_handle (&root));
+    scheme.element_get_children (t8_element_handle (&root), num_children, child_handles.data ());
+
+    std::vector<const element_type *> elements = { &root };
+    for (int ichild = 0; ichild < num_children; ++ichild) {
+      elements.push_back (&children[ichild]);
+    }
+
+    int num_boundary_faces = 0;
+    for (const element_type *element : elements) {
+      const t8_element_t *handle = t8_element_handle (element);
+      for (int face = 0; face < t8_eclass_num_faces[eclass]; ++face) {
+        if (!scheme.element_is_root_boundary (handle, face)) {
+          continue;
+        }
+        ++num_boundary_faces;
+        alignas (8) unsigned char face_buffer[buffer_size];
+        t8_element_t *face_element = reinterpret_cast<t8_element_t *> (face_buffer);
+        scheme.element_get_boundary_face (handle, face, face_element, nullptr);
+
+        element_type extruded = TypeParam::root ();
+        const int root_face = scheme.element_get_tree_face (handle, face);
+        const int face_of_extruded
+          = scheme.element_extrude_face (face_element, t8_element_handle (&extruded), root_face, nullptr);
+        EXPECT_TRUE (scheme.element_is_equal (handle, t8_element_handle (&extruded)));
+        EXPECT_EQ (face_of_extruded, face);
+      }
+    }
+    EXPECT_GT (num_boundary_faces, 0);
+  }
+}
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
