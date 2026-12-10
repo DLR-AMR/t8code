@@ -40,12 +40,15 @@ T8_EXTERN_C_BEGIN ();
  */
 typedef struct t8_element t8_element_t;
 
-/** Size in bytes of a \ref t8_element_buffer. It is at least the size of the largest element of any eclass scheme of
- * t8code (24 bytes today). This is an ABI constant: it is checked at compile time against the element types. */
-enum { T8_ELEMENT_BUFFER_SIZE = 24 };
+/** Constants for the element buffer. */
+enum {
+  T8_ELEMENT_BUFFER_SIZE = 24 /**< Size in bytes of a \ref t8_element_buffer. It is at least the size of the largest
+   element of any eclass scheme of t8code (24 bytes today). This is an ABI constant, it is checked at compile time
+   against the element types. */
+};
 
 /** Raw, suitably aligned memory for one element of any eclass scheme. It can live on the stack and in arrays and
- * is a temporary for the type-erased functions of \ref t8_scheme: pass a pointer to it as a \ref t8_element_t.
+ * is a temporary for the type-erased functions of \ref t8_scheme. Pass a pointer to it as a \ref t8_element_t.
  * The buffer needs no initialization and no destruction. It holds no valid element until a function of the scheme
  * has written one into it, for example set_to_root.
  */
