@@ -911,6 +911,7 @@ struct t8_typed_element
    * writes the face in its native face element, which is converted to the element of the collection, see
    * \ref t8_convert_face_element. The face eclass has to occur among the faces of the eclass of the element: a
    * prism has quad and triangle faces. Use \ref visit_boundary_face if the face eclass is only known at run time.
+   * \note The eclass scheme of the default tetrahedron only computes the boundary faces on the boundary of the root tree.
    * \tparam TFaceEclass The eclass of the face, the eclass of face number \a face.
    * \param [in] face A face of the element.
    * \return The boundary face of the element at \a face.
