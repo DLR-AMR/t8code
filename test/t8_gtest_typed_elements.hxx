@@ -124,6 +124,32 @@ t8_test_uniform_typed_elements (const t8_scheme *scheme, const int level)
   return elements;
 }
 
+/** Create all elements of a level of the uniform refinement of the root, followed by all their children (elements of
+ * the next level). The children are written by the type-erased function get_children of \a scheme.
+ * \tparam T The typed element.
+ * \param [in] scheme The scheme, as created by \ref t8_test_new_typed_scheme.
+ * \param [in] level  The level of the first elements.
+ * \return The elements of \a level in the order of their linear ids, then their children.
+ */
+template <typename T>
+std::vector<T>
+t8_test_uniform_typed_elements_with_children (const t8_scheme *scheme, const int level)
+{
+  std::vector<T> elements = t8_test_uniform_typed_elements<T> (scheme, level);
+  const std::size_t num_uniform = elements.size ();
+  for (std::size_t ielement = 0; ielement < num_uniform; ++ielement) {
+    const int num_children = scheme->element_get_num_children (T::eclass, elements[ielement].handle ());
+    std::vector<T> children (num_children, T::root ());
+    std::vector<t8_element_t *> pointers (num_children);
+    for (int ichild = 0; ichild < num_children; ++ichild) {
+      pointers[ichild] = children[ichild].handle ();
+    }
+    scheme->element_get_children (T::eclass, elements[ielement].handle (), num_children, pointers.data ());
+    elements.insert (elements.end (), children.begin (), children.end ());
+  }
+  return elements;
+}
+
 /** Expect that a typed element and a type-erased element are the same element: They are equal according to
  * element_is_equal of the scheme, have the same level and linear id, and have the same semantic fields. The comparison
  * is never bytewise, since the elements may differ in padding.
