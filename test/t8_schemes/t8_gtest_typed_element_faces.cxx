@@ -3,7 +3,7 @@
   t8code is a C library to manage a collection (a forest) of multiple
   connected adaptive space-trees of general element classes in parallel.
 
-  Copyright (C) 2026 the developers
+  Copyright (C) 2025 the developers
 
   t8code is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -34,6 +34,7 @@
 #include <t8_gtest_typed_elements.hxx>
 #include <t8_gtest_element_semantic_fields.hxx>
 #include <array>
+#include <cstddef>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -193,6 +194,48 @@ TEST (gtest_typed_element_faces, convert_wraps_and_unwraps_subelements)
   EXPECT_EQ (unwrapped_tri.type, 1);
 }
 
+/** Check whether the type-erased face functions of the scheme see a correct face element, if an eclass scheme writes its
+ * native face element into the memory of the face element of the collection. This is the case if the two types are the
+ * same, if the face element of the collection is a subelement whose underlying element is the native face element (the
+ * underlying element is at offset 0), or if the face is a line (the default line and the standalone line have the same
+ * layout, see the test layout_of_the_face_elements). It is not the case for the p4est quads of prisms and pyramids in
+ * the standalone and the subelement collection: they write behind the end of the standalone quad.
+ * \tparam TFaceElement The typed face element of the collection.
+ * \tparam TNativeScheme The native face scheme.
+ * \return True if the type-erased functions work for this face.
+ */
+template <typename TFaceElement, typename TNativeScheme>
+constexpr bool
+t8_test_erased_face_layout_is_compatible ()
+{
+  using native_type = typename TNativeScheme::element_type;
+  using collection_type = typename TFaceElement::value_type;
+  if constexpr (std::is_same_v<native_type, collection_type>) {
+    return true;
+  }
+  else if constexpr (t8_is_subelement_element<collection_type>::value) {
+    return std::is_same_v<decltype (std::declval<collection_type> ().element), native_type>;
+  }
+  else {
+    return TFaceElement::eclass == T8_ECLASS_LINE;
+  }
+}
+
+/** Test the layout of the face elements that the type-erased functions mix up: The default line and the standalone line
+ * have the same layout. The p4est quad and the standalone quad have the same coordinates and level, but the p4est quad
+ * has fields behind them (the data of a quad that is a face of a 3D element), which lie beyond the end of the
+ * standalone quad. The writers of the faces of prisms and pyramids write these fields.
+ */
+TEST (gtest_typed_element_faces, layout_of_the_face_elements)
+{
+  using standalone_line = t8_standalone_element<T8_ECLASS_LINE>;
+  using standalone_quad = t8_standalone_element<T8_ECLASS_QUAD>;
+  EXPECT_EQ (offsetof (t8_dline_t, x), offsetof (standalone_line, coords));
+  EXPECT_EQ (offsetof (t8_dline_t, level), offsetof (standalone_line, level));
+  EXPECT_EQ (offsetof (t8_pquad_t, level), offsetof (standalone_quad, level));
+  EXPECT_GE (offsetof (t8_pquad_t, p), sizeof (standalone_quad));
+}
+
 /** Typed test fixture over all 24 typed elements: It holds the scheme of the collection and the uniform elements of
  * the test level. */
 template <typename T>
@@ -225,7 +268,9 @@ TYPED_TEST_SUITE (gtest_typed_element_faces, all_typed_elements, t8_test_typed_e
  * scheme computes the boundary face: The boundary face has the eclass of the face, the level of the element and is
  * valid. If the native face scheme is the eclass scheme of the collection, the type-erased get_boundary_face writes the
  * same face. Then the face is extruded: the extrusion returns the element and its face, and equals the type-erased
- * extrusion if the native face scheme is that of the collection.
+ * extrusion if the type-erased functions see a correct layout of the face (the native face scheme is that of the
+ * collection, or a subelement of it, or the face is a line). If the face is converted, it is also compared with the face
+ * that the native scheme writes: level, linear id and vertices in the reference space of the face.
  */
 TYPED_TEST (gtest_typed_element_faces, boundary_faces_and_extrusion)
 {
@@ -250,18 +295,41 @@ TYPED_TEST (gtest_typed_element_faces, boundary_faces_and_extrusion)
 #endif
           constexpr bool native
             = t8_test_native_face_is_collection_face<typename typed_element::scheme_type, eclass, face_eclass> ();
-          if constexpr (native) {
+          using native_scheme = t8_native_face_scheme_t<typename typed_element::eclass_scheme_type, face_eclass>;
+          constexpr bool erased_works = t8_test_erased_face_layout_is_compatible<face_element, native_scheme> ();
+          /* The type-erased function gives the same face if it sees a correct layout. */
+          if constexpr (erased_works) {
             face_element erased_boundary = face_element::root ();
             this->scheme->element_get_boundary_face (eclass, element.handle (), face, erased_boundary.handle ());
             t8_test_expect_same_element (this->scheme, face_eclass, boundary, erased_boundary.handle (),
                                          element.get_level ());
+          }
+          /* If the face is converted, compare it with the face that the native scheme writes: the same level, the same
+           * linear id as seen by the native scheme and the same vertices in the reference space of the face. */
+          if constexpr (!native) {
+            typename native_scheme::element_type native_face = native_scheme::root ();
+            typename typed_element::eclass_scheme_type {}.element_get_boundary_face (
+              element.handle (), face, t8_element_handle (&native_face), nullptr);
+            const t8_element_t *native_handle = t8_element_handle (&native_face);
+            EXPECT_EQ (boundary.get_level (), native_scheme {}.element_get_level (native_handle));
+            EXPECT_EQ (boundary.get_linear_id (boundary.get_level ()),
+                       native_scheme {}.element_get_linear_id (native_handle, boundary.get_level ()));
+            ASSERT_EQ (boundary.get_num_corners (), native_scheme {}.element_get_num_corners (native_handle));
+            for (int corner = 0; corner < boundary.get_num_corners (); ++corner) {
+              std::array<double, 3> coords {};
+              std::array<double, 3> native_coords {};
+              boundary.get_vertex_reference_coords (corner, coords.data ());
+              native_scheme {}.element_get_vertex_reference_coords (native_handle, corner, native_coords.data ());
+              EXPECT_EQ (coords, native_coords);
+            }
           }
           {
             const int root_face = element.get_tree_face (face);
             const auto extruded = typed_element::template extrude_face<face_eclass> (boundary, root_face);
             EXPECT_TRUE (extruded.element.is_equal (element));
             EXPECT_EQ (extruded.face, face);
-            if constexpr (native) {
+            /* The type-erased extrusion gives the same element and face number if it sees a correct layout. */
+            if constexpr (erased_works) {
               typed_element erased_element = typed_element::root ();
               const int erased_face
                 = this->scheme->element_extrude_face (eclass, boundary.handle (), erased_element.handle (), root_face);
