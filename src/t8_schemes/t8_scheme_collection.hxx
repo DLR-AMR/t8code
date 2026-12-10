@@ -782,10 +782,14 @@ struct t8_typed_element
     }
   }
 
-  /** Unpack elements from a buffer that was received by MPI. The span is first filled with \ref root (), then the
-   * eclass scheme writes the elements, once for every chunk of \ref mpi_chunk_size elements: ceil (n / 64) direct
-   * calls without heap allocation, with a pointer array of 512 bytes on the stack. A single element is
-   * `std::span (&element, 1)`.
+  /** Unpack elements from a buffer that was received by MPI. The eclass scheme writes the elements, once for every
+   * chunk of \ref mpi_chunk_size elements: ceil (n / 64) direct calls without heap allocation, with a pointer array
+   * of 512 bytes on the stack. A single element is `std::span (&element, 1)`.
+   * The elements of the span are not prepared: They may hold any bytes on input, since the eclass scheme writes
+   * every field of them. On output every semantic field of every element is set (the toplevel dimension of the
+   * default quads, the type and the switch level of the default pyramids, the type and the id of the subelements).
+   * The only exception is the toplevel dimension of the default hexes, which the eclass scheme only writes in Debug
+   * builds, because only these read it.
    * \param [in] recvbuf     The buffer that holds the packed elements, as written by MPI_Pack or the type-erased
    *                         pack function of the eclass.
    * \param [in] buffer_size The size of \a recvbuf in bytes.
@@ -798,7 +802,6 @@ struct t8_typed_element
   MPI_Unpack (void *recvbuf, const int buffer_size, int *position, const std::span<t8_typed_element> elements,
               sc_MPI_Comm comm)
   {
-    std::ranges::fill (elements, root ());
     std::array<t8_element_t *, mpi_chunk_size> pointers;
     for (std::size_t offset = 0; offset < elements.size (); offset += mpi_chunk_size) {
       const std::size_t count = std::min (mpi_chunk_size, elements.size () - offset);
