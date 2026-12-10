@@ -31,8 +31,10 @@
 #ifndef T8_SCHEME_COLLECTION_HXX
 #define T8_SCHEME_COLLECTION_HXX
 
+#include <algorithm>
 #include <array>
 #include <concepts>
+#include <limits>
 #include <cstddef>
 #include <span>
 #include <tuple>
@@ -747,6 +749,80 @@ struct t8_typed_element
     result.is_inside = eclass_scheme_type {}.element_get_face_neighbor_inside (handle (), result.neighbor.handle (),
                                                                                face, &result.neighbor_face);
     return result;
+  }
+
+  /** The number of elements that the batch MPI functions pass to the eclass scheme at once. */
+  static constexpr std::size_t mpi_chunk_size = 64;
+
+  /** Pack elements into a buffer for an MPI message. The bytes are those of the type-erased function
+   * element_MPI_Pack of the eclass scheme, which this function calls directly, once for every chunk of
+   * \ref mpi_chunk_size elements: ceil (n / 64) calls without dispatch and without heap allocation, with a pointer
+   * array of 512 bytes on the stack. A single element is `std::span (&element, 1)`.
+   * \note The eclass schemes only read the elements that they pack, so the handles of the const elements are cast
+   *       to non-const pointers for the interface of the eclass schemes.
+   * \param [in] elements    The elements to pack.
+   * \param [in,out] send_buffer The buffer, with room for MPI_Pack_size bytes after \a position.
+   * \param [in] buffer_size  The size of \a send_buffer in bytes.
+   * \param [in,out] position On input the position of the first free byte of \a send_buffer, on output the position
+   *                         behind the packed elements.
+   * \param [in] comm         The MPI communicator.
+   */
+  static void
+  MPI_Pack (const std::span<const t8_typed_element> elements, void *send_buffer, const int buffer_size, int *position,
+            sc_MPI_Comm comm)
+  {
+    std::array<t8_element_t *, mpi_chunk_size> pointers;
+    for (std::size_t offset = 0; offset < elements.size (); offset += mpi_chunk_size) {
+      const std::size_t count = std::min (mpi_chunk_size, elements.size () - offset);
+      for (std::size_t ielement = 0; ielement < count; ++ielement) {
+        pointers[ielement] = const_cast<t8_element_t *> (elements[offset + ielement].handle ());
+      }
+      eclass_scheme_type {}.element_MPI_Pack (pointers.data (), static_cast<unsigned int> (count), send_buffer,
+                                              buffer_size, position, comm);
+    }
+  }
+
+  /** Unpack elements from a buffer that was received by MPI. The span is first filled with \ref root (), then the
+   * eclass scheme writes the elements, once for every chunk of \ref mpi_chunk_size elements: ceil (n / 64) direct
+   * calls without heap allocation, with a pointer array of 512 bytes on the stack. A single element is
+   * `std::span (&element, 1)`.
+   * \param [in] recvbuf     The buffer that holds the packed elements, as written by MPI_Pack or the type-erased
+   *                         pack function of the eclass.
+   * \param [in] buffer_size The size of \a recvbuf in bytes.
+   * \param [in,out] position On input the position of the first byte to unpack, on output the position behind the
+   *                         unpacked elements.
+   * \param [out] elements    A span with room for the elements to unpack. On output the elements.
+   * \param [in] comm         The MPI communicator.
+   */
+  static void
+  MPI_Unpack (void *recvbuf, const int buffer_size, int *position, const std::span<t8_typed_element> elements,
+              sc_MPI_Comm comm)
+  {
+    std::ranges::fill (elements, root ());
+    std::array<t8_element_t *, mpi_chunk_size> pointers;
+    for (std::size_t offset = 0; offset < elements.size (); offset += mpi_chunk_size) {
+      const std::size_t count = std::min (mpi_chunk_size, elements.size () - offset);
+      for (std::size_t ielement = 0; ielement < count; ++ielement) {
+        pointers[ielement] = elements[offset + ielement].handle ();
+      }
+      eclass_scheme_type {}.element_MPI_Unpack (recvbuf, buffer_size, position, pointers.data (),
+                                                static_cast<unsigned int> (count), comm);
+    }
+  }
+
+  /** Determine an upper bound for the size of the packed message of elements. It is the size that the type-erased
+   * function element_MPI_Pack_size of the eclass scheme gives for \a count elements.
+   * \param [in] count The number of elements, at most the maximum of an unsigned int.
+   * \param [in] comm  The MPI communicator.
+   * \return An upper bound for the packed size in bytes.
+   */
+  [[nodiscard]] static int
+  MPI_Pack_size (const std::size_t count, sc_MPI_Comm comm)
+  {
+    T8_ASSERT (count <= std::numeric_limits<unsigned int>::max ());
+    int pack_size = 0;
+    eclass_scheme_type {}.element_MPI_Pack_size (static_cast<unsigned int> (count), comm, &pack_size);
+    return pack_size;
   }
 
 #if T8_ENABLE_DEBUG
