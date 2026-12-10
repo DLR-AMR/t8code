@@ -173,6 +173,15 @@ struct t8_scheme
     }(std::type_identity<scheme_var> {}),
     "Every eclass scheme needs a constexpr default constructor.");
 
+  /* Every element of every eclass scheme fits into a t8_element_buffer, in size and in alignment. */
+  static_assert (
+    []<typename... TSchemes> (std::type_identity<std::variant<TSchemes...>>) {
+      return ((sizeof (typename TSchemes::element_type) <= sizeof (t8_element_buffer)
+               && alignof (typename TSchemes::element_type) <= alignof (t8_element_buffer))
+              && ...);
+    }(std::type_identity<scheme_var> {}),
+    "Every element type must fit into a t8_element_buffer. Increase T8_ELEMENT_BUFFER_SIZE.");
+
   using scheme_container = std::vector<scheme_var>; /**< Container type for holding eclass schemes. */
 
  private:
