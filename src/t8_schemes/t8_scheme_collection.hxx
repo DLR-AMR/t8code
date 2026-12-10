@@ -209,6 +209,18 @@ t8_tuple_types_are_unique (std::type_identity<std::tuple<TTypes...>>)
 static_assert (t8_tuple_types_are_unique (std::type_identity<t8_scheme_collections> {}),
                "Every scheme collection may be listed only once in t8_scheme_collections.");
 
+/** The result of a face neighbor computation inside the root tree: the neighbor element, the face of the neighbor
+ * and whether the neighbor lies inside the root tree.
+ * \tparam TElement The type of the neighbor.
+ */
+template <typename TElement>
+struct t8_face_neighbor_result
+{
+  TElement neighbor; /**< The face neighbor. Arbitrary if it is not inside the root tree. */
+  int neighbor_face; /**< The number of the face as seen from the neighbor. Arbitrary if the neighbor is not inside. */
+  bool is_inside;    /**< True if the neighbor lies inside the root tree. */
+};
+
 /** One element of the eclass \a TEclass in the scheme collection \a TScheme, as a value. Its only data member is the
  * element of the eclass scheme t8_eclass_scheme_of<TScheme, TEclass>. Size, alignment and bytes are therefore those of
  * the element of the eclass scheme, and arrays of it have the stride of the elements of the eclass. It is an
@@ -623,6 +635,118 @@ struct t8_typed_element
   to_string (char *debug_string, const int string_size) const
   {
     eclass_scheme_type {}.element_to_string (handle (), debug_string, string_size);
+  }
+
+  /** Get a sibling of the element, that is a child of the parent of the element.
+   * \note Not every eclass scheme implements this function.
+   * \param [in] sibling_id The child id of the sibling, 0 <= \a sibling_id < number of siblings.
+   * \return The sibling.
+   */
+  [[nodiscard]] t8_typed_element
+  get_sibling (const int sibling_id) const
+  {
+    t8_typed_element sibling = root ();
+    eclass_scheme_type {}.element_get_sibling (handle (), sibling_id, sibling.handle ());
+    return sibling;
+  }
+
+  /** Get the first descendant of the element at a level.
+   * \param [in] level The level of the descendant, at least the level of the element.
+   * \return The first descendant of the element at \a level along the space-filling curve.
+   */
+  [[nodiscard]] t8_typed_element
+  get_first_descendant (const int level) const
+  {
+    t8_typed_element descendant = root ();
+    eclass_scheme_type {}.element_get_first_descendant (handle (), descendant.handle (), level);
+    return descendant;
+  }
+
+  /** Get the last descendant of the element at a level.
+   * \param [in] level The level of the descendant, at least the level of the element.
+   * \return The last descendant of the element at \a level along the space-filling curve.
+   */
+  [[nodiscard]] t8_typed_element
+  get_last_descendant (const int level) const
+  {
+    t8_typed_element descendant = root ();
+    eclass_scheme_type {}.element_get_last_descendant (handle (), descendant.handle (), level);
+    return descendant;
+  }
+
+  /** Get the successor of the element on the same level along the space-filling curve.
+   * \return The successor. The element must not be the last element of its level.
+   */
+  [[nodiscard]] t8_typed_element
+  construct_successor () const
+  {
+    t8_typed_element successor = root ();
+    eclass_scheme_type {}.element_construct_successor (handle (), successor.handle ());
+    return successor;
+  }
+
+  /** Write the children of the element that touch a face into a span. The span may contain this element: it is copied
+   * before the span is written.
+   * \param [in] face A face of the element.
+   * \param [out] children A span with room for exactly the children at \a face. On output these children.
+   * \param [out] child_indices Empty, or a span of the same size as \a children. On output the child ids of the
+   *                            children at \a face.
+   */
+  void
+  get_children_at_face (const int face, const std::span<t8_typed_element> children,
+                        const std::span<int> child_indices = {}) const
+  {
+    T8_ASSERT (children.size () == static_cast<std::size_t> (get_num_face_children (face)));
+    T8_ASSERT (children.size () <= static_cast<std::size_t> (max_num_children));
+    T8_ASSERT (child_indices.empty () || child_indices.size () == children.size ());
+    const t8_typed_element self = *this;
+    std::array<t8_element_t *, max_num_children> pointers;
+    for (std::size_t ichild = 0; ichild < children.size (); ++ichild) {
+      children[ichild] = root ();
+      pointers[ichild] = children[ichild].handle ();
+    }
+    eclass_scheme_type {}.element_get_children_at_face (self.handle (), face, pointers.data (),
+                                                        static_cast<int> (children.size ()),
+                                                        child_indices.empty () ? nullptr : child_indices.data ());
+  }
+
+  /** Get the first descendant of the element at a level that touches a face of the element.
+   * \param [in] face  A face of the element.
+   * \param [in] level The level of the descendant, at least the level of the element.
+   * \return The first descendant of the element at \a level that touches \a face.
+   */
+  [[nodiscard]] t8_typed_element
+  get_first_descendant_face (const int face, const int level) const
+  {
+    t8_typed_element descendant = root ();
+    eclass_scheme_type {}.element_get_first_descendant_face (handle (), face, descendant.handle (), level);
+    return descendant;
+  }
+
+  /** Get the last descendant of the element at a level that touches a face of the element.
+   * \param [in] face  A face of the element.
+   * \param [in] level The level of the descendant, at least the level of the element.
+   * \return The last descendant of the element at \a level that touches \a face.
+   */
+  [[nodiscard]] t8_typed_element
+  get_last_descendant_face (const int face, const int level) const
+  {
+    t8_typed_element descendant = root ();
+    eclass_scheme_type {}.element_get_last_descendant_face (handle (), face, descendant.handle (), level);
+    return descendant;
+  }
+
+  /** Get the face neighbor of the element along a face if it lies inside the root tree.
+   * \param [in] face A face of the element.
+   * \return The neighbor, the face as seen from the neighbor, and whether the neighbor lies inside the root tree.
+   */
+  [[nodiscard]] t8_face_neighbor_result<t8_typed_element>
+  get_face_neighbor_inside (const int face) const
+  {
+    t8_face_neighbor_result<t8_typed_element> result { root (), -1, false };
+    result.is_inside = eclass_scheme_type {}.element_get_face_neighbor_inside (handle (), result.neighbor.handle (),
+                                                                               face, &result.neighbor_face);
+    return result;
   }
 
 #if T8_ENABLE_DEBUG
