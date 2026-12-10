@@ -2059,8 +2059,7 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
 
 template <>
 inline void
-t8_standalone_scheme<T8_ECLASS_VERTEX>::element_transform_face ([[maybe_unused]] const t8_element_t *elem1,
-                                                                [[maybe_unused]] t8_element_t *elem2,
+t8_standalone_scheme<T8_ECLASS_VERTEX>::element_transform_face (const t8_element_t *elem1, t8_element_t *elem2,
                                                                 [[maybe_unused]] const int orientation,
                                                                 [[maybe_unused]] const int sign,
                                                                 [[maybe_unused]] const int is_smaller_face) noexcept
@@ -2197,6 +2196,7 @@ t8_standalone_scheme<T8_ECLASS_QUAD>::element_transform_face (const t8_element_t
     SC_ABORT_NOT_REACHED ();
   }
   el2->level = tmp.level;
+  T8_ASSERT (t8_standalone_scheme<T8_ECLASS_QUAD>::element_is_valid (elem2));
   return;
 };
 
