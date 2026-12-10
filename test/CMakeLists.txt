@@ -227,6 +227,7 @@ add_t8_cpp_test( NAME t8_gtest_eclass_scheme_properties_serial SOURCES t8_scheme
 add_t8_cpp_test( NAME t8_gtest_no_output_preparation_serial SOURCES t8_schemes/t8_gtest_no_output_preparation.cxx )
 add_t8_cpp_test( NAME t8_gtest_scheme_collection_serial SOURCES t8_schemes/t8_gtest_scheme_collection.cxx )
 add_t8_cpp_test( NAME t8_gtest_element_buffer_serial SOURCES t8_schemes/t8_gtest_element_buffer.cxx )
+add_t8_cpp_test( NAME t8_gtest_typed_element_serial SOURCES t8_schemes/t8_gtest_typed_element.cxx )
 
 if( T8CODE_BUILD_FORTRAN_INTERFACE AND T8CODE_ENABLE_MPI )
   add_t8_test( NAME t8_test_fortran_mpi_interface_init_serial      SOURCES api/t8_fortran_interface/t8_test_init_no_mpi.f90 )
