@@ -256,7 +256,8 @@ t8_default_scheme_pyramid::element_get_boundary_face (const t8_element_t *elem, 
   T8_ASSERT (element_is_valid (elem));
   t8_dpyramid_boundary_face ((const t8_dpyramid_t *) elem, face, boundary);
   T8_ASSERT (
-    scheme->element_is_valid (static_cast<t8_eclass_t> (t8_eclass_face_types[T8_ECLASS_PYRAMID][face]), boundary));
+    scheme == nullptr
+    || scheme->element_is_valid (static_cast<t8_eclass_t> (t8_eclass_face_types[T8_ECLASS_PYRAMID][face]), boundary));
 }
 
 int
@@ -265,7 +266,7 @@ t8_default_scheme_pyramid::element_extrude_face (const t8_element_t *face, t8_el
 {
 #if T8_ENABLE_DEBUG
   const t8_eclass_t face_eclass = (t8_eclass_t) t8_eclass_face_types[T8_ECLASS_PYRAMID][root_face];
-  T8_ASSERT (scheme->element_is_valid (face_eclass, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (face_eclass, face));
 #endif
   const int face_of_elem = t8_dpyramid_extrude_face (face, (t8_dpyramid_t *) elem, root_face);
   T8_ASSERT (element_is_valid (elem));

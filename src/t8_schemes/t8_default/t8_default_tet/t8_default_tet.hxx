@@ -341,6 +341,8 @@ struct t8_default_scheme_tet: public t8_default_scheme_common<T8_ECLASS_TET, t8_
    * \param [in] root_face The index of the face of the root tree in which \a face
    *                       lies.
    * \param [in] scheme    The scheme collection with a scheme for the eclass of the face.
+   *                       May be nullptr; then the face element is not checked against
+   *                       the scheme collection (the caller checks it).
    * \return               The face number of the face of \a elem that coincides
    *                       with \a face.
    */
@@ -376,6 +378,8 @@ struct t8_default_scheme_tet: public t8_default_scheme_common<T8_ECLASS_TET, t8_
    *                      minus 1. The entries will be filled with the entries
    *                      of the face of \a element.
    * \param [in] scheme   The scheme containing an eclass scheme for the boundary face.
+   *                      May be nullptr; then the face element is not checked against
+   *                      the scheme collection (the caller checks it).
    */
   void
   element_get_boundary_face (const t8_element_t *elem, int face, t8_element_t *boundary, const t8_scheme *scheme) const;

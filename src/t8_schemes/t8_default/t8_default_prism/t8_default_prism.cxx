@@ -211,7 +211,7 @@ t8_default_scheme_prism::element_extrude_face (const t8_element_t *face, t8_elem
 #if T8_ENABLE_DEBUG
   const t8_eclass_t face_eclass = (t8_eclass_t) t8_eclass_face_types[T8_ECLASS_PRISM][root_face];
 #endif
-  T8_ASSERT (scheme->element_is_valid (face_eclass, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (face_eclass, face));
   T8_ASSERT (0 <= root_face && root_face < T8_DPRISM_FACES);
   t8_dprism_extrude_face (face, elem, root_face);
   T8_ASSERT (element_is_valid (elem));
@@ -254,7 +254,8 @@ t8_default_scheme_prism::element_get_boundary_face (const t8_element_t *elem, in
   T8_ASSERT (0 <= face && face < T8_DPRISM_FACES);
   t8_dprism_boundary_face ((const t8_dprism_t *) elem, face, boundary);
   T8_ASSERT (
-    scheme->element_is_valid (static_cast<t8_eclass_t> (t8_eclass_face_types[T8_ECLASS_PRISM][face]), boundary));
+    scheme == nullptr
+    || scheme->element_is_valid (static_cast<t8_eclass_t> (t8_eclass_face_types[T8_ECLASS_PRISM][face]), boundary));
 }
 
 const int t8_dprism_face_corner[5][4] = {

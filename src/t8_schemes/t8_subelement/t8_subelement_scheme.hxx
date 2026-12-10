@@ -762,7 +762,8 @@ struct t8_subelement_scheme_common:
    * \param [in] face
    * \param [in,out] elem
    * \param [in] root_face
-   * \param [in] scheme
+   * \param [in] scheme  May be nullptr; then the face element is not checked against
+   *                     the scheme collection (the caller checks it).
    */
   int
   element_extrude_face ([[maybe_unused]] const t8_element_t *face, [[maybe_unused]] t8_element_t *elem,
@@ -779,7 +780,8 @@ struct t8_subelement_scheme_common:
    * \param [in] elem
    * \param [in] face
    * \param [in,out] boundary
-   * \param [in] scheme
+   * \param [in] scheme  May be nullptr; then the face element is not checked against
+   *                     the scheme collection (the caller checks it).
    */
   void
   element_get_boundary_face ([[maybe_unused]] const t8_element_t *elem, [[maybe_unused]] const int face,

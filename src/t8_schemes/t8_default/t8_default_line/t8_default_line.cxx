@@ -165,7 +165,7 @@ int
 t8_default_scheme_line::element_extrude_face (const t8_element_t *face, t8_element_t *elem, int root_face,
                                               [[maybe_unused]] const t8_scheme *scheme) const
 {
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_VERTEX, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_VERTEX, face));
 
   const int face_of_elem = t8_dline_extrude_face ((const t8_dvertex_t *) face, root_face, (t8_dline_t *) elem);
   T8_ASSERT (element_is_valid (elem));
@@ -184,7 +184,7 @@ t8_default_scheme_line::element_get_boundary_face (const t8_element_t *elem, [[m
   /* Since each vertex is the same, we just construct a vertex of the same level
    * as elem. */
   t8_default_scheme_vertex::element_set_linear_id (boundary, element_get_level (elem), 0);
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_VERTEX, boundary));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_VERTEX, boundary));
 }
 
 /** Construct the first descendant of an element that touches a given face.   */
