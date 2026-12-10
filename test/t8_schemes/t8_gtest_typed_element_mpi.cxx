@@ -161,3 +161,43 @@ TYPED_TEST (gtest_typed_element_mpi, pack_unpack_round_trip)
     }
   }
 }
+
+/** Test that the typed unpack writes every field of the elements: The span is not prepared, all its bytes are set to a
+ * pattern (0xFF, then 0x5A) before the unpack. For 0, 1, 63, 64, 65 and 1000 elements, every unpacked element has to
+ * be equal to the leaf that was packed (as element, in the level, the linear id and in all semantic fields: the
+ * toplevel dimension of quads, the type and switch level of pyramids, the type and id of subelements), has to be a
+ * valid element in a Debug build, and the position has to be the one of the pack.
+ */
+TYPED_TEST (gtest_typed_element_mpi, unpack_into_a_poisoned_span_sets_all_fields)
+{
+  using typed_element = TypeParam;
+  constexpr t8_eclass_t eclass = typed_element::eclass;
+  for (const unsigned char pattern : { static_cast<unsigned char> (0xFF), static_cast<unsigned char> (0x5A) }) {
+    for (const size_t count : this->counts) {
+      const std::vector<typed_element> elements = make_elements<typed_element> (this->scheme, count);
+      const int size = typed_element::MPI_Pack_size (count, sc_MPI_COMM_SELF);
+      std::vector<unsigned char> buffer (size);
+      int pack_position = 0;
+      typed_element::MPI_Pack (elements, buffer.data (), size, &pack_position, sc_MPI_COMM_SELF);
+
+      /* The span holds the pattern in every byte, also in the padding. */
+      std::vector<typed_element> out (count);
+      if (count > 0) {
+        std::memset (static_cast<void *> (out.data ()), pattern, count * sizeof (typed_element));
+      }
+      int position = 0;
+      typed_element::MPI_Unpack (buffer.data (), size, &position, out, sc_MPI_COMM_SELF);
+      EXPECT_EQ (position, pack_position) << "count " << count << " pattern " << static_cast<int> (pattern);
+
+      for (size_t ielement = 0; ielement < count; ++ielement) {
+        /* Equal element, level, linear id and semantic fields (the helper compares them all). */
+        t8_test_expect_same_element (this->scheme, eclass, out[ielement], elements[ielement].handle (),
+                                     elements[ielement].get_level ());
+#if T8_ENABLE_DEBUG
+        /* The element is valid in a Debug build. */
+        EXPECT_TRUE (out[ielement].is_valid ()) << "element " << ielement << " pattern " << static_cast<int> (pattern);
+#endif
+      }
+    }
+  }
+}
