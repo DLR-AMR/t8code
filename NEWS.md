@@ -1,3 +1,14 @@
+# Compile-time scheme collections and typed elements
+The eclass schemes of a scheme are now known at compile time. This is a preparation for typed elements, which carry the scheme collection and the eclass in their type.
+
+## What has changed?
+- The new header `t8_schemes/t8_scheme_collection.hxx` defines the concept `T8EclassScheme` (what a scheme needs to be part of a collection), the class template `t8_scheme_collection<TEclassSchemes...>`, which checks at compile time that it holds one eclass scheme per eclass in the order of the eclasses, and the concept `T8SchemeCollection`. `t8_eclass_scheme_of<TCollection, TEclass>` gives the eclass scheme of a collection for an eclass.
+- The three collections of `t8_scheme_new_default ()`, `t8_scheme_new_standalone ()` and `t8_scheme_new_subelement ()` exist as the types `t8_default_collection`, `t8_standalone_collection` and `t8_subelement_collection`. The tuple `t8_scheme_collections` lists the collections that t8code is compiled for. The position of a collection in this list is its collection index.
+- `t8_scheme_new<TCollection> ()` creates a scheme from a collection of `t8_scheme_collections`. Such a scheme stores its collection index (`t8_scheme::has_collection_index ()`, `t8_scheme::get_collection_index ()`). It works with the forest and all type-erased `t8_scheme` functions like any other scheme.
+
+## What do I have to change?
+Nothing. Everything is additive. The schemes of `t8_scheme_new_default ()`, `t8_scheme_new_standalone ()`, `t8_scheme_new_subelement ()` and `t8_scheme_builder` have no collection index until the builder is removed, and `get_collection_index ()` aborts for them. The typed layer needs a scheme from `t8_scheme_new<TCollection> ()`.
+
 # Stateless eclass schemes
 The eclass schemes (for example `t8_default_scheme_quad`, `t8_standalone_scheme<TEclass>` and the subelement schemes) no longer hold any data. This is a preparation for using them as template parameters of the scheme, where they have to be constructible by `TEclassScheme {}`.
 
