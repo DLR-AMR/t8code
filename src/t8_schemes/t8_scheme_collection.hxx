@@ -798,6 +798,11 @@ struct t8_typed_element
    * \param [out] elements    A span with room for the elements to unpack. On output the elements.
    * \param [in] comm         The MPI communicator.
    */
+#if defined(__GNUC__) && !defined(__clang__)
+  /* GCC 13 cannot see that the eclass scheme only reads the first count entries of the pointer array, which are set. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
   static void
   MPI_Unpack (void *recvbuf, const int buffer_size, int *position, const std::span<t8_typed_element> elements,
               sc_MPI_Comm comm)
@@ -812,6 +817,9 @@ struct t8_typed_element
                                                 static_cast<unsigned int> (count), comm);
     }
   }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
   /** Determine an upper bound for the size of the packed message of elements. It is the size that the type-erased
    * function element_MPI_Pack_size of the eclass scheme gives for \a count elements.
