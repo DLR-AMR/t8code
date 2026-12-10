@@ -29,6 +29,7 @@
 #define T8_SCHEME_HXX
 
 #include <array>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -50,6 +51,7 @@
 #include <t8_schemes/t8_subelement/specializations/t8_scheme_hanging_nodes_quads.hxx>
 #include <t8_schemes/t8_subelement/specializations/t8_scheme_hanging_nodes_tri.hxx>
 #include <t8_schemes/t8_subelement/t8_subelement_scheme.hxx>
+#include <t8_schemes/t8_scheme_collection.hxx>
 #include <string>
 #if T8_ENABLE_DEBUG
 // Only needed for t8_debug_print_type
@@ -1442,5 +1444,43 @@ struct t8_scheme
       buffer_size, position, elements, count, comm);
   };
 };
+
+/** Check whether \a TEclassScheme is an alternative of the variant \ref t8_scheme::scheme_var.
+ * \tparam TEclassScheme The eclass scheme.
+ * \tparam TAlternatives The alternatives of the variant.
+ * \return True if \a TEclassScheme is one of the alternatives.
+ */
+template <typename TEclassScheme, typename... TAlternatives>
+consteval bool
+t8_is_scheme_var_alternative (std::type_identity<std::variant<TAlternatives...>>)
+{
+  return (std::is_same_v<TEclassScheme, TAlternatives> || ...);
+}
+
+/** Check whether all eclass schemes of a tuple are alternatives of \ref t8_scheme::scheme_var.
+ * \tparam TEclassSchemes The eclass schemes.
+ * \return True if every eclass scheme can be stored in a \ref t8_scheme.
+ */
+template <typename... TEclassSchemes>
+consteval bool
+t8_eclass_schemes_fit_scheme_var (std::type_identity<std::tuple<TEclassSchemes...>>)
+{
+  return (t8_is_scheme_var_alternative<TEclassSchemes> (std::type_identity<t8_scheme::scheme_var> {}) && ...);
+}
+
+/** Check whether all eclass schemes of all collections of a tuple are alternatives of \ref t8_scheme::scheme_var.
+ * \tparam TCollections The scheme collections.
+ * \return True if every eclass scheme of every collection can be stored in a \ref t8_scheme.
+ */
+template <typename... TCollections>
+consteval bool
+t8_collections_fit_scheme_var (std::type_identity<std::tuple<TCollections...>>)
+{
+  return (t8_eclass_schemes_fit_scheme_var (std::type_identity<typename TCollections::eclass_schemes> {}) && ...);
+}
+
+static_assert (t8_collections_fit_scheme_var (std::type_identity<t8_scheme_collections> {}),
+               "Every eclass scheme of every collection in t8_scheme_collections must be an alternative of "
+               "t8_scheme::scheme_var.");
 
 #endif /* !T8_SCHEME_HXX */
