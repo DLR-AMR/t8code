@@ -54,7 +54,7 @@
 
 struct t8_scheme;
 
-/** Requirements on an eclass scheme that is used in a \ref t8_scheme_collection:
+/** Requirements on an eclass scheme that is used in a \ref t8_scheme_collection.
  * It has an \a element_type that satisfies \ref T8ElementValue, it can be created by `TEclassScheme {}`, and its
  * eclass, element size, maximum level and maximum number of children are constant expressions. It provides a static
  * constexpr function `root ()` that returns the root element, and its element size equals the size of the element type.
@@ -132,14 +132,14 @@ template <T8SchemeCollection TScheme, t8_eclass_t TEclass>
 using t8_eclass_scheme_of = std::tuple_element_t<static_cast<std::size_t> (TEclass), typename TScheme::eclass_schemes>;
 
 /** The default collection: the schemes with the p4est and t8code default elements. It is the collection of
- * \ref t8_scheme_new_default. */
+ * `t8_scheme_new_default ()`. */
 using t8_default_collection
   = t8_scheme_collection<t8_default_scheme_vertex, t8_default_scheme_line, t8_default_scheme_quad,
                          t8_default_scheme_tri, t8_default_scheme_hex, t8_default_scheme_tet, t8_default_scheme_prism,
                          t8_default_scheme_pyramid>;
 
 /** The standalone collection: standalone schemes for vertices, lines, quads and hexes, default schemes for the other
- * eclasses. It is the collection of \ref t8_scheme_new_standalone. */
+ * eclasses. It is the collection of `t8_scheme_new_standalone ()`. */
 using t8_standalone_collection
   = t8_scheme_collection<t8_standalone_scheme<T8_ECLASS_VERTEX>, t8_standalone_scheme<T8_ECLASS_LINE>,
                          t8_standalone_scheme<T8_ECLASS_QUAD>, t8_default_scheme_tri,
@@ -147,7 +147,7 @@ using t8_standalone_collection
                          t8_default_scheme_pyramid>;
 
 /** The subelement collection: subelement schemes for quads and triangles, standalone schemes for vertices, lines and
- * hexes, default schemes for the other eclasses. It is the collection of \ref t8_scheme_new_subelement. */
+ * hexes, default schemes for the other eclasses. It is the collection of `t8_scheme_new_subelement ()`. */
 using t8_subelement_collection
   = t8_scheme_collection<t8_standalone_scheme<T8_ECLASS_VERTEX>, t8_standalone_scheme<T8_ECLASS_LINE>,
                          t8_subelem_scheme_hanging_nodes_quad, t8_subelem_scheme_hanging_nodes_tri,

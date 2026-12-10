@@ -178,11 +178,11 @@ struct t8_scheme
  private:
   scheme_container eclass_schemes; /**< The container holding the eclass schemes. */
 
-  /** The value of \ref collection_index of a scheme that does not know its collection. */
+  /** The value of the collection index of a scheme that does not know its collection. */
   static constexpr std::size_t no_collection_index = std::numeric_limits<std::size_t>::max ();
 
   /** The position of the collection of this scheme in \ref t8_scheme_collections. Only \ref t8_scheme_new sets it.
-   * Schemes of the standard constructors and of the scheme builder have \ref no_collection_index. */
+   * Schemes of the standard constructors and of the scheme builder have no collection index. */
   std::size_t collection_index = no_collection_index;
 
   /** Append the eclass schemes of a collection to the container, in the order of the eclasses.
