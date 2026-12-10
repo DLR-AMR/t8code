@@ -617,11 +617,12 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
   {
     // No boundary condition handler: no face has a boundary condition.
     if (!m_mesh->has_boundary_conditions ()) {
+      t8_boundary_conditions<std::optional<std::string_view>> boundary_conditions;
       const int num_faces = get_num_faces ();
-      T8_ASSERT (num_faces >= 0 && num_faces <= T8_ECLASS_MAX_FACES);
-      // This silences a GCC -Wstringop-overflow false positive in Release (-DNDEBUG) builds where T8_ASSERT is stripped.
-      const auto count = std::min<std::size_t> (static_cast<std::size_t> (num_faces), T8_ECLASS_MAX_FACES);
-      return t8_boundary_conditions<std::optional<std::string_view>> (count, std::nullopt);
+      for (int iface = 0; iface < num_faces; ++iface) {
+        boundary_conditions.emplace_back (std::nullopt);
+      }
+      return boundary_conditions;
     }
     // The forest returns std::nullopt itself for faces without a boundary condition (e.g. internal faces).
     return t8_forest_get_boundary_conditions (m_mesh->m_forest, m_tree_id, m_element);
