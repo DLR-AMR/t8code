@@ -346,7 +346,7 @@ struct t8_typed_element
   [[nodiscard]] t8_typed_element
   get_parent () const
   {
-    t8_typed_element parent = root ();
+    t8_typed_element parent;
     eclass_scheme_type {}.element_get_parent (handle (), parent.handle ());
     return parent;
   }
@@ -358,7 +358,7 @@ struct t8_typed_element
   [[nodiscard]] t8_typed_element
   get_child (const int child_id) const
   {
-    t8_typed_element child = root ();
+    t8_typed_element child;
     eclass_scheme_type {}.element_get_child (handle (), child_id, child.handle ());
     return child;
   }
@@ -367,7 +367,12 @@ struct t8_typed_element
    * written, as with the type-erased function. Extra arguments, such as the subelement type, exist only for eclass
    * schemes that accept them.
    * \tparam TArgs The types of the extra arguments.
-   * \param [out] children A span with room for exactly the children. On output all children, in order.
+   * \param [out] children A span with room for exactly the children. On output all children, in order. The elements of
+   *                        the span are neither read nor prepared: they may hold any bytes on input, for example
+   *                        those of `std::array<t8_typed_element, N> children;`. Declared like this, the array calls
+   *                        no \ref root (): the implicit default constructor of the elements stores nothing, except
+   *                        for the subelement types whose members `subelement_type` and `subelement_id` are
+   *                        initialized to 0.
    * \param [in] args The extra arguments.
    */
   template <typename... TArgs>
@@ -381,7 +386,6 @@ struct t8_typed_element
     const t8_typed_element self = *this;
     std::array<t8_element_t *, max_num_children> pointers;
     for (std::size_t ichild = 0; ichild < children.size (); ++ichild) {
-      children[ichild] = root ();
       pointers[ichild] = children[ichild].handle ();
     }
     eclass_scheme_type {}.element_get_children (self.handle (), static_cast<int> (children.size ()), pointers.data (),
@@ -412,7 +416,7 @@ struct t8_typed_element
   [[nodiscard]] t8_typed_element
   get_nca (const t8_typed_element &other) const
   {
-    t8_typed_element nca = root ();
+    t8_typed_element nca;
     eclass_scheme_type {}.element_get_nca (handle (), other.handle (), nca.handle ());
     return nca;
   }
@@ -645,7 +649,7 @@ struct t8_typed_element
   [[nodiscard]] t8_typed_element
   get_sibling (const int sibling_id) const
   {
-    t8_typed_element sibling = root ();
+    t8_typed_element sibling;
     eclass_scheme_type {}.element_get_sibling (handle (), sibling_id, sibling.handle ());
     return sibling;
   }
@@ -657,7 +661,7 @@ struct t8_typed_element
   [[nodiscard]] t8_typed_element
   get_first_descendant (const int level) const
   {
-    t8_typed_element descendant = root ();
+    t8_typed_element descendant;
     eclass_scheme_type {}.element_get_first_descendant (handle (), descendant.handle (), level);
     return descendant;
   }
@@ -669,7 +673,7 @@ struct t8_typed_element
   [[nodiscard]] t8_typed_element
   get_last_descendant (const int level) const
   {
-    t8_typed_element descendant = root ();
+    t8_typed_element descendant;
     eclass_scheme_type {}.element_get_last_descendant (handle (), descendant.handle (), level);
     return descendant;
   }
@@ -680,7 +684,7 @@ struct t8_typed_element
   [[nodiscard]] t8_typed_element
   construct_successor () const
   {
-    t8_typed_element successor = root ();
+    t8_typed_element successor;
     eclass_scheme_type {}.element_construct_successor (handle (), successor.handle ());
     return successor;
   }
@@ -688,10 +692,17 @@ struct t8_typed_element
   /** Write the children of the element that touch a face into a span. The span may contain this element: it is copied
    * before the span is written.
    * \param [in] face A face of the element.
-   * \param [out] children A span with room for exactly the children at \a face. On output these children.
+   * \param [out] children A span with room for exactly the children at \a face. On output these children. The elements
+   *                        of the span are neither read nor prepared, as for \ref get_children.
    * \param [out] child_indices Empty, or a span of the same size as \a children. On output the child ids of the
    *                            children at \a face.
    */
+#if defined(__GNUC__) && !defined(__clang__)
+  /* GCC 13 cannot see that the eclass scheme only reads the first children.size () entries of the pointer array, which
+   * are set. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
   void
   get_children_at_face (const int face, const std::span<t8_typed_element> children,
                         const std::span<int> child_indices = {}) const
@@ -702,15 +713,19 @@ struct t8_typed_element
     const t8_typed_element self = *this;
     std::array<t8_element_t *, max_num_children> pointers;
     for (std::size_t ichild = 0; ichild < children.size (); ++ichild) {
-      children[ichild] = root ();
       pointers[ichild] = children[ichild].handle ();
     }
     eclass_scheme_type {}.element_get_children_at_face (self.handle (), face, pointers.data (),
                                                         static_cast<int> (children.size ()),
                                                         child_indices.empty () ? nullptr : child_indices.data ());
   }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
-  /** Get the first descendant of the element at a level that touches a face of the element.
+  /** Get the first descendant of the element at a level that touches a face of the element. The result is
+   * uninitialised before the call, except for the pyramid, whose face descendant functions need an output that starts
+   * from \ref root ().
    * \param [in] face  A face of the element.
    * \param [in] level The level of the descendant, at least the level of the element.
    * \return The first descendant of the element at \a level that touches \a face.
@@ -718,12 +733,20 @@ struct t8_typed_element
   [[nodiscard]] t8_typed_element
   get_first_descendant_face (const int face, const int level) const
   {
-    t8_typed_element descendant = root ();
+    t8_typed_element descendant;
+    if constexpr (TEclass == T8_ECLASS_PYRAMID) {
+      /* The face descendant functions of the pyramid do not write every field of their output in all cases (with an
+       * output of 0xFF bytes the level of the result is wrong in Release builds, and the validity assertion at the end
+       * fails in Debug builds), so they need an output that starts from root (). */
+      descendant = root ();
+    }
     eclass_scheme_type {}.element_get_first_descendant_face (handle (), face, descendant.handle (), level);
     return descendant;
   }
 
-  /** Get the last descendant of the element at a level that touches a face of the element.
+  /** Get the last descendant of the element at a level that touches a face of the element. The result is
+   * uninitialised before the call, except for the pyramid, whose face descendant functions need an output that starts
+   * from \ref root ().
    * \param [in] face  A face of the element.
    * \param [in] level The level of the descendant, at least the level of the element.
    * \return The last descendant of the element at \a level that touches \a face.
@@ -731,7 +754,10 @@ struct t8_typed_element
   [[nodiscard]] t8_typed_element
   get_last_descendant_face (const int face, const int level) const
   {
-    t8_typed_element descendant = root ();
+    t8_typed_element descendant;
+    if constexpr (TEclass == T8_ECLASS_PYRAMID) {
+      descendant = root ();  // See get_first_descendant_face.
+    }
     eclass_scheme_type {}.element_get_last_descendant_face (handle (), face, descendant.handle (), level);
     return descendant;
   }
