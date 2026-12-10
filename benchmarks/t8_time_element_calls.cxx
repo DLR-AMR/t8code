@@ -47,6 +47,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 /** The number of scheme calls per leaf in every sweep. */
@@ -493,12 +494,23 @@ sweep_visit_per_leaf (const t8_scheme *scheme, const t8_eclass_t eclass, const v
   return checksum;
 }
 
+/** The results of the batch MPI case: the best time per element and whether the results agree. */
+struct mpi_result
+{
+  double erased_pack_ns = 0;   /**< The minimal time per element of the type-erased pack in ns. */
+  double typed_pack_ns = 0;    /**< The minimal time per element of the typed batch pack in ns. */
+  double erased_unpack_ns = 0; /**< The minimal time per element of the type-erased unpack in ns. */
+  double typed_unpack_ns = 0;  /**< The minimal time per element of the typed batch unpack in ns. */
+  bool equal = false;          /**< True if the packed bytes and the unpacked elements agree. */
+};
+
 /** The results of a case: the best time per leaf and the checksum of every variant. */
 struct case_result
 {
   std::size_t num_leaves = 0;                           /**< The number of leaves of the case. */
   std::array<double, NUM_VARIANTS> best_ns_per_leaf {}; /**< The minimal time per leaf in ns. */
   std::array<std::uint64_t, NUM_VARIANTS> checksum {};  /**< The checksum of the variant. */
+  mpi_result mpi;                                       /**< The results of the batch MPI case. */
 };
 
 /** Measure the time per leaf of a sweep. A first call gives the checksum and an estimate of the time, then the sweep
@@ -524,6 +536,87 @@ time_ns_per_leaf (TSweep &&sweep, const std::size_t num_leaves, std::uint64_t &c
   }
   const double duration = std::chrono::duration<double> (clock::now () - start).count ();
   return duration / (static_cast<double> (num_sweeps) * static_cast<double> (num_leaves)) * 1e9;
+}
+
+/** Run the batch MPI case for a typed element: Pack and unpack all leaves with the type-erased functions of the scheme,
+ * with a pointer array that is built once outside the timed loop (the best case of today), and with the typed batch
+ * functions, on the communicator sc_MPI_COMM_SELF. The packed bytes and the unpacked elements must agree.
+ * \tparam TElement The typed element.
+ * \param [in] scheme The scheme.
+ * \param [in] leaves The leaves.
+ * \param [in] repetitions The number of repetitions.
+ * \param [out] result The results.
+ */
+template <typename TElement>
+static void
+run_mpi_case (const t8_scheme *scheme, const std::vector<TElement> &leaves, const int repetitions, mpi_result &result)
+{
+  const t8_eclass_t eclass = TElement::eclass;
+  const std::size_t num_leaves = leaves.size ();
+  const sc_MPI_Comm comm = sc_MPI_COMM_SELF;
+  const int size = TElement::MPI_Pack_size (num_leaves, comm);
+  std::vector<unsigned char> erased_buffer (size);
+  std::vector<unsigned char> typed_buffer (size);
+
+  /* The pointer arrays of the type-erased functions are built once. */
+  std::vector<t8_element_t *> leaf_pointers (num_leaves);
+  std::vector<TElement> erased_out (num_leaves, TElement::root ());
+  std::vector<TElement> typed_out (num_leaves, TElement::root ());
+  std::vector<t8_element_t *> out_pointers (num_leaves);
+  for (std::size_t ileaf = 0; ileaf < num_leaves; ++ileaf) {
+    leaf_pointers[ileaf] = const_cast<t8_element_t *> (leaves[ileaf].handle ());
+    out_pointers[ileaf] = erased_out[ileaf].handle ();
+  }
+
+  result.erased_pack_ns = result.typed_pack_ns = result.erased_unpack_ns = result.typed_unpack_ns = 1e300;
+  int erased_position = 0;
+  int typed_position = 0;
+  std::uint64_t unused = 0;
+  for (int irepetition = 0; irepetition < repetitions; ++irepetition) {
+    result.erased_pack_ns
+      = std::min (result.erased_pack_ns, time_ns_per_leaf (
+                                           [&] {
+                                             erased_position = 0;
+                                             scheme->element_MPI_Pack (
+                                               eclass, leaf_pointers.data (), static_cast<unsigned int> (num_leaves),
+                                               erased_buffer.data (), size, &erased_position, comm);
+                                             return static_cast<std::uint64_t> (erased_position);
+                                           },
+                                           num_leaves, unused));
+    result.typed_pack_ns = std::min (result.typed_pack_ns, time_ns_per_leaf (
+                                                             [&] {
+                                                               typed_position = 0;
+                                                               TElement::MPI_Pack (leaves, typed_buffer.data (), size,
+                                                                                   &typed_position, comm);
+                                                               return static_cast<std::uint64_t> (typed_position);
+                                                             },
+                                                             num_leaves, unused));
+    result.erased_unpack_ns
+      = std::min (result.erased_unpack_ns, time_ns_per_leaf (
+                                             [&] {
+                                               int position = 0;
+                                               scheme->element_MPI_Unpack (
+                                                 eclass, erased_buffer.data (), size, &position, out_pointers.data (),
+                                                 static_cast<unsigned int> (num_leaves), comm);
+                                               return static_cast<std::uint64_t> (position);
+                                             },
+                                             num_leaves, unused));
+    result.typed_unpack_ns = std::min (result.typed_unpack_ns, time_ns_per_leaf (
+                                                                 [&] {
+                                                                   int position = 0;
+                                                                   TElement::MPI_Unpack (typed_buffer.data (), size,
+                                                                                         &position, typed_out, comm);
+                                                                   return static_cast<std::uint64_t> (position);
+                                                                 },
+                                                                 num_leaves, unused));
+  }
+
+  result.equal = erased_position == typed_position
+                 && std::memcmp (erased_buffer.data (), typed_buffer.data (), erased_position) == 0;
+  for (std::size_t ileaf = 0; ileaf < num_leaves; ++ileaf) {
+    result.equal
+      = result.equal && erased_out[ileaf].is_equal (leaves[ileaf]) && typed_out[ileaf].is_equal (leaves[ileaf]);
+  }
 }
 
 /** Run one case for a typed element: Build the leaves, run all variants interleaved for the repetitions and keep the
@@ -569,6 +662,7 @@ run_case (const t8_scheme *scheme, const int level, const int repetitions, case_
              [&] { return sweep_visit_per_leaf (scheme, opaque (eclass), leaves_pointer, num_leaves, opaque (mask)); });
     measure (V4_ADAPTER, [&] { return sweep_calls<TElement> (adapted, leaves_pointer, num_leaves, opaque (mask)); });
   }
+  run_mpi_case<TElement> (scheme, leaves, repetitions, result.mpi);
 }
 
 /** Run one case: The sweeps run inside a visit of the scheme, which provides the typed element.
@@ -611,18 +705,25 @@ run_benchmark (const int level_delta, const int repetitions)
   }
   std::printf ("| check\n");
 
+  struct mpi_line
+  {
+    const char *name;
+    mpi_result mpi;
+  };
+  std::vector<mpi_line> mpi_lines;
   bool all_equal = true;
   for (const benchmark_case &bc : cases) {
     const t8_scheme *scheme = new_scheme (bc.collection);
     case_result result;
     run_case_in_visit (scheme, bc, bc.level + level_delta, repetitions, result);
     scheme->unref ();
+    mpi_lines.push_back ({ bc.name, result.mpi });
 
     bool equal = true;
     for (int ivariant = 1; ivariant < NUM_VARIANTS; ++ivariant) {
       equal = equal && result.checksum[ivariant] == result.checksum[V0_ERASED];
     }
-    all_equal = all_equal && equal;
+    all_equal = all_equal && equal && result.mpi.equal;
     std::printf ("%-16s %8zu |", bc.name, result.num_leaves);
     for (int ivariant = 0; ivariant < NUM_VARIANTS; ++ivariant) {
       std::printf (" %7.1f (%5.2f)   ", result.best_ns_per_leaf[ivariant],
@@ -631,6 +732,14 @@ run_benchmark (const int level_delta, const int repetitions)
     std::printf ("| %s\n", equal ? "equal" : "CHECKSUMS DIFFER");
   }
   std::printf ("(columns: ns per leaf and the ratio to V0 in brackets, lower is faster)\n");
+  std::printf ("batch MPI on sc_MPI_COMM_SELF, ns per element and the ratio typed / erased\n");
+  std::printf ("%-16s | %-20s %-20s | check\n", "case", "pack", "unpack");
+  for (const mpi_line &line : mpi_lines) {
+    std::printf ("%-16s | %6.1f / %6.1f (%4.2f) %6.1f / %6.1f (%4.2f) | %s\n", line.name, line.mpi.erased_pack_ns,
+                 line.mpi.typed_pack_ns, line.mpi.typed_pack_ns / line.mpi.erased_pack_ns, line.mpi.erased_unpack_ns,
+                 line.mpi.typed_unpack_ns, line.mpi.typed_unpack_ns / line.mpi.erased_unpack_ns,
+                 line.mpi.equal ? "equal" : "BYTES DIFFER");
+  }
   return all_equal ? 0 : 1;
 }
 
