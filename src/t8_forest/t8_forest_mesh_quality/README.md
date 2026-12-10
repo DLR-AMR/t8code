@@ -9,7 +9,7 @@ The functions are C++ only. The functions that compute global statistics are col
 
 ## The aspect ratio
 
-The aspect ratio (AR) measure how much an element differs from the ideal, regular element of its shape:
+The aspect ratio (AR) measures how much an element differs from the ideal, regular element of its shape:
 
 ```
 AR = L_max * |∂E| / (d * |E|) / c_E
@@ -50,39 +50,7 @@ The AR is computed from the corner coordinates of an element. Curved geometries 
   Measures*, 2002. [Preprint (PDF)](https://people.eecs.berkeley.edu/~jrs/papers/elemj.pdf).
   Explains why element shape matters for finite elements and surveys quality measures.
 
-## Files
-
-#### [t8_forest_aspect_ratio.hxx](t8_forest_aspect_ratio.hxx), [t8_forest_aspect_ratio.cxx](t8_forest_aspect_ratio.cxx)
-
-| Function | Purpose |
-|----------|---------|
-| `t8_forest_element_aspect_ratio` | AR of a single element. |
-| `t8_forest_compute_element_aspect_ratios` | AR of every local leaf element as per element data (one entry per element, in forest order). |
-| `t8_forest_compute_aspect_ratio_stats` | Global minimum, maximum, average and a histogram of 1/AR in 10 bins (collective). Optionally from already computed per element data. |
-| `t8_forest_average_aspect_ratio`, `t8_forest_max_aspect_ratio` | Shortcuts for the average AR and the AR of the worst element (collective). |
-| `t8_forest_print_aspect_ratio` | Prints best, worst and average AR and a gmsh-style histogram on rank 0. |
-| `t8_forest_write_vtk_aspect_ratio` | Writes the forest to vtu files with the cell data `aspect_ratio` and `aspect_ratio_quality` (= 1/AR), e.g. for ParaView (collective). |
-
-The forest does not store the aspect ratios. If you need them several times, compute them once with `t8_forest_compute_element_aspect_ratios` and pass the vector to the statistics and output functions:
-
-```cpp
-#include <t8_forest/t8_forest_mesh_quality/t8_forest_aspect_ratio.hxx>
-
-/* Quick overview. */
-t8_forest_print_aspect_ratio (forest);
-
-/* Compute the aspect ratios once and reuse them. */
-const std::vector<double> aspect_ratios = t8_forest_compute_element_aspect_ratios (forest);
-const t8_forest_aspect_ratio_stats stats = t8_forest_compute_aspect_ratio_stats (forest, aspect_ratios);
-t8_forest_print_aspect_ratio (stats);
-t8_forest_write_vtk_aspect_ratio (forest, "my_forest", aspect_ratios);
-```
-
 ## See also
 
-- [example/forest/t8_example_aspect_ratio.cxx](../../../example/forest/t8_example_aspect_ratio.cxx): creates meshes with
-  particularly good and bad elements and writes them to vtu files, to compare with ParaView.
 - [test/t8_forest/t8_gtest_aspect_ratio.cxx](../../../test/t8_forest/t8_gtest_aspect_ratio.cxx): tests with
   analytically known aspect ratios.
-- [mesh_handle/competences/aspect_ratio_competences.hxx](../../../mesh_handle/competences/aspect_ratio_competences.hxx):
-  the same functionality for the mesh handle.

@@ -22,7 +22,7 @@
 
 /**
  * \file t8_gtest_aspect_ratio.cxx
- * Tests for the mesh quality functions in \ref t8_forest_aspect_ratio.hxx.
+ * Tests for the aspect ratio in \ref t8_forest_aspect_ratio.hxx, evaluated with the functions in \ref t8_forest_mesh_quality.hxx.
  *
  * Every test builds a forest whose elements have an aspect ratio (AR) that we know analytically,
  * and compares the computed aspect ratios and statistics with it.
@@ -35,7 +35,7 @@
  *  - reference_elements:   One tree that is the reference element of its class, uniformly refined.
  *                            Uniform refinement of a reference element only creates scaled copies of it, so all elements of one shape have the same AR.
  *  - distorted_quads:      Rectangles and a parallelogram with known aspect ratios, a rotated square in 3D,
- *                            and the statistics and print function of a forest with difference aspect ratios.
+ *                            and the statistics and output function of a forest with different aspect ratios.
  *  - stretched_hex:        A 4 x 2 x 1 box.
  * This is a serial test.
  */
@@ -43,6 +43,7 @@
 #include <gtest/gtest.h>
 #include <t8.h>
 #include <t8_forest/t8_forest_mesh_quality/t8_forest_aspect_ratio.hxx>
+#include <t8_forest/t8_forest_mesh_quality/t8_forest_mesh_quality.hxx>
 #include <t8_cmesh/t8_cmesh.h>
 #include <t8_cmesh/t8_cmesh.hxx>
 #include <t8_forest/t8_forest_general.h>
@@ -87,15 +88,15 @@ t8_test_forest_from_vertices (const t8_eclass_t eclass, const std::vector<std::v
 }
 
 /** Compute the histogram bin that an aspect ratio belongs to, as documented for
- *  \ref t8_forest_aspect_ratio_stats::histogram: bin i holds 1/AR in [i/N, (i+1)/N).
+ *  \ref t8_forest_quality_stats::histogram, i.e. bin i holds the normalized quantity 1/AR in [i/N, (i+1)/N).
  *  \param [in] aspect_ratio An aspect ratio >= 1. Should not be close to a bin boundary.
  *  \return                  The bin of \a aspect_ratio.
  */
 static int
 t8_test_histogram_bin (const double aspect_ratio)
 {
-  const int bin = static_cast<int> (T8_FOREST_ASPECT_RATIO_NUM_BINS / aspect_ratio);
-  return std::min (bin, T8_FOREST_ASPECT_RATIO_NUM_BINS - 1);
+  const int bin = static_cast<int> (T8_FOREST_QUALITY_NUM_BINS / aspect_ratio);
+  return std::min (bin, T8_FOREST_QUALITY_NUM_BINS - 1);
 }
 
 /** Check the aspect ratio of every element of a serial forest and the statistics of the forest.
@@ -110,7 +111,7 @@ t8_test_check_forest (t8_forest_t forest, TExpectedAspectRatio expected_ar)
   double expected_sum = 0.0;
   double expected_min = std::numeric_limits<double>::infinity ();
   double expected_max = -std::numeric_limits<double>::infinity ();
-  std::array<t8_gloidx_t, T8_FOREST_ASPECT_RATIO_NUM_BINS> expected_histogram {};
+  std::array<t8_gloidx_t, T8_FOREST_QUALITY_NUM_BINS> expected_histogram {};
 
   /* Check every element and compute the expected statistics from the expected values. */
   const t8_locidx_t num_local_trees = t8_forest_get_num_local_trees (forest);
@@ -136,20 +137,20 @@ t8_test_check_forest (t8_forest_t forest, TExpectedAspectRatio expected_ar)
   ASSERT_GT (num_elements, 0);
   const double expected_average = expected_sum / num_elements;
 
-  const t8_forest_aspect_ratio_stats stats = t8_forest_compute_aspect_ratio_stats (forest);
+  const std::vector<double> element_aspect_ratios
+    = t8_forest_compute_element_quality (forest, t8_forest_aspect_ratio_measure);
+  const t8_forest_quality_stats stats
+    = t8_forest_compute_quality_stats (forest, t8_forest_aspect_ratio_measure, element_aspect_ratios);
   EXPECT_EQ (stats.num_elements, num_elements);
   EXPECT_NEAR (stats.average, expected_average, T8_PRECISION_SQRT_EPS);
   EXPECT_NEAR (stats.min, expected_min, T8_PRECISION_SQRT_EPS);
   EXPECT_NEAR (stats.max, expected_max, T8_PRECISION_SQRT_EPS);
-  for (int ibin = 0; ibin < T8_FOREST_ASPECT_RATIO_NUM_BINS; ++ibin) {
+  for (int ibin = 0; ibin < T8_FOREST_QUALITY_NUM_BINS; ++ibin) {
     EXPECT_EQ (stats.histogram[ibin], expected_histogram[ibin]) << "Histogram bin " << ibin;
   }
-
-  EXPECT_NEAR (t8_forest_average_aspect_ratio (forest), expected_average, T8_PRECISION_SQRT_EPS);
-  EXPECT_NEAR (t8_forest_max_aspect_ratio (forest), expected_max, T8_PRECISION_SQRT_EPS);
 }
 
-/** The vertices of the ideal element of a class, with the same orientation as the reference element. *
+/** The vertices of the ideal element of a class, with the same orientation as the reference element.
  *  \param [in] eclass An element class.
  *  \return            The coordinates of the vertices (3 doubles per vertex).
  */
@@ -207,7 +208,7 @@ TEST_P (t8_gtest_aspect_ratio_ideal, ideal_elements)
 
 INSTANTIATE_TEST_SUITE_P (t8_gtest_mesh_quality, t8_gtest_aspect_ratio_ideal, AllEclasses, print_eclass);
 
-/** The aspect ratio of everyelement of a give shape in a uniformly refined reference element.
+/** The aspect ratio of every element of a give shape in a uniformly refined reference element.
  *  \param [in] shape An element shape.
  *  \return           The aspect ratio, computed by hand.
  */
@@ -321,20 +322,24 @@ TEST (t8_gtest_mesh_quality, distorted_quads)
 
   t8_test_check_forest (forest, [&] (t8_locidx_t itree, t8_element_shape_t) { return expected_per_tree[itree]; });
 
-  const t8_forest_aspect_ratio_stats stats = t8_forest_compute_aspect_ratio_stats (forest);
+  const t8_forest_quality_measure &measure = t8_forest_aspect_ratio_measure;
+  const std::vector<double> element_aspect_ratios = t8_forest_compute_element_quality (forest, measure);
+  const t8_forest_quality_stats stats = t8_forest_compute_quality_stats (forest, measure, element_aspect_ratios);
   EXPECT_EQ (stats.num_elements, 4 * (1 << (2 * level)));
   EXPECT_NEAR (stats.min, 1.0, T8_PRECISION_SQRT_EPS);
   EXPECT_NEAR (stats.max, 5.5, T8_PRECISION_SQRT_EPS);
   EXPECT_NEAR (stats.average, (1.0 + sqrt2 + 1.5 + 5.5) / 4, T8_PRECISION_SQRT_EPS);
 
   /* The bins of 1/AR = 1, 0.71, 0.67 and 0.18 are 9, 7, 6 and 1. */
-  for (int ibin = 0; ibin < T8_FOREST_ASPECT_RATIO_NUM_BINS; ++ibin) {
+  for (int ibin = 0; ibin < T8_FOREST_QUALITY_NUM_BINS; ++ibin) {
     const bool is_filled = ibin == 9 || ibin == 7 || ibin == 6 || ibin == 1;
     EXPECT_EQ (stats.histogram[ibin], is_filled ? (1 << (2 * level)) : 0) << "Histogram bin " << ibin;
   }
 
-  /* Output cannot be checked, but the function should run without errors. */
-  t8_forest_print_aspect_ratio (forest);
+  /* Output cannot be checked, but functions should run without errors. */
+  t8_forest_print_quality_stats (measure, stats);
+  EXPECT_TRUE (
+    t8_forest_write_vtk_quality (forest, "t8_gtest_aspect_ratio_distorted_quads", measure, element_aspect_ratios));
 
   t8_forest_unref (&forest);
 }
