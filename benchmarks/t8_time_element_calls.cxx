@@ -35,14 +35,11 @@
  *
  * After the sweeps, the benchmark compares the batch MPI functions on sc_MPI_COMM_SELF, for all leaves at once, per
  * element: the type-erased pack and unpack of the scheme (with the pointer array built once) against the typed batch
- * members. The unpack is timed in three ways, because the typed member fills its outputs with the root and the erased
- * function writes into outputs that exist already:
- * - unpack: erased unpack into outputs that were created once, against the typed member MPI_Unpack, which fills the
- *   whole span with the root on every call (its contract);
- * - unpack without fill (variant A): the same erased unpack against the unpack of the eclass scheme in chunks of 64
- *   elements without the fill, into outputs that were filled once before the timing loop. It is what the member does
- *   after its fill. The typed member itself is not changed;
- * - cycle (variant B): the cost of a complete cycle with the creation of the outputs. Erased: a pointer array,
+ * members. The unpack is timed in two ways:
+ * - unpack: the erased unpack and the typed member MPI_Unpack, both into outputs that were created once before the
+ *   timing loop. The member does not fill the outputs (it unpacks directly, in chunks of 64 elements with a pointer
+ *   array on the stack), so both sides do the same work;
+ * - cycle: the cost of a complete cycle with the creation of the outputs. Erased: a pointer array,
  *   t8_scheme::element_new of n elements (a pool allocation and element_init per element, as a caller of today does),
  *   element_MPI_Unpack and element_destroy. Typed: construction of a std::vector of n roots and MPI_Unpack. The creation
  *   alone (the same without the unpack) is reported as well.
@@ -513,16 +510,15 @@ sweep_visit_per_leaf (const t8_scheme *scheme, const t8_eclass_t eclass, const v
 /** The results of the batch MPI case: the best time per element and whether the results agree. */
 struct mpi_result
 {
-  double erased_pack_ns = 0;         /**< The minimal time per element of the type-erased pack in ns. */
-  double typed_pack_ns = 0;          /**< The minimal time per element of the typed batch pack in ns. */
-  double erased_unpack_ns = 0;       /**< The type-erased unpack into existing outputs in ns. */
-  double typed_unpack_ns = 0;        /**< The typed member MPI_Unpack, which fills with the root in ns. */
-  double typed_unpack_nofill_ns = 0; /**< Variant A: the unpack of the eclass scheme without the fill in ns. */
-  double erased_cycle_ns = 0;        /**< Variant B: element_new, unpack and element_destroy in ns. */
-  double typed_cycle_ns = 0;         /**< Variant B: vector of roots and MPI_Unpack in ns. */
-  double erased_create_ns = 0;       /**< The creation alone: element_new and element_destroy in ns. */
-  double typed_create_ns = 0;        /**< The creation alone: the vector of roots in ns. */
-  bool equal = false;                /**< True if the packed bytes and the unpacked elements agree. */
+  double erased_pack_ns = 0;   /**< The minimal time per element of the type-erased pack in ns. */
+  double typed_pack_ns = 0;    /**< The minimal time per element of the typed batch pack in ns. */
+  double erased_unpack_ns = 0; /**< The type-erased unpack into existing outputs in ns. */
+  double typed_unpack_ns = 0;  /**< The typed member MPI_Unpack into existing outputs in ns. */
+  double erased_cycle_ns = 0;  /**< The cycle: element_new, unpack and element_destroy in ns. */
+  double typed_cycle_ns = 0;   /**< The cycle: vector of roots and MPI_Unpack in ns. */
+  double erased_create_ns = 0; /**< The creation alone: element_new and element_destroy in ns. */
+  double typed_create_ns = 0;  /**< The creation alone: the vector of roots in ns. */
+  bool equal = false;          /**< True if the packed bytes and the unpacked elements agree. */
 };
 
 /** The results of a case: the best time per leaf and the checksum of every variant. */
@@ -559,36 +555,10 @@ time_ns_per_leaf (TSweep &&sweep, const std::size_t num_leaves, std::uint64_t &c
   return duration / (static_cast<double> (num_sweeps) * static_cast<double> (num_leaves)) * 1e9;
 }
 
-/** The unpack of the typed member without its fill: the same chunks of 64 elements and the same pointer array on the
- * stack, but the elements are not set to the root first. The outputs have to be elements already (variant A of the
- * batch MPI case).
- * \tparam TElement The typed element.
- * \param [in] recvbuf The buffer that holds the packed elements.
- * \param [in] buffer_size The size of the buffer in bytes.
- * \param [in,out] position The position in the buffer.
- * \param [in,out] elements The elements to unpack into.
- * \param [in] comm The communicator.
- */
-template <typename TElement>
-static void
-unpack_without_fill (void *recvbuf, const int buffer_size, int *position, const std::span<TElement> elements,
-                     sc_MPI_Comm comm)
-{
-  std::array<t8_element_t *, TElement::mpi_chunk_size> pointers;
-  for (std::size_t offset = 0; offset < elements.size (); offset += TElement::mpi_chunk_size) {
-    const std::size_t count = std::min (TElement::mpi_chunk_size, elements.size () - offset);
-    for (std::size_t ielement = 0; ielement < count; ++ielement) {
-      pointers[ielement] = elements[offset + ielement].handle ();
-    }
-    typename TElement::eclass_scheme_type {}.element_MPI_Unpack (recvbuf, buffer_size, position, pointers.data (),
-                                                                 static_cast<unsigned int> (count), comm);
-  }
-}
-
 /** Run the batch MPI case for a typed element: Pack and unpack all leaves with the type-erased functions of the scheme,
  * with a pointer array that is built once outside the timed loop (the best case of today), and with the typed batch
- * functions, on the communicator sc_MPI_COMM_SELF. The unpack is timed as described in the file documentation (with the
- * fill of the member, without it, and as a cycle with the creation of the outputs). The packed bytes and the unpacked
+ * functions, on the communicator sc_MPI_COMM_SELF. The unpack is timed as described in the file documentation (into existing
+ * outputs, and as a cycle with the creation of the outputs). The packed bytes and the unpacked
  * elements must agree.
  * \tparam TElement The typed element.
  * \param [in] scheme The scheme.
@@ -611,14 +581,13 @@ run_mpi_case (const t8_scheme *scheme, const std::vector<TElement> &leaves, cons
   std::vector<t8_element_t *> leaf_pointers (num_leaves);
   std::vector<TElement> erased_out (num_leaves, TElement::root ());
   std::vector<TElement> typed_out (num_leaves, TElement::root ());
-  std::vector<TElement> nofill_out (num_leaves, TElement::root ()); /* Filled once, before the timing loop. */
   std::vector<t8_element_t *> out_pointers (num_leaves);
   for (std::size_t ileaf = 0; ileaf < num_leaves; ++ileaf) {
     leaf_pointers[ileaf] = const_cast<t8_element_t *> (leaves[ileaf].handle ());
     out_pointers[ileaf] = erased_out[ileaf].handle ();
   }
 
-  /* One cycle of variant B, erased: the pointer array, the creation by element_new, the unpack and element_destroy.
+  /* One cycle, erased: the pointer array, the creation by element_new, the unpack and element_destroy.
    * The pointer array is part of the cycle, since element_new needs one. */
   const unsigned int count = static_cast<unsigned int> (num_leaves);
   auto erased_cycle = [&] (std::vector<t8_element_t *> *keep) {
@@ -638,7 +607,7 @@ run_mpi_case (const t8_scheme *scheme, const std::vector<TElement> &leaves, cons
   };
 
   result.erased_pack_ns = result.typed_pack_ns = result.erased_unpack_ns = result.typed_unpack_ns = 1e300;
-  result.typed_unpack_nofill_ns = result.erased_cycle_ns = result.typed_cycle_ns = 1e300;
+  result.erased_cycle_ns = result.typed_cycle_ns = 1e300;
   result.erased_create_ns = result.typed_create_ns = 1e300;
   int erased_position = 0;
   int typed_position = 0;
@@ -680,17 +649,7 @@ run_mpi_case (const t8_scheme *scheme, const std::vector<TElement> &leaves, cons
                                                                    return static_cast<std::uint64_t> (position);
                                                                  },
                                                                  num_leaves, unused));
-    /* Variant A: the unpack of the eclass scheme without the fill, into the outputs that were filled once. */
-    result.typed_unpack_nofill_ns
-      = std::min (result.typed_unpack_nofill_ns, time_ns_per_leaf (
-                                                   [&] {
-                                                     int position = 0;
-                                                     unpack_without_fill<TElement> (typed_buffer.data (), size,
-                                                                                    &position, nofill_out, comm);
-                                                     return static_cast<std::uint64_t> (position);
-                                                   },
-                                                   num_leaves, unused));
-    /* Variant B: the complete cycles. */
+    /* The complete cycles. */
     result.erased_cycle_ns = std::min (result.erased_cycle_ns,
                                        time_ns_per_leaf ([&] { return erased_cycle (nullptr); }, num_leaves, unused));
     result.typed_cycle_ns = std::min (result.typed_cycle_ns,
@@ -723,21 +682,18 @@ run_mpi_case (const t8_scheme *scheme, const std::vector<TElement> &leaves, cons
                     num_leaves, unused));
   }
 
-  /* The checks: The packed bytes and all unpacked elements are equal to the leaves, also those of variant A and of
-   * a cycle of variant B (the erased cycle once more, with the elements kept for the comparison). */
+  /* The checks: The packed bytes and all unpacked elements are equal to the leaves, also those of a cycle (the erased
+   * cycle once more, with the elements kept for the comparison). */
   result.equal = erased_position == typed_position
                  && std::memcmp (erased_buffer.data (), typed_buffer.data (), erased_position) == 0;
-  int position = 0;
-  unpack_without_fill<TElement> (typed_buffer.data (), size, &position, std::span<TElement> (nofill_out), comm);
   std::vector<TElement> cycle_out (num_leaves, TElement::root ());
-  position = 0;
+  int position = 0;
   TElement::MPI_Unpack (typed_buffer.data (), size, &position, cycle_out, comm);
   std::vector<t8_element_t *> kept;
   erased_cycle (&kept);
   for (std::size_t ileaf = 0; ileaf < num_leaves; ++ileaf) {
     result.equal = result.equal && erased_out[ileaf].is_equal (leaves[ileaf])
-                   && typed_out[ileaf].is_equal (leaves[ileaf]) && nofill_out[ileaf].is_equal (leaves[ileaf])
-                   && cycle_out[ileaf].is_equal (leaves[ileaf])
+                   && typed_out[ileaf].is_equal (leaves[ileaf]) && cycle_out[ileaf].is_equal (leaves[ileaf])
                    && scheme->element_is_equal (eclass, kept[ileaf], leaves[ileaf].handle ());
   }
   scheme->element_destroy (eclass, static_cast<int> (num_leaves), kept.data ());
@@ -857,18 +813,16 @@ run_benchmark (const int level_delta, const int repetitions)
   }
   std::printf ("(columns: ns per leaf and the ratio to V0 in brackets, lower is faster)\n");
   std::printf ("batch MPI on sc_MPI_COMM_SELF, ns per element: ratio typed / erased (erased ns / typed ns)\n");
-  std::printf ("%-16s | %-24s | %-24s | %-24s | check\n", "case", "pack", "unpack (member, fill)",
-               "unpack A (no fill)");
+  std::printf ("%-16s | %-24s | %-24s | check\n", "case", "pack", "unpack (into existing outputs)");
   for (const mpi_line &line : mpi_lines) {
     const mpi_result &m = line.mpi;
-    std::printf ("%-16s | %5.2f (%6.1f / %6.1f)  | %5.2f (%6.1f / %6.1f)  | %5.2f (%6.1f / %6.1f)  | %s\n", line.name,
+    std::printf ("%-16s | %5.2f (%6.1f / %6.1f)  | %5.2f (%6.1f / %6.1f)  | %s\n", line.name,
                  m.typed_pack_ns / m.erased_pack_ns, m.erased_pack_ns, m.typed_pack_ns,
                  m.typed_unpack_ns / m.erased_unpack_ns, m.erased_unpack_ns, m.typed_unpack_ns,
-                 m.typed_unpack_nofill_ns / m.erased_unpack_ns, m.erased_unpack_ns, m.typed_unpack_nofill_ns,
                  m.equal ? "equal" : "BYTES DIFFER");
   }
   std::printf ("unpack with creation of the outputs: ratio typed / erased (erased ns / typed ns)\n");
-  std::printf ("%-16s | %-24s | %-24s\n", "case", "B: cycle (new+unpack+destroy)", "creation alone");
+  std::printf ("%-16s | %-24s | %-24s\n", "case", "cycle (new+unpack+destroy)", "creation alone");
   for (const mpi_line &line : mpi_lines) {
     const mpi_result &m = line.mpi;
     std::printf ("%-16s | %5.2f (%6.1f / %6.1f)  | %5.2f (%6.1f / %6.1f)\n", line.name,
