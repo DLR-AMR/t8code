@@ -184,9 +184,9 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
       if (detail::adapt_registry::get (m_forest) != nullptr) {
         detail::adapt_registry::unregister_context (m_forest);
       }
-      // The uncommitted forest uses m_forest as set_from without referencing it (see e.g. set_adapt).
-      // Destroying the uncommitted forest unreferences set_from, so we reference m_forest beforehand to keep
-      // the reference count consistent with the unref of m_forest below.
+      /* The uncommitted forest uses m_forest as set_from without referencing it (see e.g. set_adapt).
+       * Destroying the uncommitted forest unreferences set_from, so we reference m_forest beforehand to keep
+       * the reference count consistent with the unref of m_forest below. */
       if (t8_forest_get_set_from (m_uncommitted_forest) != nullptr) {
         t8_forest_ref (m_forest);
       }
