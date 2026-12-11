@@ -245,7 +245,7 @@ t8_test_ghost_hypercube (t8_eclass_t eclass, int level, sc_MPI_Comm comm, int ma
     t8_cmesh_new_hypercube (&cmesh, eclass, comm, 0, 0, 0);
   }
   else if (eclass == T8_ECLASS_COUNT) {
-    // Build a 3D hybrid hypercube with tets, hexes and prisms
+    // Build a 3D hybrid hypercube with tets, hexes, prisms and pyramids
     t8_cmesh_init (&cmesh);
     t8_cmesh_new_hypercube_hybrid (cmesh, comm, 0);
   }
