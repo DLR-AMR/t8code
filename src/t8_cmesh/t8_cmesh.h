@@ -236,8 +236,11 @@ t8_cmesh_set_partition_uniform (t8_cmesh_t cmesh, const int element_level, const
 
 /** Refine the cmesh to a given level.
  * Thus split each tree into x^level subtrees
- * TODO: implement */
-/* If level = 0  then no refinement is performed */
+ * TODO: implement
+ * \param [in,out] cmesh   The cmesh to be updated.
+ * \param [in]     level   The refinement level. If level = 0 then no refinement is performed.
+ * \param [in]     scheme  The element scheme describing the refinement pattern.
+ */
 void
 t8_cmesh_set_refine (t8_cmesh_t cmesh, const int level, const t8_scheme_c *scheme);
 
@@ -451,6 +454,7 @@ t8_cmesh_commit (t8_cmesh_t cmesh, sc_MPI_Comm comm);
  * \note IMPORTANT: Currently, this functionality is deactivated, because it is outdated.
  *                  Calling it will thus result in an error.
  * \note So far, it was only legal to save cmeshes that use the linear geometry.
+ * \return True if the cmesh was saved successfully, false otherwise.
  */
 int
 t8_cmesh_save (t8_cmesh_t cmesh, const char *fileprefix);
@@ -463,6 +467,7 @@ t8_cmesh_save (t8_cmesh_t cmesh, const char *fileprefix);
  *
  * \note IMPORTANT: Currently, this functionality is deactivated, because it is outdated.
  *                  Calling it will thus result in an error.
+ * \return The loaded cmesh, or NULL if loading failed.
  */
 t8_cmesh_t
 t8_cmesh_load (const char *filename, sc_MPI_Comm comm);
@@ -479,6 +484,7 @@ t8_cmesh_load (const char *filename, sc_MPI_Comm comm);
  * \note IMPORTANT: Currently, this functionality is deactivated, because it is outdated.
  *                  Calling it will thus result in an error.
  * \note \a procs_per_node is only relevant in mode==JUQUEEN. If \a num_files = 1 a replicated cmesh is constructed.
+ * \return The loaded and distributed cmesh, or NULL if loading failed.
  */
 t8_cmesh_t
 t8_cmesh_load_and_distribute (const char *fileprefix, int num_files, sc_MPI_Comm comm, t8_load_mode_t mode,
@@ -508,6 +514,7 @@ t8_cmesh_is_partitioned (t8_cmesh_t cmesh);
 /** Get the dimension of a cmesh.
  * \param [in]  cmesh   The cmesh.
  * \a cmesh must be committed before calling this function.
+ * \return The dimension of \a cmesh.
  */
 int
 t8_cmesh_get_dimension (const t8_cmesh_t cmesh);
@@ -875,7 +882,14 @@ void
 t8_cmesh_translate_coordinates (const double *coords_in, double *coords_out, const int num_vertices,
                                 const double translate[3]);
 
-/**TODO: Add proper documentation*/
+/** Translate a list of vertex coordinates together with a list of vertex indices
+ * into a list of the coordinates of these vertices, as needed for the tree vertex attributes.
+ * \param [in]  tvertices      The indices of the vertices of the tree in \a vertices.
+ * \param [in]  vertices       The coordinates of all vertices, 3 doubles per vertex.
+ * \param [out] attr_vertices  On output the coordinates of the vertices of the tree,
+ *                             3 doubles per vertex. Must have length 3 * \a num_vertices.
+ * \param [in]  num_vertices   The number of vertices of the tree.
+ */
 void
 t8_cmesh_new_translate_vertices_to_attributes (const t8_locidx_t *tvertices, const double *vertices,
                                                double *attr_vertices, const int num_vertices);

@@ -1057,8 +1057,10 @@ struct t8_partition_search_with_batched_queries: public t8_partition_search<Udat
       queries (queries)
   {
   }
+
   /**
    * Updates the queries associated with the object.
+   * \param[in] queries  The new queries.
    */
   void
   update_queries (std::vector<Query_T> &queries)

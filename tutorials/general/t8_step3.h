@@ -38,13 +38,18 @@ T8_EXTERN_C_BEGIN ();
 
 /** This is the main program of this example. It creates a coarse mesh and a forest,
  *  adapts the forest and writes some output.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
  */
 int
 t8_step3_main (int argc, char **argv);
 
 /* Functions used for other examples are below. */
 
-/** Print the local and global number of elements of a forest. */
+/** Print the local and global number of elements of a forest.
+ * \param [in] forest  The forest whose element counts are printed.
+ */
 void
 t8_step3_print_forest_information (t8_forest_t forest);
 

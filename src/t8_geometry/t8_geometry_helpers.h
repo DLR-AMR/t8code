@@ -132,6 +132,9 @@ t8_geom_get_ref_intersection (int edge_index, const double *ref_coords, double r
  *                                    glob_ref_point onto the edge with edge_index.
  * \param [in]    glob_ref_point      Array containing the coordinates of the reference point
  *                                    mapped into the global space.
+ * \return                            The scaling factor, i.e. the ratio of the distance between the vertex
+ *                                    opposite to the edge and \a glob_ref_point to the distance between that
+ *                                    vertex and \a glob_intersection.
  */
 double
 t8_geom_get_triangle_scaling_factor (int edge_index, const double *tree_vertices, const double *glob_intersection,

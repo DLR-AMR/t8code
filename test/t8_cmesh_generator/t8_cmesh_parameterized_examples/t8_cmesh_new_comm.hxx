@@ -36,6 +36,7 @@ namespace new_cmesh_comm
 
 /** Function to convert parameter values to a string.
  * \param [in] comm The communicator used.
+ * \return A string encoding the parameter values, used to name the test case.
  */
 std::string
 make_param_string (const sc_MPI_Comm &comm)
@@ -49,7 +50,11 @@ make_param_string (const sc_MPI_Comm &comm)
 std::function<std::string (const sc_MPI_Comm)> print_function = make_param_string;
 
 /** Wraps a (cmesh, comm) -> t8_cmesh_t generator into a comm -> t8_cmesh_t function,
- * creating and initializing the cmesh on every call. */
+ * creating and initializing the cmesh on every call.
+ * \tparam Generator      Callable that takes an initialized cmesh and a communicator and builds the cmesh.
+ * \param [in] generator  The generator to wrap.
+ * \return                A function that creates, initializes and builds a new cmesh for a given communicator.
+ */
 template <typename Generator>
 std::function<t8_cmesh_t (sc_MPI_Comm)>
 wrap_with_init (Generator generator)

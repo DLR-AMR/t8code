@@ -112,13 +112,20 @@ struct t8_default_scheme_common: public t8_scheme_helpers<TEclass, TUnderlyingEc
     sc_mempool_destroy ((sc_mempool_t *) scheme_context);
   }
 
-  /** Move constructor */
+  /** Move constructor
+   * \param [in,out] other The scheme to move from. Ownership of its memory pool is transferred
+   *                       to the new scheme; \a other is left without a memory pool.
+   */
   t8_default_scheme_common (t8_default_scheme_common &&other) noexcept
     : element_size (other.element_size), scheme_context (std::exchange (other.scheme_context, nullptr))
   {
   }
 
-  /** Move assignment operator */
+  /** Move assignment operator
+   * \param [in,out] other The scheme to move from. Ownership of its memory pool is transferred
+   *                       to this scheme; \a other is left without a memory pool.
+   * \return               A reference to this scheme.
+   */
   t8_default_scheme_common &
   operator= (t8_default_scheme_common &&other) noexcept
   {
@@ -138,11 +145,18 @@ struct t8_default_scheme_common: public t8_scheme_helpers<TEclass, TUnderlyingEc
     return *this;
   }
 
-  /** Copy constructor */
+  /** Copy constructor
+   * \param [in] other The scheme to copy from. Only the element size is copied,
+   *                   a new, empty memory pool is created.
+   */
   t8_default_scheme_common (const t8_default_scheme_common &other)
     : element_size (other.element_size), scheme_context (sc_mempool_new (other.element_size)) {};
 
-  /** Copy assignment operator */
+  /** Copy assignment operator
+   * \param [in] other The scheme to copy from. Only the element size is copied,
+   *                   a new, empty memory pool is created.
+   * \return           A reference to this scheme.
+   */
   t8_default_scheme_common &
   operator= (const t8_default_scheme_common &other)
   {
@@ -171,6 +185,7 @@ struct t8_default_scheme_common: public t8_scheme_helpers<TEclass, TUnderlyingEc
   }
 
   /** Compute the number of corners of a given element.
+   * \param [in] elem The element.
    * \return The number of corners of the element.
    * \note This function is overwritten by the pyramid implementation.
   */
@@ -235,7 +250,12 @@ struct t8_default_scheme_common: public t8_scheme_helpers<TEclass, TUnderlyingEc
     t8_default_mempool_alloc ((sc_mempool_t *) scheme_context, length, elem);
   }
 
-  /** Deallocate space for a bunch of elements. */
+  /** Deallocate space for a bunch of elements.
+   * \param [in] length   The number of elements in the array.
+   * \param [in,out] elem On input an array of \a length many allocated element pointers.
+   *                      On output all these pointers will be freed.
+   *                      \a elem itself will not be freed by this function.
+   */
   inline void
   element_destroy (const int length, t8_element_t **elem) const
   {
