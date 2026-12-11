@@ -234,6 +234,7 @@ t8_stash_attribute_sort (t8_stash_t stash);
  *  \param [in]     comm    The mpi communicator which is used for broadcast.
  *  \param [in]     elem_counts An array with three entries giving the number of
  *                  elements in the classes, joinfaces and attributes arrays.
+ *  \return          The stash \a stash, filled with the entries of the root stash.
  */
 t8_stash_t
 t8_stash_bcast (t8_stash_t stash, int root, sc_MPI_Comm comm, const size_t elem_counts[3]);

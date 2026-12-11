@@ -49,19 +49,32 @@ typedef t8_eclass_t t8_element_shape_t;
 /** Maximum possible number of corner nodes of an element in a specific dimension */
 extern const int t8_element_shape_max_num_corner[T8_ECLASS_MAX_DIM + 1];
 
-/** The number of codimension-one boundaries of an element class. */
+/** The number of codimension-one boundaries of an element class.
+ * \param [in] element_shape  The shape of the element.
+ * \return                    The number of faces of \a element_shape.
+ */
 int
 t8_element_shape_num_faces (int element_shape);
 
-/** For each dimension the maximum possible number of faces of an element_shape of that dimension. */
+/** For each dimension the maximum possible number of faces of an element_shape of that dimension.
+ * \param [in] element_shape  The dimension to query, 0 <= \a element_shape <= T8_ECLASS_MAX_DIM.
+ *                            Note that, despite its name, this argument is a dimension and not a shape.
+ * \return                    The maximum number of faces of an element shape of this dimension.
+ */
 int
 t8_element_shape_max_num_faces (int element_shape);
 
-/** The number of vertices of an element class. */
+/** The number of vertices of an element class.
+ * \param [in] element_shape  The shape of the element.
+ * \return                    The number of vertices of \a element_shape.
+ */
 int
 t8_element_shape_num_vertices (int element_shape);
 
-/** The vtk cell type for the element_shape */
+/** The vtk cell type for the element_shape
+ * \param [in] element_shape  The shape of the element.
+ * \return                    The vtk cell type of \a element_shape.
+ */
 int
 t8_element_shape_vtk_type (int element_shape);
 
@@ -89,7 +102,10 @@ t8_element_shape_vtk_to_t8_corner_number (int element_shape, int index);
 int
 t8_element_shape_t8_corner_number (int element_shape, int index);
 
-/** For each element_shape, the name of this class as a string */
+/** For each element_shape, the name of this class as a string
+ * \param [in] element_shape  The shape of the element.
+ * \return                    The name of \a element_shape as a string.
+ */
 const char*
 t8_element_shape_to_string (int element_shape);
 

@@ -238,6 +238,7 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
   }
 
   /** The number of children of the element when it is refined during adaption.
+   * \return The number of children of the element when it is refined.
    */
   int
   get_num_children_per_refinement () const
