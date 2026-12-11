@@ -30,6 +30,7 @@
 #include <t8_eclass/t8_eclass.h>
 #include <t8_schemes/t8_scheme.hxx>
 #include <t8_gtest_macros.hxx>
+#include <t8_gtest_element_semantic_fields.hxx>
 #include <t8_schemes/t8_scheme_helpers.hxx>
 #include <t8_schemes/t8_default/t8_default.hxx>
 #include <t8_schemes/t8_standalone/t8_standalone.hxx>
@@ -390,4 +391,76 @@ TEST (gtest_default_quad_element_init, sets_toplevel_dimension)
   scheme->element_destroy (T8_ECLASS_QUAD, 1, &quad);
 
   scheme->unref ();
+}
+
+/** Test that root () and the bounds of every eclass scheme are compile time constants: root () is a constant of the
+ * element type, get_maxlevel and get_max_num_children are usable in constant expressions and agree with the instance
+ * call. Catches a scheme that falls back to a runtime root or runtime bounds.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, root_is_constexpr)
+{
+  using element_type = typename TypeParam::element_type;
+  constexpr auto root = TypeParam::root ();
+  static_assert (std::is_same_v<decltype (root), const element_type>);
+  constexpr int maxlevel = TypeParam::get_maxlevel ();
+  constexpr int max_num_children = TypeParam::get_max_num_children ();
+  static_assert (maxlevel >= 0);
+  static_assert (max_num_children >= 1);
+
+  const TypeParam scheme {};
+  EXPECT_EQ (scheme.get_maxlevel (), maxlevel);
+  EXPECT_EQ (scheme.get_max_num_children (), max_num_children);
+  EXPECT_EQ (scheme.element_get_level (t8_element_handle (&root)), 0);
+}
+
+/** Test that set_to_root writes the complete root: A buffer filled with 0xFF gets the same semantic fields as
+ * root (), compares equal to root () and, in debug mode, is a valid element. Catches a set_to_root that leaves fields
+ * such as the toplevel dimension of quads and hexes untouched.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, set_to_root_equals_root)
+{
+  using element_type = typename TypeParam::element_type;
+  const TypeParam scheme {};
+  const element_type root = TypeParam::root ();
+
+  alignas (element_type) unsigned char buffer[sizeof (element_type)];
+  std::memset (buffer, 0xFF, sizeof (buffer));
+  t8_element_t *element = reinterpret_cast<t8_element_t *> (buffer);
+  scheme.set_to_root (element);
+
+  EXPECT_EQ (t8_test_semantic_fields (*reinterpret_cast<const element_type *> (buffer)),
+             t8_test_semantic_fields (root));
+  EXPECT_TRUE (scheme.element_is_equal (element, t8_element_handle (&root)));
+#if T8_ENABLE_DEBUG
+  EXPECT_TRUE (scheme.element_is_valid (element));
+#endif
+}
+
+/** Test the semantic fields of root (): toplevel dimension 2 for default quads, 3 for default hexes, pyramid type
+ * T8_DPYRAMID_ROOT_TYPE and switch level -1 for default pyramids, subelement type and id 0 for subelements, and
+ * level 0 for all schemes.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, root_sets_semantic_fields)
+{
+  using element_type = typename TypeParam::element_type;
+  const element_type root = TypeParam::root ();
+
+  if constexpr (std::is_same_v<element_type, p4est_quadrant_t>) {
+    EXPECT_EQ (T8_QUAD_GET_TDIM (&root), 2);
+  }
+  else if constexpr (std::is_same_v<element_type, p8est_quadrant_t>) {
+    EXPECT_EQ (root.pad8, 3);
+  }
+  else if constexpr (std::is_same_v<element_type, t8_dpyramid_t>) {
+    EXPECT_EQ (root.pyramid.type, T8_DPYRAMID_ROOT_TYPE);
+    EXPECT_EQ (root.switch_shape_at_level, -1);
+  }
+  else if constexpr (t8_test_is_subelement_element<element_type>::value) {
+    EXPECT_EQ (root.subelement_type, 0);
+    EXPECT_EQ (root.subelement_id, 0);
+  }
+  else {
+    EXPECT_EQ (t8_test_semantic_fields (root), (std::array<int, 2> { 0, 0 }));
+  }
+  EXPECT_EQ (TypeParam {}.element_get_level (t8_element_handle (&root)), 0);
 }

@@ -51,6 +51,15 @@ struct t8_default_scheme_prism: public t8_default_scheme_common<T8_ECLASS_PRISM,
   /** The element type of this eclass scheme. */
   using element_type = t8_dprism_t;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    return element_type {};
+  }
+
   /** Initialize an array of allocated prism elements.
    * \param [in] length     The number of prism elements to be initialized.
    * \param [in,out] elem   On input an array of \b length many allocated
@@ -77,8 +86,11 @@ struct t8_default_scheme_prism: public t8_default_scheme_common<T8_ECLASS_PRISM,
   /** Return the maximum allowed level for this element class.
    * \return                      The maximum allowed level for elements of this class.
    */
-  int
-  get_maxlevel (void) const;
+  static constexpr int
+  get_maxlevel () noexcept
+  {
+    return T8_DPRISM_MAXLEVEL;
+  }
 
   /** Copy all entries of \b source to \b dest. \b dest must be an existing
    *  element. No memory is allocated by this function.

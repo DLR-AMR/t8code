@@ -44,12 +44,6 @@ t8_default_scheme_prism::element_init ([[maybe_unused]] int length, [[maybe_unus
 }
 
 int
-t8_default_scheme_prism::get_maxlevel (void) const
-{
-  return T8_DPRISM_MAXLEVEL;
-}
-
-int
 t8_default_scheme_prism::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));
@@ -434,13 +428,8 @@ t8_default_scheme_prism::element_to_string (const t8_element_t *elem, char *debu
 void
 t8_default_scheme_prism::set_to_root (t8_element_t *elem) const
 {
-  t8_dprism_t *prism = (t8_dprism_t *) elem;
-  prism->line.level = 0;
-  prism->line.x = 0;
-  prism->tri.x = 0;
-  prism->tri.y = 0;
-  prism->tri.type = 0;
-  prism->tri.level = 0;
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* each prism is packed as x (line.x), y (tri.x), z(tri.y) coordinates, type and the level */
 void

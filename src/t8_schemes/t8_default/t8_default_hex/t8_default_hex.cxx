@@ -31,14 +31,10 @@
 /* This is the ideal but currently not exposed in the overall interface. */
 /* #define HEX_REFINE_MAXLEVEL P8EST_QMAXLEVEL */
 
+static_assert (t8_default_scheme_hex::get_maxlevel () == HEX_REFINE_MAXLEVEL);
+
 /* We want to export the whole implementation to be callable from "C" */
 T8_EXTERN_C_BEGIN ();
-
-int
-t8_default_scheme_hex::get_maxlevel (void) const
-{
-  return HEX_REFINE_MAXLEVEL;
-}
 
 int
 t8_default_scheme_hex::element_get_level (const t8_element_t *elem) const
@@ -647,9 +643,8 @@ t8_default_scheme_hex::element_to_string (const t8_element_t *elem, char *debug_
 void
 t8_default_scheme_hex::set_to_root (t8_element_t *elem) const
 {
-  p8est_quadrant_t *hex = (p8est_quadrant_t *) elem;
-  p8est_quadrant_set_morton (hex, 0, 0);
-  T8_ASSERT (p8est_quadrant_is_extended (hex));
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 
 /* each hex is packed as x,y,z coordinates and the level */

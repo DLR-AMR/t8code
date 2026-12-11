@@ -47,6 +47,15 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
   /** Default constructor. */
   constexpr t8_standalone_scheme () noexcept = default;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    return element_type {};
+  }
+
   // ################################################____GENERAL INFO____################################################
 
   /** Returns true, if there is one element in the tree, that does not refine into 2^dim children.
@@ -264,14 +273,8 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
   static constexpr void
   set_to_root (t8_element_t *elem) noexcept
   {
-    t8_standalone_element<TEclass> *el = (t8_standalone_element<TEclass> *) elem;
-    el->level = 0;
-    for (int idim = 0; idim < T8_ELEMENT_DIM[TEclass]; idim++) {
-      el->coords[idim] = 0;
-    }
-    /* el->type = 0;
-    ToDo-Type */
-    return;
+    *(element_type *) elem = root ();
+    T8_ASSERT (element_is_valid (elem));
   }
 
   /** Compute the parent of a given element \b elem and store it in \b parent.

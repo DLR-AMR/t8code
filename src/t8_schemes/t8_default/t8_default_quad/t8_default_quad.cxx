@@ -35,12 +35,6 @@ t8_linearidx_t
 element_get_linear_id (const t8_element_t *elem, int level);
 
 int
-t8_default_scheme_quad::get_maxlevel (void) const
-{
-  return P4EST_QMAXLEVEL;
-}
-
-int
 t8_default_scheme_quad::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));
@@ -755,9 +749,8 @@ t8_default_scheme_quad::element_to_string (const t8_element_t *elem, char *debug
 void
 t8_default_scheme_quad::set_to_root (t8_element_t *elem) const
 {
-  t8_pquad_t *quad = (t8_pquad_t *) elem;
-  p4est_quadrant_set_morton (quad, 0, 0);
-  T8_ASSERT (p4est_quadrant_is_extended (quad));
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* each quad is packed as x,y coordinates and the level */
 void

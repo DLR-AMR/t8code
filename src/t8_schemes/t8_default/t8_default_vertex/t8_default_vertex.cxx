@@ -33,12 +33,6 @@ t8_dvertex_debug_print (const t8_dvertex_t *v)
 }
 
 int
-t8_default_scheme_vertex::get_maxlevel (void) const
-{
-  return T8_DVERTEX_MAXLEVEL;
-}
-
-int
 t8_default_scheme_vertex::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));
@@ -344,8 +338,8 @@ t8_default_scheme_vertex::element_init ([[maybe_unused]] int length, [[maybe_unu
 void
 t8_default_scheme_vertex::set_to_root (t8_element_t *elem) const
 {
-  t8_dvertex_t *vertex = (t8_dvertex_t *) elem;
-  vertex->level = 0;
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* vertices are packed as the level */
 void

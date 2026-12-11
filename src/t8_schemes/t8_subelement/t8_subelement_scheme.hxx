@@ -58,6 +58,16 @@ struct t8_subelement_scheme_common:
   /** The element type of this eclass scheme. */
   using element_type = TSubelementType;
 
+  /** The root element of this scheme with every semantic field set: the root of the underlying scheme, which is a
+   * regular element (subelement type and id 0).
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    return element_type { t8_subelement_traits<TSubelementSchemeSpecialization>::UnderlyingScheme::root (), 0, 0 };
+  }
+
   // ################################################____GENERAL INFO____###############################################
 
   /** Returns true, if there is one element in the tree, that does not refine into 2^dim children, false otherwise.
@@ -73,10 +83,10 @@ struct t8_subelement_scheme_common:
    * This maxlevel is for the underlying scheme level, the subelement level is independent of this.
    * \return                      The maximum allowed level for elements of class \b ts.
    */
-  constexpr int
-  get_maxlevel () const noexcept
+  static constexpr int
+  get_maxlevel () noexcept
   {
-    return derived ().underlying_scheme.get_maxlevel ();
+    return t8_subelement_traits<TSubelementSchemeSpecialization>::UnderlyingScheme::get_maxlevel ();
   }
 
   // ################################################____SHAPE INFORMATION____##########################################
@@ -239,9 +249,8 @@ struct t8_subelement_scheme_common:
   void
   set_to_root (t8_element_t *elem) const noexcept
   {
-    auto *subelement = as_subelement (elem);
-    unset_subelement_values (subelement);
-    derived ().underlying_scheme.set_to_root (subelement_to_standalone (subelement));
+    *as_subelement (elem) = root ();
+    T8_ASSERT (element_is_valid (elem));
   }
 
   /** Compute the parent of a given element \b elem and store it in \b parent.
@@ -337,10 +346,10 @@ struct t8_subelement_scheme_common:
   /** Return the max number of children of an eclass.
    * \return Maximum number of possible children (maximum of normal refinement and subelement refinement).
    */
-  int
-  get_max_num_children () const noexcept
+  static constexpr int
+  get_max_num_children () noexcept
   {
-    return std::max (derived ().underlying_scheme.get_max_num_children (),
+    return std::max (t8_subelement_traits<TSubelementSchemeSpecialization>::UnderlyingScheme::get_max_num_children (),
                      TSubelementSchemeSpecialization::subelement_get_max_num_children ());
   }
 

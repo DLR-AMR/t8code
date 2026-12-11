@@ -49,6 +49,18 @@ struct t8_default_scheme_pyramid: public t8_default_scheme_common<T8_ECLASS_PYRA
   /** The element type of this eclass scheme. */
   using element_type = t8_dpyramid_t;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    element_type pyramid {};
+    pyramid.pyramid.type = T8_DPYRAMID_ROOT_TYPE;
+    pyramid.switch_shape_at_level = -1;
+    return pyramid;
+  }
+
   /** Initialize an array of allocated elements.
    * \param [in] length   The number of pyramid elements to be allocated.
    * \param [in,out] elem On input an array of \b length many allocated elements.
@@ -74,8 +86,11 @@ struct t8_default_scheme_pyramid: public t8_default_scheme_common<T8_ECLASS_PYRA
   /** Return the maximum allowed level for this element class.
    * \return                      The maximum allowed level for elements of this class.
    */
-  int
-  get_maxlevel (void) const;
+  static constexpr int
+  get_maxlevel () noexcept
+  {
+    return T8_DPYRAMID_MAXLEVEL;
+  }
 
   /** Copy all entries of \b source to \b dest. \b dest must be an existing element. No memory is allocated by this function.
    * \param [in] source The element whose entries will be copied to \b dest.
