@@ -211,6 +211,150 @@ t8_tuple_types_are_unique (std::type_identity<std::tuple<TTypes...>>)
 static_assert (t8_tuple_types_are_unique (std::type_identity<t8_scheme_collections> {}),
                "Every scheme collection may be listed only once in t8_scheme_collections.");
 
+/** Check whether the faces of an eclass can be of a given eclass, for example the faces of a prism are quads and
+ * triangles.
+ * \param [in] eclass The eclass of the element.
+ * \param [in] face_eclass The eclass of a face.
+ * \return True if at least one face of \a eclass is of the eclass \a face_eclass.
+ */
+constexpr bool
+t8_eclass_has_face_eclass (const t8_eclass_t eclass, const t8_eclass_t face_eclass)
+{
+  for (int iface = 0; iface < t8_eclass_num_faces[eclass]; ++iface) {
+    if (t8_eclass_face_types[eclass][iface] == face_eclass) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The eclass scheme that writes and reads the faces of the elements of an eclass scheme, the native face scheme. It
+ * is not always the eclass scheme of the face eclass in the collection: the default eclass schemes of a prism write
+ * p4est quads, even if the collection has standalone quads, and the eclass schemes of the standalone family write
+ * standalone elements. A typed face element is converted from the native face element to the element of the
+ * collection with \ref t8_convert_face_element.
+ * The member `type` of a specialization is the native face scheme.
+ * \tparam TEclassScheme The eclass scheme of the element.
+ * \tparam TFaceEclass The eclass of the face.
+ */
+template <typename TEclassScheme, t8_eclass_t TFaceEclass>
+struct t8_native_face_scheme;
+
+/** The faces of the default eclass schemes are elements of the default eclass schemes. */
+template <typename TEclassScheme, t8_eclass_t TFaceEclass>
+  requires std::is_base_of_v<t8_default_scheme_common<TEclassScheme::get_eclass (), TEclassScheme>, TEclassScheme>
+struct t8_native_face_scheme<TEclassScheme, TFaceEclass>
+{
+  using type = t8_eclass_scheme_of<t8_default_collection, TFaceEclass>; /**< The native face scheme. */
+};
+
+/** The faces of the standalone eclass schemes are elements of the standalone eclass schemes. */
+template <t8_eclass_t TEclass, t8_eclass_t TFaceEclass>
+struct t8_native_face_scheme<t8_standalone_scheme<TEclass>, TFaceEclass>
+{
+  using type = t8_standalone_scheme<TFaceEclass>; /**< The native face scheme. */
+};
+
+/** The faces of the quadrilateral subelement scheme are those of its underlying scheme. */
+template <t8_eclass_t TFaceEclass>
+struct t8_native_face_scheme<t8_subelem_scheme_hanging_nodes_quad, TFaceEclass>:
+  t8_native_face_scheme<typename t8_subelement_traits<t8_subelem_scheme_hanging_nodes_quad>::UnderlyingScheme,
+                        TFaceEclass>
+{
+};
+
+/** The faces of the triangular subelement scheme are those of its underlying scheme. */
+template <t8_eclass_t TFaceEclass>
+struct t8_native_face_scheme<t8_subelem_scheme_hanging_nodes_tri, TFaceEclass>:
+  t8_native_face_scheme<typename t8_subelement_traits<t8_subelem_scheme_hanging_nodes_tri>::UnderlyingScheme,
+                        TFaceEclass>
+{
+};
+
+/** The native face scheme of an eclass scheme.
+ * \tparam TEclassScheme The eclass scheme of the element.
+ * \tparam TFaceEclass The eclass of the face.
+ */
+template <typename TEclassScheme, t8_eclass_t TFaceEclass>
+using t8_native_face_scheme_t = typename t8_native_face_scheme<TEclassScheme, TFaceEclass>::type;
+
+/** Trait that is true for the elements of a subelement scheme. */
+template <typename TElement>
+struct t8_is_subelement_element: std::false_type
+{
+};
+
+/** Trait that is true for the elements of a subelement scheme. */
+template <typename TUnderlyingElement>
+struct t8_is_subelement_element<t8_subelement_element<TUnderlyingElement>>: std::true_type
+{
+};
+
+/** Always false, for static assertions that depend on a template parameter. */
+template <typename...>
+inline constexpr bool t8_face_conversion_is_supported = false;
+
+/** Convert a face element to the element of another eclass scheme for the same face. The conversions are the identity,
+ * the conversion between the p4est quad and the standalone quad and between the default line and the standalone line
+ * (same coordinates and level), and the wrapping into and unwrapping from a subelement (the type and id of the
+ * subelement are 0). The result starts from the root of \a TToScheme, so that every field is set.
+ * Any other pair does not compile.
+ * \tparam TToScheme The eclass scheme of the result.
+ * \tparam TFrom The type of the element to convert.
+ * \param [in] from The element.
+ * \return The element of \a TToScheme.
+ */
+template <T8EclassScheme TToScheme, typename TFrom>
+[[nodiscard]] constexpr typename TToScheme::element_type
+t8_convert_face_element (const TFrom &from)
+{
+  using to_type = typename TToScheme::element_type;
+  if constexpr (std::is_same_v<TFrom, to_type>) {
+    return from;
+  }
+  else if constexpr (t8_is_subelement_element<to_type>::value) {
+    to_type result = TToScheme::root ();
+    result.element = t8_convert_face_element<typename t8_subelement_traits<TToScheme>::UnderlyingScheme> (from);
+    return result;
+  }
+  else if constexpr (t8_is_subelement_element<TFrom>::value) {
+    return t8_convert_face_element<TToScheme> (from.element);
+  }
+  else if constexpr (std::is_same_v<to_type, t8_standalone_element<T8_ECLASS_QUAD>>
+                     && std::is_same_v<TFrom, t8_pquad_t>) {
+    to_type result = TToScheme::root ();
+    result.coords[0] = from.x;
+    result.coords[1] = from.y;
+    result.level = static_cast<t8_element_level> (from.level);
+    return result;
+  }
+  else if constexpr (std::is_same_v<to_type, t8_pquad_t>
+                     && std::is_same_v<TFrom, t8_standalone_element<T8_ECLASS_QUAD>>) {
+    to_type result = TToScheme::root ();
+    result.x = from.coords[0];
+    result.y = from.coords[1];
+    result.level = static_cast<int8_t> (from.level);
+    return result;
+  }
+  else if constexpr (std::is_same_v<to_type, t8_standalone_element<T8_ECLASS_LINE>>
+                     && std::is_same_v<TFrom, t8_dline_t>) {
+    to_type result = TToScheme::root ();
+    result.coords[0] = from.x;
+    result.level = static_cast<t8_element_level> (from.level);
+    return result;
+  }
+  else if constexpr (std::is_same_v<to_type, t8_dline_t>
+                     && std::is_same_v<TFrom, t8_standalone_element<T8_ECLASS_LINE>>) {
+    to_type result = TToScheme::root ();
+    result.x = from.coords[0];
+    result.level = static_cast<int8_t> (from.level);
+    return result;
+  }
+  else {
+    static_assert (t8_face_conversion_is_supported<TToScheme, TFrom>, "No conversion between these face elements.");
+  }
+}
+
 /** The result of a face neighbor computation inside the root tree: the neighbor element, the face of the neighbor
  * and whether the neighbor lies inside the root tree.
  * \tparam TElement The type of the neighbor.
@@ -221,6 +365,17 @@ struct t8_face_neighbor_result
   TElement neighbor; /**< The face neighbor. Arbitrary if it is not inside the root tree. */
   int neighbor_face; /**< The number of the face as seen from the neighbor. Arbitrary if the neighbor is not inside. */
   bool is_inside;    /**< True if the neighbor lies inside the root tree. */
+};
+
+/** The result of the extrusion of a face: the element of the root tree that has the face as a face, and the number of
+ * that face of the element.
+ * \tparam TElement The type of the element.
+ */
+template <typename TElement>
+struct t8_extrude_result
+{
+  TElement element; /**< The element that has the face as a face and lies in the root tree. */
+  int face;         /**< The number of the face of \a element that coincides with the extruded face. */
 };
 
 /** One element of the eclass \a TEclass in the scheme collection \a TScheme, as a value. Its only data member is the
@@ -749,6 +904,99 @@ struct t8_typed_element
     result.is_inside = eclass_scheme_type {}.element_get_face_neighbor_inside (handle (), result.neighbor.handle (),
                                                                                face, &result.neighbor_face);
     return result;
+  }
+
+  /** Construct the boundary face of the element at a face as a typed element of the face eclass. The eclass scheme
+   * writes the face in its native face element, which is converted to the element of the collection, see
+   * \ref t8_convert_face_element. The face eclass has to occur among the faces of the eclass of the element: a
+   * prism has quad and triangle faces. Use \ref visit_boundary_face if the face eclass is only known at run time.
+   * \note The eclass scheme of the default tetrahedron only computes the boundary faces on the boundary of the root tree.
+   * \tparam TFaceEclass The eclass of the face, the eclass of face number \a face.
+   * \param [in] face A face of the element.
+   * \return The boundary face of the element at \a face.
+   */
+  template <t8_eclass_t TFaceEclass>
+    requires (t8_eclass_has_face_eclass (TEclass, TFaceEclass))
+  [[nodiscard]] t8_typed_element<TScheme, TFaceEclass>
+  get_boundary_face (const int face) const
+  {
+    using native_scheme = t8_native_face_scheme_t<eclass_scheme_type, TFaceEclass>;
+    T8_ASSERT (0 <= face && face < t8_eclass_num_faces[TEclass]);
+    T8_ASSERT (t8_eclass_face_types[TEclass][face] == TFaceEclass);
+    typename native_scheme::element_type native_face = native_scheme::root ();
+    eclass_scheme_type {}.element_get_boundary_face (handle (), face, t8_element_handle (&native_face), nullptr);
+    const t8_typed_element<TScheme, TFaceEclass> boundary {
+      t8_convert_face_element<t8_eclass_scheme_of<TScheme, TFaceEclass>> (native_face)
+    };
+    T8_ASSERT (boundary.is_valid ());
+    return boundary;
+  }
+
+  /** Construct the boundary face of the element at a face and pass it to a function. The function is called with a
+   * typed element of the eclass of the face, which is known at run time only: a quad or a triangle for a prism and a
+   * pyramid, the one face eclass for all other eclasses. It has to return the same type for all of them.
+   * \tparam TFunc The type of the function.
+   * \param [in] face A face of the element.
+   * \param [in] func A function that takes the boundary face as typed element.
+   * \return The result of \a func.
+   */
+  template <typename TFunc>
+    requires (TEclass != T8_ECLASS_VERTEX)
+  decltype (auto)
+  visit_boundary_face (const int face, TFunc &&func) const
+  {
+    T8_ASSERT (0 <= face && face < t8_eclass_num_faces[TEclass]);
+    if constexpr (TEclass == T8_ECLASS_PRISM || TEclass == T8_ECLASS_PYRAMID) {
+      if (t8_eclass_face_types[TEclass][face] == T8_ECLASS_QUAD) {
+        return func (get_boundary_face<T8_ECLASS_QUAD> (face));
+      }
+      return func (get_boundary_face<T8_ECLASS_TRIANGLE> (face));
+    }
+    else {
+      return func (get_boundary_face<static_cast<t8_eclass_t> (t8_eclass_face_types[TEclass][0])> (face));
+    }
+  }
+
+  /** Given a boundary face inside a face of the root tree, construct the element of the root tree that has the face as
+   * a face. The face is converted to the native face element of the eclass scheme.
+   * \tparam TFaceEclass The eclass of the face.
+   * \param [in] face A face element.
+   * \param [in] root_face The number of the face of the root tree in which \a face lies.
+   * \return The element and its face that coincides with \a face.
+   */
+  template <t8_eclass_t TFaceEclass>
+    requires (t8_eclass_has_face_eclass (TEclass, TFaceEclass))
+  [[nodiscard]] static t8_extrude_result<t8_typed_element>
+  extrude_face (const t8_typed_element<TScheme, TFaceEclass> &face, const int root_face)
+  {
+    using native_scheme = t8_native_face_scheme_t<eclass_scheme_type, TFaceEclass>;
+    T8_ASSERT (0 <= root_face && root_face < t8_eclass_num_faces[TEclass]);
+    const typename native_scheme::element_type native_face = t8_convert_face_element<native_scheme> (face.value);
+    t8_extrude_result<t8_typed_element> result { root (), -1 };
+    result.face = eclass_scheme_type {}.element_extrude_face (t8_element_handle (&native_face),
+                                                              result.element.handle (), root_face, nullptr);
+    T8_ASSERT (result.element.is_valid ());
+    return result;
+  }
+
+  /** Transform a face element into the coordinate system of the neighbor tree. The element is a face element.
+   * The result starts as a copy of the element.
+   * \param [in] orientation The orientation of the tree-tree connection, see t8_cmesh_set_join.
+   * \param [in] sign Either 0 (both faces have opposite orientation) or 1 (both faces have the same orientation).
+   * \param [in] is_smaller_face True if the element belongs to the smaller face. A face of a tree is smaller than a
+   *                           face of another tree if the eclass of its tree is smaller, or if the eclasses are equal
+   *                           and its face number is smaller.
+   * \return The face element with respect to the coordinate system of the other tree.
+   * \note Only for face elements, that is for eclasses of dimension 2 or less. Not implemented for the subelement
+   *       schemes, which abort.
+   */
+  [[nodiscard]] t8_typed_element
+  transform_face (const int orientation, const int sign, const bool is_smaller_face) const
+    requires (t8_eclass_to_dimension[TEclass] <= 2)
+  {
+    t8_typed_element transformed = *this;
+    eclass_scheme_type {}.element_transform_face (handle (), transformed.handle (), orientation, sign, is_smaller_face);
+    return transformed;
   }
 
   /** The number of elements that the batch MPI functions pass to the eclass scheme at once. */
