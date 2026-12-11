@@ -79,13 +79,13 @@ handle_new_uniform_default (const t8_cmesh_t cmesh, const int level, const sc_MP
 }
 
 // --- A very small fraction of example coarse meshes is wrapped here for easy access and for the use in tests. ---
-/** Hypercube with 6 Tets, 6 Prism, 4 Hex. Refined uniformly to given level using the default scheme.
+/** Hypercube with 6 Tets, 6 Prism, 3 Hex, 6 Pyramids. Refined uniformly to given level using the default scheme.
  * \param [in] level         An initial uniform refinement level.
  * \param [in] comm          MPI communicator to use.
  * \param [in] do_face_ghost If true, a layer of ghost elements is created.
  * \param [in] periodic      If non-zero create a periodic cmesh in each direction.
  * \tparam TMeshClass        The mesh handle class.
- * \return Unique pointer to a uniformly refined mesh handle initially consisting of 6 Tets, 6 prism and 4 hex.
+ * \return Unique pointer to a uniformly refined mesh handle initially consisting of 6 Tets, 6 prism, 3 hex and 6 pyramids.
  *         Together, they form a cube.
 */
 template <T8MeshType TMeshClass>
