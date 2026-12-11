@@ -214,6 +214,7 @@ struct t8_cmesh_vertex_connectivity
    * \param [in] global_vertex_id The global id of a vertex in the cmesh.
    * \note if a tree is contained multiple times it is counted as multiple entries.
    * Example: For a quad where all 4 vertices map to a single global vertex this function will return 4.
+   * \return The number of global trees \a global_vertex_id is connected to.
    */
   inline int
   get_num_trees_at_vertex (const t8_gloidx_t global_vertex_id) const

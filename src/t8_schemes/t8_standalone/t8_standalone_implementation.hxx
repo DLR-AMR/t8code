@@ -60,13 +60,20 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     sc_mempool_destroy ((sc_mempool_t *) scheme_context);
   }
 
-  /** Move constructor */
+  /** Move constructor
+   * \param [in,out] other  The scheme to move from. Ownership of its memory pool is transferred
+   *                        to the new scheme; \a other is left without a memory pool.
+   */
   t8_standalone_scheme (t8_standalone_scheme &&other) noexcept
     : element_size (other.element_size), scheme_context (std::exchange (other.scheme_context, nullptr))
   {
   }
 
-  /** Move assignment operator */
+  /** Move assignment operator
+   * \param [in,out] other  The scheme to move from. Ownership of its memory pool is transferred
+   *                        to this scheme; \a other is left without a memory pool.
+   * \return                A reference to this scheme.
+   */
   t8_standalone_scheme &
   operator= (t8_standalone_scheme &&other) noexcept
   {
@@ -86,11 +93,16 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     return *this;
   }
 
-  /** Copy constructor */
+  /** Copy constructor
+   * \param [in] other  The scheme to copy.
+   */
   t8_standalone_scheme (const t8_standalone_scheme &other)
     : element_size (other.element_size), scheme_context (sc_mempool_new (other.element_size)) {};
 
-  /** Copy assignment operator */
+  /** Copy assignment operator
+   * \param [in] other  The scheme to copy.
+   * \return            A reference to this scheme.
+   */
   t8_standalone_scheme &
   operator= (const t8_standalone_scheme &other)
   {

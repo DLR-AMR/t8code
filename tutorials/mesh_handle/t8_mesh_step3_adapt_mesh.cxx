@@ -65,7 +65,11 @@ step3_adapt_mesh (TMeshClass &mesh)
   mesh.commit ();
 }
 
-/** Entry point of the program. */
+/** Entry point of the program.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
+ */
 int
 main (int argc, char **argv)
 {

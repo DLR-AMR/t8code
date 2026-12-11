@@ -83,6 +83,7 @@ struct t8_curved_adapt_data
  * \param [in] is_family    if 1, the first \a num_elements entries in \a elements form a family. If 0, they do not.
  * \param [in] num_elements The number of entries in \a elements elements that are defined.
  * \param [in] elements     The element or family of elements to consider for refinement/coarsening.
+ * \return                  1 to refine the element, -1 to coarsen the family, 0 otherwise.
  */
 int
 t8_curved_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx_t which_tree, t8_eclass_t tree_class,
@@ -136,6 +137,7 @@ t8_curved_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx
  * \param [in] xmax             The ending x-coordinate of the refinement plane.
  * \param [in] curved           Decides whether the vtu contains the phrase
  *                              "curved" or "linear".
+ * \return                      Always 1.
  */
 void
 t8_curved_plane_refinement (t8_forest_t forest, const std::string &fileprefix, int level, int rlevel, int steps,
@@ -185,6 +187,11 @@ t8_curved_plane_refinement (t8_forest_t forest, const std::string &fileprefix, i
   t8_forest_unref (&forest);
 }
 
+/** Entry point of the program.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
+ */
 int
 main (int argc, char **argv)
 {

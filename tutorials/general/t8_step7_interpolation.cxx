@@ -106,6 +106,8 @@ t8_element_get_value (const t8_step7_adapt_data *adapt_data, t8_locidx_t ielemen
  * \param [in] is_family    If 1, the first \a num_elements entries in \a elements form a family. If 0, they do not.
  * \param [in] num_elements The number of entries in \a elements elements that are defined.
  * \param [in] elements     The element or family of elements to consider for refinement/coarsening.
+ * \return                  1 if the element's centroid is inside the refinement radius (refine),
+ *                          -1 if \a elements is a family outside the coarsening radius (coarsen), 0 otherwise.
  */
 int
 t8_step7_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx_t which_tree,
@@ -163,6 +165,7 @@ t8_step7_adapt_callback (t8_forest_t forest, t8_forest_t forest_from, t8_locidx_
  *                              change any more. If you use this you should ensure that refinement will stop eventually.
  *                              One way is to check the element's level against a given maximum level.
  * \param [in] user_data        User-defined data array to store on the forest
+ * \return                       The new, adapted and committed forest.
  */
 t8_forest_t
 t8_adapt_forest (t8_forest_t forest_from, t8_forest_adapt_t adapt_fn, [[maybe_unused]] int do_partition, int recursive,

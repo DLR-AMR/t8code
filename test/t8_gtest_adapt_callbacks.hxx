@@ -47,6 +47,8 @@
  * \param [in] num_elements The number of entries in \a elements that are defined
  * \param [in] elements     Pointers to a family or, if \a is_family is zero,
  *                          pointer to one element.
+ * \return                  1 if the first element has child id 1 and its level is below the maximum level
+ *                          (refine), 0 otherwise.
  */
 int
 t8_test_adapt_first_child (t8_forest_t forest, t8_forest_t forest_from, t8_locidx_t which_tree,

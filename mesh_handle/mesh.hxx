@@ -174,9 +174,24 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
    * Destructor for a mesh of the handle.
    * The forest in use will be unreferenced.
    * Call \ref t8_forest_ref before if you want to keep it alive.
+   * If the mesh has settings that were not committed (e.g. \ref set_adapt was called without \ref commit),
+   * these are discarded: The adapt context is unregistered and the uncommitted forest is destroyed.
    */
   ~mesh ()
   {
+    if (m_uncommitted_forest != nullptr) {
+      // Remove the adapt context of this mesh from the registry, since it references this mesh.
+      if (detail::adapt_registry::get (m_forest) != nullptr) {
+        detail::adapt_registry::unregister_context (m_forest);
+      }
+      /* The uncommitted forest uses m_forest as set_from without referencing it (see e.g. set_adapt).
+       * Destroying the uncommitted forest unreferences set_from, so we reference m_forest beforehand to keep
+       * the reference count consistent with the unref of m_forest below. */
+      if (t8_forest_get_set_from (m_uncommitted_forest) != nullptr) {
+        t8_forest_ref (m_forest);
+      }
+      t8_forest_unref (&m_uncommitted_forest);
+    }
     t8_forest_unref (&m_forest);
   }
 
@@ -427,6 +442,7 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
    * \param [in] adapt_callback The adapt callback used on committing.
    * \note The adaptation is carried out only when \ref commit is called.
    * \note We currently do not provide the functionality to delete elements.
+   * \note This function can be called only once before each \ref commit.
    * \note This setting can be combined with \ref set_balance, \ref set_partition and \ref set_ghost.
    */
   void
@@ -437,13 +453,16 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
     if (m_uncommitted_forest == nullptr) {
       t8_forest_init (&m_uncommitted_forest);
     }
+    SC_CHECK_ABORT (detail::adapt_registry::get (m_forest) == nullptr,
+                    "ERROR: set_adapt was already called for this mesh. Call commit before setting a new adapt "
+                    "callback.\n");
     // Create and register adaptation context holding the mesh handle and the user-defined callback.
     detail::adapt_registry::register_context (
       m_forest, std::make_unique<detail::mesh_adapt_context<SelfType>> (*this, std::move (adapt_callback)));
 
     // Set up the forest for adaptation using the wrapper callback.
     // Recursive adaptation is currently not supported.
-    t8_forest_set_adapt (m_uncommitted_forest, m_forest, detail::mesh_adapt_callback_wrapper, false);
+    t8_forest_set_adapt (m_uncommitted_forest, m_forest, detail::forest_adapt_callback_bridge, false);
   }
 
   /** If this function is called, the mesh will be partitioned on committing.
@@ -630,7 +649,7 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
             m_forest, std::make_unique<detail::mesh_interpolate_context<SelfType>> (
                         *this, new_mesh, callback_type (this->m_interpolate_callback)));
           t8_global_productionf ("MESH HANDLE start data interpolation.\n");
-          t8_forest_iterate_replace (m_uncommitted_forest, m_forest, detail::mesh_replace_callback_wrapper);
+          t8_forest_iterate_replace (m_uncommitted_forest, m_forest, detail::forest_replace_callback_bridge);
           t8_global_productionf ("MESH HANDLE finished data interpolation.\n");
           detail::interpolate_registry::unregister_context (m_forest);
           // Override the element data of the current mesh with the interpolated data from the "new mesh".

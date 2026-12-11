@@ -51,6 +51,7 @@ std::function<t8_cmesh_t (t8_gloidx_t, t8_gloidx_t, t8_gloidx_t, int, int, int, 
  * \param [in] y_periodic  If nonzero, the local brick connectivity is periodic in y direction.
  * \param [in] z_periodic  If nonzero and \a num_z > 0, the local brick connectivity is periodic in z direction.
  * \param [in] comm        The MPI communicator used to commit the cmesh.
+ * \return A string encoding the parameter values, used to name the test case.
  */
 std::string
 make_param_string (const t8_gloidx_t num_x, const t8_gloidx_t num_y, const t8_gloidx_t num_z, const int x_periodic,

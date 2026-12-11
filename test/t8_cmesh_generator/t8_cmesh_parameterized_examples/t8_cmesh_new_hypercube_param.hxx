@@ -40,6 +40,7 @@ namespace new_hypercube_cmesh
  *                      broadcasted to the other processors in \a comm.
  * \param [in] do_partition Create a partitioned cmesh.
  * \param [in] periodic If true, the coarse mesh will be periodic in each direction.
+ * \return A string encoding the parameter values, used to name the test case.
  */
 std::string
 make_param_string (const t8_eclass_t eclass, const sc_MPI_Comm comm, const int do_bcast, const int do_partition,

@@ -48,6 +48,7 @@
 
 /**
  * A function to manually build the default scheme.
+ * \return The newly built scheme.
 */
 const t8_scheme *
 t8_scheme_default_build_manually (void)
@@ -69,6 +70,7 @@ t8_scheme_default_build_manually (void)
 
 /**
  * A function to mix the standalone scheme with the default scheme.
+ * \return The newly built scheme.
 */
 const t8_scheme *
 t8_scheme_default_build_mixed (void)
@@ -88,7 +90,11 @@ t8_scheme_default_build_mixed (void)
   return builder.build_scheme ();
 }
 
-/** The main function of this example. */
+/** The main function of this example.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
+ */
 int
 main (int argc, char **argv)
 {

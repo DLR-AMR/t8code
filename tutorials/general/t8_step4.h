@@ -37,6 +37,9 @@
 T8_EXTERN_C_BEGIN ();
 
 /** This is the main program of this example.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
  */
 int
 t8_step4_main (int argc, char **argv);
