@@ -66,5 +66,7 @@ auto print_scheme
 #define AllSchemeCollections ::testing::Range (0, 2)
 /** Macro for all schemes and all possible eclasses.*/
 #define AllSchemes ::testing::Combine (AllSchemeCollections, ::testing::Range (T8_ECLASS_ZERO, T8_ECLASS_COUNT))
+/** Macro for all dimensions */
+#define AllDimensions ::testing::Range (0, T8_ECLASS_MAX_DIM + 1)
 
 #endif /* T8_GTEST_SCHEMES_HXX */

@@ -37,9 +37,8 @@
  * For each forest, we check that for each leaf (ghost) element t8_forest_element_is_leaf
  * (t8_forest_element_is_ghost) returns true and that it returns false for the parent and the first child.
  *
- * Fixture element_is_leaf: Since t8_forest_element_is_leaf works on a single tree, we do not need
- * to test all example cmeshes. For each scheme and element class, we create a single tree cmesh
- * and build a uniform and an adaptive forest without ghost layer on it.
+ * Fixture element_is_leaf: We create a hybrid forest for each dimension so that all eclasses and multiple
+ * trees are tested.
  *
  * Fixture element_is_ghost: Ghost elements depend on multiple trees and processes. Iterating over
  * all cmesh test cases, we create a uniform and an adaptive forest, both with a ghost layer.
@@ -53,20 +52,36 @@
 #define T8_IS_LEAF_MAX_LVL 3
 #endif
 
-struct element_is_leaf: public testing::TestWithParam<std::tuple<std::tuple<int, t8_eclass_t>, int>>
+struct element_is_leaf: public testing::TestWithParam<std::tuple<int, int, int>>
 {
  protected:
   void
   SetUp () override
   {
-    const int scheme_id = std::get<0> (std::get<0> (GetParam ()));
-    const t8_eclass_t eclass = std::get<1> (std::get<0> (GetParam ()));
-    const int level = std::get<1> (GetParam ());
+    const int scheme_id = std::get<0> (GetParam ());
+    const int dimension = std::get<1> (GetParam ());
+    const int level = std::get<2> (GetParam ());
     const t8_scheme *scheme = create_from_scheme_id (scheme_id);
 
     t8_cmesh_t cmesh;
     t8_cmesh_init (&cmesh);
-    t8_cmesh_new_from_class (cmesh, eclass, sc_MPI_COMM_WORLD);
+    switch (dimension) {
+    case 0:
+      t8_cmesh_new_from_class (cmesh, T8_ECLASS_VERTEX, sc_MPI_COMM_WORLD);
+      break;
+    case 1:
+      t8_cmesh_new_from_class (cmesh, T8_ECLASS_LINE, sc_MPI_COMM_WORLD);
+      break;
+    case 2:
+      t8_cmesh_new_hypercube_hybrid_2D (cmesh, sc_MPI_COMM_WORLD);
+      break;
+    case 3:
+      t8_cmesh_new_hypercube_hybrid (cmesh, sc_MPI_COMM_WORLD, 0);
+      break;
+    default:
+      SC_ABORT_NOT_REACHED ();
+      break;
+    }
 
     const int do_ghost = 0;
     forest = t8_forest_new_uniform (cmesh, scheme, level, do_ghost, sc_MPI_COMM_WORLD);
@@ -134,8 +149,8 @@ TEST_P (element_is_leaf, uniform_and_adapted_forest)
 }
 
 INSTANTIATE_TEST_SUITE_P (t8_gtest_element_is_leaf, element_is_leaf,
-                          testing::Combine (AllSchemes, testing::Range (0, T8_IS_LEAF_MAX_LVL)),
-                          pretty_print_eclass_scheme_and_level);
+                          testing::Combine (AllSchemeCollections, AllDimensions,
+                                            testing::Range (0, T8_IS_LEAF_MAX_LVL)));
 
 struct element_is_ghost: public testing::TestWithParam<std::tuple<int, int, cmesh_example_base *>>
 {
