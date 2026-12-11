@@ -10,6 +10,11 @@ The eclass schemes (for example `t8_default_scheme_quad`, `t8_standalone_scheme<
 - `t8_scheme::element_new` (and `t8_element_new`) only allocates the memory and calls `element_init`. In Release builds, `element_init` of most schemes does nothing, so `element_new` does not guarantee a root element anymore. This includes the quad, for which `element_new` used to set the root; now only the toplevel dimension is set. If you need a root element, call `set_to_root`.
 - `t8_scheme::element_destroy` (and `t8_element_destroy`) calls `element_deinit` on the elements. In Debug builds, the subelement `element_deinit` asserts `element_is_valid`.
 - `t8_scheme` asserts at compile time that every eclass scheme is trivially copyable, trivially destructible and default-constructible at compile time.
+- `get_maxlevel` and `get_max_num_children` are static `constexpr` functions of every eclass scheme (also of the subelement schemes), so you can use them in constant expressions.
+- Every eclass scheme has a static `constexpr` function `root ()` that returns the root element with every semantic field set: the toplevel dimension of default quads and hexes, the type and the switch level of default pyramids, and subelement type and id 0 for the subelement schemes.
+- `set_to_root` stores `root ()`. It now also sets the toplevel dimension of default quads and hexes, which it did not set before.
+- The producers of the eclass schemes (for example `element_get_child`, `element_get_nca`, `element_extrude_face` and `element_MPI_Unpack`) write every semantic field of their output and check its validity at their end. Their outputs need no preparation by `element_new`, `element_init` or `set_to_root`. The only exception is the toplevel dimension of default hexes, which is only read in Debug builds, therefore the hex producers only write it in Debug builds. The face writers of hexes, prisms and pyramids set the toplevel dimension of the default quads they write.
+- The subelement scheme sets the subelement type and id of the output of all producers, so `element_extrude_face` does not abort anymore if the subelement type of its unprepared output is not 0, and `element_get_parent` works in place for subelements. `t8_scheme::element_get_boundary_face` sets type and id 0 for a quad or triangle face of a 3D element that is a subelement of the scheme collection.
 
 ## What do I have to change?
 If you only use `t8_scheme` or the C interface and create elements with `element_new`, you now have to call `set_to_root` (or set the element in another way) if you relied on `element_new` returning the root element in Release builds. Otherwise, you do not have to change anything.
@@ -17,6 +22,7 @@ If you implemented an own eclass scheme in C++, you have to
 - add `using element_type = <your element type>;` and remove your `get_element_size` if you derive from `t8_scheme_helpers`,
 - remove `element_new` and `element_destroy` and make sure that `element_init` and `element_deinit` work for the memory of `t8_scheme::element_new`,
 - remove all data members, the destructor, and the copy and move members, and provide `constexpr MyScheme () noexcept = default;`.
+- provide `static constexpr` functions `get_maxlevel`, `get_max_num_children` and `root ()`, let `set_to_root` store `root ()`, and write every field of the output in every function that has an output element (do not rely on the output being prepared).
 
 # Ghost interface restructuring
 The ghost interface is one of the oldest parts of t8code and needed a restructuring to be fit for future changes. Until now, only face-neighbor ghosts communication was allowed. The new modular interface allows for arbitrary ghost definitions and is designed similar to the already known geometry and scheme interfaces.

@@ -31,6 +31,7 @@
 #include <t8_schemes/t8_scheme.hxx>
 #include <t8_gtest_macros.hxx>
 #include <t8_gtest_element_semantic_fields.hxx>
+#include <t8_gtest_schemes.hxx>
 #include <t8_schemes/t8_scheme_helpers.hxx>
 #include <t8_schemes/t8_default/t8_default.hxx>
 #include <t8_schemes/t8_standalone/t8_standalone.hxx>
@@ -71,26 +72,6 @@ TYPED_TEST (gtest_eclass_scheme_properties, element_handle_keeps_address)
   EXPECT_EQ (static_cast<void *> (handle), static_cast<void *> (&element));
   EXPECT_EQ (static_cast<const void *> (const_handle), static_cast<const void *> (&const_element));
 }
-
-/** Create a scheme collection.
- * \param [in] collection 0: default, 1: standalone, 2: subelement.
- * \return The new scheme.
- */
-static const t8_scheme *
-create_collection (const int collection)
-{
-  switch (collection) {
-  case 0:
-    return t8_scheme_new_default ();
-  case 1:
-    return t8_scheme_new_standalone ();
-  default:
-    return t8_scheme_new_subelement ();
-  }
-}
-
-/** Names of the scheme collections. */
-static const char *collection_names[] = { "default", "standalone", "subelement" };
 
 /** Test that every eclass scheme is trivially copyable, trivially destructible and brace constructible at compile
  * time, and that a constexpr default-constructed scheme can be copied. Catches schemes that own resources.

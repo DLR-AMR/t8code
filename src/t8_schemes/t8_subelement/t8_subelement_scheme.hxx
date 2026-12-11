@@ -266,15 +266,19 @@ struct t8_subelement_scheme_common:
     T8_ASSERT (element_is_valid (elem));
     const auto *subelement = as_subelement (elem);
     auto *parent_subelement = as_subelement (parent);
-    unset_subelement_values (parent_subelement);
-    if (element_is_subelement (elem)) {
+    /* Read the subelement type of elem before parent is written, since elem and parent may be the same element. */
+    const bool is_subelement = element_is_subelement (elem);
+    if (is_subelement) {
       // For subelements, the parent is the element from which they are refined.
       derived ().underlying_scheme.element_copy (subelement_to_standalone (subelement),
                                                  subelement_to_standalone (parent_subelement));
-      return;
     }
-    derived ().underlying_scheme.element_get_parent (subelement_to_standalone (subelement),
-                                                     subelement_to_standalone (parent_subelement));
+    else {
+      derived ().underlying_scheme.element_get_parent (subelement_to_standalone (subelement),
+                                                       subelement_to_standalone (parent_subelement));
+    }
+    unset_subelement_values (parent_subelement);
+    T8_ASSERT (element_is_valid (parent));
   }
 
   /** Compute the number of siblings of an element. That is the number of elements with the same parent (if available).
@@ -315,6 +319,8 @@ struct t8_subelement_scheme_common:
     SC_CHECK_ABORT (!element_is_subelement (elem), "element_get_child: Cannot construct child of a subelement.\n");
     derived ().underlying_scheme.element_get_child (element_to_standalone (elem), childid,
                                                     element_to_standalone (child));
+    unset_subelement_values (as_subelement (child));
+    T8_ASSERT (element_is_valid (child));
   }
 
   /** Return the number of children of an element when it is refined. Non-subelement case,
@@ -518,6 +524,8 @@ struct t8_subelement_scheme_common:
                     "element_get_nca is not implemented for subelements yet.\n");
     derived ().underlying_scheme.element_get_nca (element_to_standalone (elem1), element_to_standalone (elem2),
                                                   element_to_standalone (nca));
+    unset_subelement_values (as_subelement (nca));
+    T8_ASSERT (element_is_valid (nca));
   }
 
   /** Compute the first descendant of a given element.
@@ -534,6 +542,7 @@ struct t8_subelement_scheme_common:
     derived ().underlying_scheme.element_get_first_descendant (element_to_standalone (elem),
                                                                element_to_standalone (desc), level);
     unset_subelement_values (as_subelement (desc));
+    T8_ASSERT (element_is_valid (desc));
   }
 
   /** Compute the last descendant of a given element.
@@ -550,6 +559,7 @@ struct t8_subelement_scheme_common:
     derived ().underlying_scheme.element_get_last_descendant (element_to_standalone (elem),
                                                               element_to_standalone (desc), level);
     unset_subelement_values (as_subelement (desc));
+    T8_ASSERT (element_is_valid (desc));
   }
 
   // ################################################____FACE REFINEMENT____############################################
@@ -649,6 +659,8 @@ struct t8_subelement_scheme_common:
                     "element_get_first_descendant_face is not implemented for subelements yet.\n");
     derived ().underlying_scheme.element_get_first_descendant_face (element_to_standalone (elem), face,
                                                                     element_to_standalone (first_desc), level);
+    unset_subelement_values (as_subelement (first_desc));
+    T8_ASSERT (element_is_valid (first_desc));
   }
 
   /** Construct the last descendant of an element at a given level that touches a given face.
@@ -667,6 +679,8 @@ struct t8_subelement_scheme_common:
                     "element_get_last_descendant_face is not implemented for subelements yet.\n");
     derived ().underlying_scheme.element_get_last_descendant_face (element_to_standalone (elem), face,
                                                                    element_to_standalone (last_desc), level);
+    unset_subelement_values (as_subelement (last_desc));
+    T8_ASSERT (element_is_valid (last_desc));
   }
 
   // ################################################____FACE NEIGHBOR____##############################################
@@ -720,8 +734,11 @@ struct t8_subelement_scheme_common:
   {
     SC_CHECK_ABORT (!element_is_subelement (elem),
                     "element_get_face_neighbor_inside is not implemented for subelements yet.\n");
-    return derived ().underlying_scheme.element_get_face_neighbor_inside (
+    const int inside = derived ().underlying_scheme.element_get_face_neighbor_inside (
       element_to_standalone (elem), element_to_standalone (neigh), face, neigh_face);
+    unset_subelement_values (as_subelement (neigh));
+    T8_ASSERT (!inside || element_is_valid (neigh));
+    return inside;
   }
 
   // ######################################____TREE FACE TRANSFORMATION____#############################################
@@ -751,9 +768,11 @@ struct t8_subelement_scheme_common:
   element_extrude_face ([[maybe_unused]] const t8_element_t *face, [[maybe_unused]] t8_element_t *elem,
                         [[maybe_unused]] const int root_face, [[maybe_unused]] const t8_scheme *scheme) const noexcept
   {
-    SC_CHECK_ABORT (!element_is_subelement (elem), "element_extrude_face is not implemented for subelements yet.\n");
-    return derived ().underlying_scheme.element_extrude_face (element_to_standalone (face),
-                                                              element_to_standalone (elem), root_face, scheme);
+    const int face_of_elem = derived ().underlying_scheme.element_extrude_face (
+      element_to_standalone (face), element_to_standalone (elem), root_face, scheme);
+    unset_subelement_values (as_subelement (elem));
+    T8_ASSERT (element_is_valid (elem));
+    return face_of_elem;
   }
 
   /** \note This is not implemented for this scheme.
@@ -814,8 +833,10 @@ struct t8_subelement_scheme_common:
   {
     SC_CHECK_ABORT (!element_is_subelement (elem1),
                     "element_construct_successor is not implemented for subelements yet.\n");
-    return derived ().underlying_scheme.element_construct_successor (element_to_standalone (elem1),
-                                                                     element_to_standalone (elem2));
+    derived ().underlying_scheme.element_construct_successor (element_to_standalone (elem1),
+                                                              element_to_standalone (elem2));
+    unset_subelement_values (as_subelement (elem2));
+    T8_ASSERT (element_is_valid (elem2));
   }
 
   /** Count how many leaf descendants of a given uniform level an element would produce.
@@ -1081,6 +1102,16 @@ struct t8_subelement_scheme_common:
   element_is_subelement (const t8_element_t *elem)
   {
     return as_subelement (elem)->is_subelement ();
+  }
+
+  /** Mark an element whose underlying element is written by another eclass scheme as a regular element
+   *  (subelement type and id 0). The underlying element is not changed.
+   * \param [in,out] elem The element.
+   */
+  static void
+  element_set_not_subelement (t8_element_t *elem) noexcept
+  {
+    unset_subelement_values (as_subelement (elem));
   }
 
  protected:

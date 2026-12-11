@@ -138,13 +138,6 @@ struct t8_subelem_scheme_hanging_nodes_tri:
     T8_ASSERT (subelem_type >= 1 && subelem_type <= T8_TRI_MAX_SUBELEMENT_TYPE);
     T8_ASSERT (!this->element_is_subelement (elem));
     T8_ASSERT (this->element_is_valid (elem));
-#if T8_ENABLE_DEBUG
-    {
-      for (int j = 0; j < num_subelements; j++) {
-        T8_ASSERT (this->element_is_valid (c[j]));
-      }
-    }
-#endif
 
     /* Setting the parameter values for different subelements. */
     for (int sub_id_counter = 0; sub_id_counter < num_subelements; sub_id_counter++) {

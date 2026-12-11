@@ -179,7 +179,10 @@ t8_default_scheme_pyramid::element_get_face_neighbor_inside (const t8_element_t 
                                                              int *neigh_face) const
 {
   T8_ASSERT (element_is_valid (elem));
-  return t8_dpyramid_face_neighbor_inside ((const t8_dpyramid_t *) elem, (t8_dpyramid_t *) neigh, face, neigh_face);
+  const int inside
+    = t8_dpyramid_face_neighbor_inside ((const t8_dpyramid_t *) elem, (t8_dpyramid_t *) neigh, face, neigh_face);
+  T8_ASSERT (!inside || element_is_valid (neigh));
+  return inside;
 }
 
 int
