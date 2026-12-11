@@ -42,8 +42,8 @@ void
 t8_default_scheme_tri::element_copy (const t8_element_t *source, t8_element_t *dest) const
 {
   T8_ASSERT (element_is_valid (source));
-  T8_ASSERT (element_is_valid (dest));
   t8_dtri_copy ((const t8_dtri_t *) source, (t8_dtri_t *) dest);
+  T8_ASSERT (element_is_valid (dest));
 }
 
 int
@@ -68,8 +68,8 @@ t8_default_scheme_tri::element_get_parent (const t8_element_t *elem, t8_element_
   t8_dtri_t *p = (t8_dtri_t *) parent;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (parent));
   t8_dtri_parent (t, p);
+  T8_ASSERT (element_is_valid (parent));
 }
 
 void
@@ -137,8 +137,8 @@ t8_default_scheme_tri::element_get_child (const t8_element_t *elem, int childid,
   t8_dtri_t *c = (t8_dtri_t *) child;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (child));
   t8_dtri_child (t, childid, c);
+  T8_ASSERT (element_is_valid (child));
 }
 
 void
@@ -146,6 +146,9 @@ t8_default_scheme_tri::element_get_children (const t8_element_t *elem, [[maybe_u
                                              t8_element_t *c[]) const
 {
   T8_ASSERT (element_is_valid (elem));
+  T8_ASSERT (length == T8_DTRI_CHILDREN);
+
+  t8_dtri_childrenpv ((const t8_dtri_t *) elem, (t8_dtri_t **) c);
 #if T8_ENABLE_DEBUG
   {
     for (int j = 0; j < length; j++) {
@@ -153,9 +156,6 @@ t8_default_scheme_tri::element_get_children (const t8_element_t *elem, [[maybe_u
     }
   }
 #endif
-  T8_ASSERT (length == T8_DTRI_CHILDREN);
-
-  t8_dtri_childrenpv ((const t8_dtri_t *) elem, (t8_dtri_t **) c);
 }
 
 int
@@ -212,6 +212,10 @@ t8_default_scheme_tri::element_get_children_at_face (const t8_element_t *elem, i
   t8_dtri_t **c = (t8_dtri_t **) children;
 
   T8_ASSERT (element_is_valid (elem));
+  T8_ASSERT (0 <= face && face < T8_DTRI_FACES);
+  T8_ASSERT (num_children == T8_DTRI_FACE_CHILDREN);
+
+  t8_dtri_children_at_face (t, face, c, num_children, child_indices);
 #if T8_ENABLE_DEBUG
   {
     for (int j = 0; j < num_children; j++) {
@@ -219,10 +223,6 @@ t8_default_scheme_tri::element_get_children_at_face (const t8_element_t *elem, i
     }
   }
 #endif
-  T8_ASSERT (0 <= face && face < T8_DTRI_FACES);
-  T8_ASSERT (num_children == T8_DTRI_FACE_CHILDREN);
-
-  t8_dtri_children_at_face (t, face, c, num_children, child_indices);
 }
 
 int
@@ -255,8 +255,8 @@ t8_default_scheme_tri::element_transform_face (const t8_element_t *elem1, t8_ele
                                                int sign, int is_smaller_face) const
 {
   T8_ASSERT (element_is_valid (elem1));
-  T8_ASSERT (element_is_valid (elem2));
   t8_dtri_transform_face ((const t8_dtri_t *) elem1, (t8_dtri_t *) elem2, orientation, sign, is_smaller_face);
+  T8_ASSERT (element_is_valid (elem2));
 }
 
 /* Construct the inner element from a boundary element. */
@@ -271,7 +271,6 @@ t8_default_scheme_tri::element_extrude_face (const t8_element_t *face, t8_elemen
   const t8_dline_t *l = (const t8_dline_t *) face;
   t8_dtri_t *t = (t8_dtri_t *) elem;
 
-  T8_ASSERT (element_is_valid (elem));
   T8_ASSERT (scheme->element_is_valid (T8_ECLASS_LINE, face));
   T8_ASSERT (0 <= root_face && root_face < T8_DTRI_FACES);
   /*
@@ -309,7 +308,9 @@ t8_default_scheme_tri::element_extrude_face (const t8_element_t *face, t8_elemen
   /* We return the face number of t of the face at which we extruded.
    * Since in all cases t has type 0, the face number coincides with
    * the root face number. */
-  return t8_dtri_root_face_to_face (t, root_face);
+  const int face_of_elem = t8_dtri_root_face_to_face (t, root_face);
+  T8_ASSERT (element_is_valid (elem));
+  return face_of_elem;
 }
 
 void
@@ -347,7 +348,6 @@ t8_default_scheme_tri::element_get_boundary_face (const t8_element_t *elem, int 
   t8_dline_t *l = (t8_dline_t *) boundary;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_LINE, boundary));
   T8_ASSERT (0 <= face && face < T8_DTRI_FACES);
   /* The level of the boundary element is the same as the quadrant's level */
   l->level = t->level;
@@ -373,6 +373,7 @@ t8_default_scheme_tri::element_get_boundary_face (const t8_element_t *elem, int 
     l->x = t->x * T8_DLINE_ROOT_BY_DTRI_ROOT;
   }
   /* TODO: Take the level into account! */
+  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_LINE, boundary));
 }
 
 int
@@ -392,23 +393,24 @@ t8_default_scheme_tri::element_get_face_neighbor_inside (const t8_element_t *ele
   t8_dtri_t *n = (t8_dtri_t *) neigh;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (neigh));
   T8_ASSERT (0 <= face && face < T8_DTRI_FACES);
   T8_ASSERT (neigh_face != NULL);
 
   *neigh_face = t8_dtri_face_neighbour (t, face, n);
   /* return true if neigh is inside the root */
-  return t8_dtri_is_inside_root (n);
+  const int inside = t8_dtri_is_inside_root (n);
+  T8_ASSERT (!inside || element_is_valid (neigh));
+  return inside;
 }
 
 void
 t8_default_scheme_tri::element_set_linear_id (t8_element_t *elem, int level, t8_linearidx_t id) const
 {
-  T8_ASSERT (element_is_valid (elem));
   T8_ASSERT (0 <= level && level <= T8_DTRI_MAXLEVEL);
   T8_ASSERT (id < ((t8_linearidx_t) 1) << (2 * level));
 
   t8_dtri_init_linear_id ((t8_dtri_t *) elem, id, level);
+  T8_ASSERT (element_is_valid (elem));
 }
 
 t8_linearidx_t
@@ -424,28 +426,28 @@ void
 t8_default_scheme_tri::element_get_first_descendant (const t8_element_t *elem, t8_element_t *desc, int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= T8_DTRI_MAXLEVEL);
   t8_dtri_first_descendant ((t8_dtri_t *) elem, (t8_dtri_t *) desc, level);
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
 t8_default_scheme_tri::element_get_last_descendant (const t8_element_t *elem, t8_element_t *desc, int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= T8_DTRI_MAXLEVEL);
   t8_dtri_last_descendant ((t8_dtri_t *) elem, (t8_dtri_t *) desc, level);
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
 t8_default_scheme_tri::element_construct_successor (const t8_element_t *elem1, t8_element_t *elem2) const
 {
   T8_ASSERT (element_is_valid (elem1));
-  T8_ASSERT (element_is_valid (elem2));
   T8_ASSERT (0 <= element_get_level (elem1) && element_get_level (elem1) <= T8_DTRI_MAXLEVEL);
 
   t8_dtri_successor ((const t8_dtri_t *) elem1, (t8_dtri_t *) elem2, element_get_level (elem1));
+  T8_ASSERT (element_is_valid (elem2));
 }
 
 void

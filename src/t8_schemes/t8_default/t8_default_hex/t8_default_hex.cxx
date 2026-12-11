@@ -47,8 +47,8 @@ void
 t8_default_scheme_hex::element_copy (const t8_element_t *source, t8_element_t *dest) const
 {
   T8_ASSERT (element_is_valid (source));
-  T8_ASSERT (element_is_valid (dest));
   *(p8est_quadrant_t *) dest = *(const p8est_quadrant_t *) source;
+  T8_ASSERT (element_is_valid (dest));
 }
 
 int
@@ -72,16 +72,16 @@ void
 t8_default_scheme_hex::element_get_parent (const t8_element_t *elem, t8_element_t *parent) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (parent));
   p8est_quadrant_parent ((const p8est_quadrant_t *) elem, (p8est_quadrant_t *) parent);
+  T8_ASSERT (element_is_valid (parent));
 }
 
 void
 t8_default_scheme_hex::element_get_sibling (const t8_element_t *elem, int sibid, t8_element_t *sibling) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (sibling));
   p8est_quadrant_sibling ((const p8est_quadrant_t *) elem, (p8est_quadrant_t *) sibling, sibid);
+  T8_ASSERT (element_is_valid (sibling));
 }
 
 int
@@ -142,7 +142,6 @@ t8_default_scheme_hex::element_get_child (const t8_element_t *elem, const int ch
   p8est_quadrant_t *r = (p8est_quadrant_t *) child;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (child));
   T8_ASSERT (p8est_quadrant_is_extended (q));
   T8_ASSERT (q->level < HEX_REFINE_MAXLEVEL);
   T8_ASSERT (0 <= childid && childid < P8EST_CHILDREN);
@@ -154,6 +153,7 @@ t8_default_scheme_hex::element_get_child (const t8_element_t *elem, const int ch
   if (q != r) {
     T8_ASSERT (p8est_quadrant_is_parent (q, r));
   }
+  T8_ASSERT (element_is_valid (child));
 }
 
 void
@@ -161,6 +161,9 @@ t8_default_scheme_hex::element_get_children (const t8_element_t *elem, [[maybe_u
                                              t8_element_t *c[]) const
 {
   T8_ASSERT (element_is_valid (elem));
+  T8_ASSERT (length == P8EST_CHILDREN);
+
+  p8est_quadrant_childrenpv ((const p8est_quadrant_t *) elem, (p8est_quadrant_t **) c);
 #if T8_ENABLE_DEBUG
   {
     for (int i = 0; i < P8EST_CHILDREN; i++) {
@@ -168,9 +171,6 @@ t8_default_scheme_hex::element_get_children (const t8_element_t *elem, [[maybe_u
     }
   }
 #endif
-  T8_ASSERT (length == P8EST_CHILDREN);
-
-  p8est_quadrant_childrenpv ((const p8est_quadrant_t *) elem, (p8est_quadrant_t **) c);
 }
 
 int
@@ -223,13 +223,6 @@ t8_default_scheme_hex::element_get_children_at_face (const t8_element_t *elem, c
   int child_ids_local[4], *child_ids;
 
   T8_ASSERT (element_is_valid (elem));
-#if T8_ENABLE_DEBUG
-  {
-    for (int j = 0; j < P4EST_CHILDREN; j++) {
-      T8_ASSERT (element_is_valid (children[j]));
-    }
-  }
-#endif
   T8_ASSERT (0 <= face && face < P8EST_FACES);
   T8_ASSERT (num_children == element_get_num_face_children (elem, face));
 
@@ -264,6 +257,13 @@ t8_default_scheme_hex::element_get_children_at_face (const t8_element_t *elem, c
   for (int i = 3; i >= 0; i--) {
     element_get_child (elem, child_ids[i], children[i]);
   }
+#if T8_ENABLE_DEBUG
+  {
+    for (int j = 0; j < P4EST_CHILDREN; j++) {
+      T8_ASSERT (element_is_valid (children[j]));
+    }
+  }
+#endif
 }
 
 int
@@ -311,7 +311,6 @@ t8_default_scheme_hex::element_extrude_face (const t8_element_t *face, t8_elemen
   const p4est_quadrant_t *b = (const p4est_quadrant_t *) face;
   p8est_quadrant_t *q = (p8est_quadrant_t *) elem;
 
-  T8_ASSERT (element_is_valid (elem));
   T8_ASSERT (scheme->element_is_valid (T8_ECLASS_QUAD, face));
   T8_ASSERT (0 <= root_face && root_face < P8EST_FACES);
   q->level = b->level;
@@ -361,6 +360,7 @@ t8_default_scheme_hex::element_extrude_face (const t8_element_t *face, t8_elemen
     q->z = P8EST_LAST_OFFSET (q->level);
     break;
   }
+  T8_ASSERT (element_is_valid (elem));
   /* We return the face of q at which we extruded. This is the same number
    * as root_face. */
   return root_face;
@@ -410,7 +410,6 @@ t8_default_scheme_hex::element_get_boundary_face (const t8_element_t *elem, cons
   p4est_quadrant_t *b = (p4est_quadrant_t *) boundary;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_QUAD, boundary));
   T8_ASSERT (0 <= face && face < P8EST_FACES);
 
   /* The level of the boundary element is the same as the quadrant's level */
@@ -436,6 +435,7 @@ t8_default_scheme_hex::element_get_boundary_face (const t8_element_t *elem, cons
   b->x = (face >> 1 ? q->x : q->y) * ((t8_linearidx_t) P4EST_ROOT_LEN / P8EST_ROOT_LEN); /* true if face >= 2 */
   b->y = (face >> 2 ? q->y : q->z) * ((t8_linearidx_t) P4EST_ROOT_LEN / P8EST_ROOT_LEN); /* true if face >= 4 */
   T8_ASSERT (!p8est_quadrant_is_extended (q) || p4est_quadrant_is_extended (b));
+  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_QUAD, boundary));
 }
 
 int
@@ -465,7 +465,6 @@ t8_default_scheme_hex::element_get_face_neighbor_inside (const t8_element_t *ele
   p8est_quadrant_t *n = (p8est_quadrant_t *) neigh;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (neigh));
   T8_ASSERT (0 <= face && face < P8EST_FACES);
   /* Compute the face neighbor */
   p8est_quadrant_face_neighbor (q, face, n);
@@ -480,17 +479,19 @@ t8_default_scheme_hex::element_get_face_neighbor_inside (const t8_element_t *ele
   T8_ASSERT (neigh_face != NULL);
   *neigh_face = p8est_face_dual[face];
   /* return true if neigh is inside the root */
-  return p8est_quadrant_is_inside_root (n);
+  const int inside = p8est_quadrant_is_inside_root (n);
+  T8_ASSERT (!inside || element_is_valid (neigh));
+  return inside;
 }
 
 void
 t8_default_scheme_hex::element_set_linear_id (t8_element_t *elem, const int level, const t8_linearidx_t id) const
 {
-  T8_ASSERT (element_is_valid (elem));
   T8_ASSERT (0 <= level && level <= HEX_LINEAR_MAXLEVEL);
   T8_ASSERT (id < ((t8_linearidx_t) 1) << P8EST_DIM * level);
 
   p8est_quadrant_set_morton ((p8est_quadrant_t *) elem, level, id);
+  T8_ASSERT (element_is_valid (elem));
 }
 
 t8_linearidx_t
@@ -506,27 +507,27 @@ void
 t8_default_scheme_hex::element_get_first_descendant (const t8_element_t *elem, t8_element_t *desc, int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= HEX_REFINE_MAXLEVEL);
   p8est_quadrant_first_descendant ((p8est_quadrant_t *) elem, (p8est_quadrant_t *) desc, level);
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
 t8_default_scheme_hex::element_get_last_descendant (const t8_element_t *elem, t8_element_t *desc, int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= HEX_REFINE_MAXLEVEL);
   p8est_quadrant_last_descendant ((p8est_quadrant_t *) elem, (p8est_quadrant_t *) desc, level);
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
 t8_default_scheme_hex::element_construct_successor (const t8_element_t *elem1, t8_element_t *elem2) const
 {
   T8_ASSERT (element_is_valid (elem1));
-  T8_ASSERT (element_is_valid (elem2));
   T8_ASSERT (0 <= element_get_level (elem1) && element_get_level (elem1) <= HEX_REFINE_MAXLEVEL);
   p8est_quadrant_successor ((p8est_quadrant_t *) elem1, (p8est_quadrant_t *) elem2);
+  T8_ASSERT (element_is_valid (elem2));
 }
 
 void

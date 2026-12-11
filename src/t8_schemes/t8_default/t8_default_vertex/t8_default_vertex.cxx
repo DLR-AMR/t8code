@@ -43,8 +43,8 @@ void
 t8_default_scheme_vertex::element_copy (const t8_element_t *source, t8_element_t *dest) const
 {
   T8_ASSERT (element_is_valid (source));
-  T8_ASSERT (element_is_valid (dest));
   memcpy ((t8_dvertex_t *) dest, (const t8_dvertex_t *) source, sizeof (t8_dvertex_t));
+  T8_ASSERT (element_is_valid (dest));
 }
 
 int
@@ -66,11 +66,11 @@ t8_default_scheme_vertex::element_get_parent (const t8_element_t *elem, t8_eleme
   t8_dvertex_t *p = (t8_dvertex_t *) parent;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (parent));
   T8_ASSERT (v->level > 0);
 
   /* Set the parent's level */
   p->level = v->level - 1;
+  T8_ASSERT (element_is_valid (parent));
 }
 
 void
@@ -78,10 +78,10 @@ t8_default_scheme_vertex::element_get_sibling (const t8_element_t *elem, [[maybe
                                                t8_element_t *sibling) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (sibling));
   T8_ASSERT (sibid == 0);
 
   this->element_copy (elem, sibling);
+  T8_ASSERT (element_is_valid (sibling));
 }
 
 int
@@ -119,13 +119,13 @@ t8_default_scheme_vertex::element_get_child (const t8_element_t *elem, [[maybe_u
   const t8_dvertex_t *v = (const t8_dvertex_t *) elem;
   t8_dvertex_t *c = (t8_dvertex_t *) child;
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (child));
 
   T8_ASSERT (childid == 0);
   T8_ASSERT (v->level < T8_DVERTEX_MAXLEVEL);
 
   /* The children level */
   c->level = v->level + 1;
+  T8_ASSERT (element_is_valid (child));
 }
 
 void
@@ -134,16 +134,16 @@ t8_default_scheme_vertex::element_get_children (const t8_element_t *elem, [[mayb
 {
   T8_ASSERT (length == T8_DVERTEX_CHILDREN);
   T8_ASSERT (element_is_valid (elem));
-#if T8_ENABLE_DEBUG
-  for (int i = 0; i < T8_DVERTEX_CHILDREN; i++) {
-    T8_ASSERT (element_is_valid (c[i]));
-  }
-#endif
   const t8_dvertex_t *v = (const t8_dvertex_t *) elem;
   T8_ASSERT (v->level < T8_DVERTEX_MAXLEVEL);
 
   /* Set the Level, Level increases */
   ((t8_dvertex_t **) c)[0]->level = v->level + 1;
+#if T8_ENABLE_DEBUG
+  for (int i = 0; i < T8_DVERTEX_CHILDREN; i++) {
+    T8_ASSERT (element_is_valid (c[i]));
+  }
+#endif
 }
 
 int
@@ -194,9 +194,9 @@ t8_default_scheme_vertex::element_transform_face (const t8_element_t *elem1, t8_
                                                   [[maybe_unused]] int is_smaller_face) const
 {
   T8_ASSERT (element_is_valid (elem1));
-  T8_ASSERT (element_is_valid (elem2));
 
   ((t8_dvertex_t *) elem2)->level = ((const t8_dvertex_t *) elem1)->level;
+  T8_ASSERT (element_is_valid (elem2));
 }
 
 int
@@ -213,10 +213,10 @@ t8_default_scheme_vertex::element_set_linear_id (t8_element_t *elem, const int l
 {
   T8_ASSERT (0 <= level && level <= T8_DVERTEX_MAXLEVEL);
   T8_ASSERT (0 == id);
-  T8_ASSERT (element_is_valid (elem));
 
   /* Set the level */
   ((t8_dvertex_t *) elem)->level = level;
+  T8_ASSERT (element_is_valid (elem));
 }
 
 t8_linearidx_t
@@ -234,11 +234,11 @@ t8_default_scheme_vertex::element_get_first_descendant ([[maybe_unused]] const t
                                                         int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= T8_DVERTEX_MAXLEVEL);
   T8_ASSERT (level >= ((const t8_dvertex_t *) elem)->level);
 
   ((t8_dvertex_t *) desc)->level = level;
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
@@ -246,11 +246,11 @@ t8_default_scheme_vertex::element_get_last_descendant ([[maybe_unused]] const t8
                                                        int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= T8_DVERTEX_MAXLEVEL);
   T8_ASSERT (level >= ((const t8_dvertex_t *) elem)->level);
 
   ((t8_dvertex_t *) desc)->level = level;
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
