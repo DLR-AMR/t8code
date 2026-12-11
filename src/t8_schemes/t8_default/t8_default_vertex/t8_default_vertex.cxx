@@ -32,12 +32,6 @@ t8_dvertex_debug_print (const t8_dvertex_t *v)
   t8_debugf ("level: %i\n", v->level);
 }
 
-size_t
-t8_default_scheme_vertex::get_element_size (void) const
-{
-  return sizeof (t8_dvertex_t);
-}
-
 int
 t8_default_scheme_vertex::get_maxlevel (void) const
 {

@@ -49,11 +49,8 @@ struct t8_default_scheme_line: public t8_default_scheme_common<T8_ECLASS_LINE, t
   /** Destructor */
   ~t8_default_scheme_line () {};
 
-  /** Return the size of a line element.
-   * \return  The size of an element of class line.
-   */
-  size_t
-  get_element_size (void) const;
+  /** The element type of this eclass scheme. */
+  using element_type = t8_dline_t;
 
   /** Allocate memory for an array of lines and initialize them.
    * \param [in] length   The number of line elements to be allocated.

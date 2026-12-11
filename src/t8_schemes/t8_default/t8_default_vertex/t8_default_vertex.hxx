@@ -44,11 +44,8 @@ struct t8_default_scheme_vertex: public t8_default_scheme_common<T8_ECLASS_VERTE
   /** Destructor */
   ~t8_default_scheme_vertex () {};
 
-  /** Return the size of a vertex element.
-   * \return  The size of an element of class vertex.
-   */
-  size_t
-  get_element_size (void) const;
+  /** The element type of this eclass scheme. */
+  using element_type = t8_dvertex_t;
 
   /** Allocate memory for an array of vertices and initialize them.
    * \param [in] length   The number of vertex elements to be allocated.

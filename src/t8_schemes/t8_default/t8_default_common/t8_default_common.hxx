@@ -173,17 +173,6 @@ struct t8_default_scheme_common: public t8_scheme_helpers<TEclass, TUnderlyingEc
     return *this;
   }
 
-  /** Return the size of any element of a given class.
-   * \return                      The size of an element of class \b ts.
-   * We provide a default implementation of this routine that should suffice
-   * for most use cases.
-   */
-  inline size_t
-  get_element_size (void) const
-  {
-    return element_size;
-  }
-
   /** Compute the number of corners of a given element.
    * \param [in] elem The element.
    * \return The number of corners of the element.
