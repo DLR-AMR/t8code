@@ -99,8 +99,17 @@ TEST (gtest_typed_element, value_properties_and_deduction)
  */
 TEST (gtest_typed_element, sizes_match_the_design_table)
 {
-  constexpr size_t expected_sizes[3][T8_ECLASS_COUNT]
-    = { { 1, 8, 24, 12, 24, 16, 20, 20 }, { 2, 8, 12, 12, 16, 16, 20, 20 }, { 2, 8, 20, 20, 16, 16, 20, 20 } };
+  /* The standalone vertex stores a std::array<int32_t, 0> and a level. The size of a zero-length std::array depends on
+   * the standard library (1 byte with libstdc++, 4 bytes with libc++), so we compute it instead of hard-coding it. */
+  struct standalone_vertex_layout
+  {
+    std::array<int32_t, 0> coords;
+    uint8_t level;
+  };
+  constexpr size_t vertex_size = sizeof (standalone_vertex_layout);
+  constexpr size_t expected_sizes[3][T8_ECLASS_COUNT] = { { 1, 8, 24, 12, 24, 16, 20, 20 },
+                                                          { vertex_size, 8, 12, 12, 16, 16, 20, 20 },
+                                                          { vertex_size, 8, 20, 20, 16, 16, 20, 20 } };
   size_t max_size = 0;
   t8_test_for_each_collection ([&] (auto collection) {
     using collection_type = typename decltype (collection)::type;
