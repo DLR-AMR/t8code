@@ -31,6 +31,9 @@
 #include <t8_eclass/t8_eclass.h>
 #include <t8_schemes/t8_default/t8_default.hxx>
 #include <iostream>
+#include <tuple>
+#include <type_traits>
+#include <utility>
 #include <variant>
 #include <t8_schemes/t8_scheme.hxx>
 #include <t8_gtest_memory_macros.hxx>
@@ -111,5 +114,53 @@ t8_testsuite_get_package_id ();
 #define AllEclasses testing::Range (T8_ECLASS_ZERO, T8_ECLASS_COUNT)
 /** Google test range for parametrized covering all 2 dimensional eclasses. */
 #define AllEclasses2D testing::Values (T8_ECLASS_QUAD, T8_ECLASS_TRIANGLE)
+
+/** Call \a func once for every eclass, in the order of the eclasses, with a compile-time constant of the eclass.
+ * \tparam TFunc A callable that takes a `std::integral_constant<t8_eclass_t, TEclass>`.
+ * \param [in,out] func The callable.
+ */
+template <typename TFunc>
+void
+t8_test_for_each_eclass (TFunc &&func)
+{
+  [&]<std::size_t... TIndices> (std::index_sequence<TIndices...>) {
+    (func (std::integral_constant<t8_eclass_t, static_cast<t8_eclass_t> (TIndices)> {}), ...);
+  }(std::make_index_sequence<static_cast<std::size_t> (T8_ECLASS_COUNT)> {});
+}
+
+/** Call \a func once for every scheme collection of \ref t8_scheme_collections, in the order of the list, with a
+ * `std::type_identity` of the collection.
+ * \tparam TFunc A callable that takes a `std::type_identity<TCollection>`.
+ * \param [in,out] func The callable.
+ */
+template <typename TFunc>
+void
+t8_test_for_each_collection (TFunc &&func)
+{
+  [&]<typename... TCollections> (std::type_identity<std::tuple<TCollections...>>) {
+    (func (std::type_identity<TCollections> {}), ...);
+  }(std::type_identity<t8_scheme_collections> {});
+}
+
+/** Fixture for death tests in serial test executables. Death tests abort the process, which is only safe if exactly
+ * one process runs: The "threadsafe" death test style re-executes the test binary instead of forking an MPI process.
+ * The tests are skipped if the executable runs on more than one process. Name the suites that derive from this
+ * fixture `..._DeathTest`.
+ */
+class t8_gtest_serial_death_test: public ::testing::Test {
+ protected:
+  /** Select the threadsafe death test style and skip the test if more than one process runs. */
+  void
+  SetUp () override
+  {
+    GTEST_FLAG_SET (death_test_style, "threadsafe");
+    int mpisize = 0;
+    const int mpiret = sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &mpisize);
+    SC_CHECK_MPI (mpiret);
+    if (mpisize != 1) {
+      GTEST_SKIP () << "Death tests run only on one process.";
+    }
+  }
+};
 
 #endif /* T8_GTEST_MACROS_HXX */

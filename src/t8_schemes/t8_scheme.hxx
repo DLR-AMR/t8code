@@ -29,6 +29,8 @@
 #define T8_SCHEME_HXX
 
 #include <array>
+#include <limits>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -50,6 +52,7 @@
 #include <t8_schemes/t8_subelement/specializations/t8_scheme_hanging_nodes_quads.hxx>
 #include <t8_schemes/t8_subelement/specializations/t8_scheme_hanging_nodes_tri.hxx>
 #include <t8_schemes/t8_subelement/t8_subelement_scheme.hxx>
+#include <t8_schemes/t8_scheme_collection.hxx>
 #include <string>
 #if T8_ENABLE_DEBUG
 // Only needed for t8_debug_print_type
@@ -69,11 +72,26 @@ t8_debug_print_type ()
 }
 #endif  // T8_ENABLE_DEBUG
 
+/** Create a scheme that holds the eclass schemes of the collection \a TScheme. Unlike the schemes of the standard
+ * constructors, the new scheme knows its collection (\ref t8_scheme::get_collection_index).
+ * The scheme starts with reference count 1.
+ * \tparam TScheme A scheme collection that is listed in \ref t8_scheme_collections.
+ * \return The new scheme.
+ */
+template <T8SchemeCollection TScheme>
+  requires (t8_scheme_collection_index_v<TScheme> < t8_scheme_num_collections)
+const t8_scheme *
+t8_scheme_new ();
+
 /** This class holds one or more element schemes.
  * It also relays the function calls to the specific schemes. */
 struct t8_scheme
 {
   friend struct t8_scheme_builder;
+  template <T8SchemeCollection TScheme>
+    requires (t8_scheme_collection_index_v<TScheme> < t8_scheme_num_collections)
+  friend const t8_scheme *
+  t8_scheme_new ();
 
  public:
   t8_scheme ()
@@ -159,6 +177,24 @@ struct t8_scheme
 
  private:
   scheme_container eclass_schemes; /**< The container holding the eclass schemes. */
+
+  /** The value of the collection index of a scheme that does not know its collection. */
+  static constexpr std::size_t no_collection_index = std::numeric_limits<std::size_t>::max ();
+
+  /** The position of the collection of this scheme in \ref t8_scheme_collections. Only \ref t8_scheme_new sets it.
+   * Schemes of the standard constructors and of the scheme builder have no collection index. */
+  std::size_t collection_index = no_collection_index;
+
+  /** Append the eclass schemes of a collection to the container, in the order of the eclasses.
+   * \tparam TEclassSchemes The eclass schemes of the collection.
+   */
+  template <typename... TEclassSchemes>
+  void
+  emplace_eclass_schemes (std::type_identity<std::tuple<TEclassSchemes...>>)
+  {
+    eclass_schemes.reserve (sizeof...(TEclassSchemes));
+    (eclass_schemes.emplace_back (std::in_place_type<TEclassSchemes>), ...);
+  }
   mutable t8_refcount_t
     rc; /**< The reference count of the scheme. Mutable so that the class can be const and the ref counter is still mutable. TODO: Replace by shared_ptr when forest becomes a class. */
 
@@ -270,6 +306,29 @@ struct t8_scheme
       delete this;
     }
     return remaining;
+  }
+
+  /** Check whether the scheme knows its collection. This holds for schemes created by \ref t8_scheme_new, but not for
+   * those created by t8_scheme_new_default, t8_scheme_new_standalone, t8_scheme_new_subelement or t8_scheme_builder.
+   * \return True if the scheme knows its collection.
+   */
+  inline bool
+  has_collection_index () const noexcept
+  {
+    return collection_index != no_collection_index;
+  }
+
+  /** Get the position of the collection of this scheme in \ref t8_scheme_collections.
+   * Aborts if the scheme has no collection index, see \ref has_collection_index.
+   * \return The index of the collection.
+   */
+  inline std::size_t
+  get_collection_index () const
+  {
+    SC_CHECK_ABORT (has_collection_index (),
+                    "The scheme has no collection index. Create it with t8_scheme_new<TScheme> () (the standard "
+                    "constructors and t8_scheme_builder set none until Phase 3).\n");
+    return collection_index;
   }
 
   /** Get the number of eclass schemes inside the scheme.
@@ -1442,5 +1501,54 @@ struct t8_scheme
       buffer_size, position, elements, count, comm);
   };
 };
+
+/** Check whether \a TEclassScheme is an alternative of the variant \ref t8_scheme::scheme_var.
+ * \tparam TEclassScheme The eclass scheme.
+ * \tparam TAlternatives The alternatives of the variant.
+ * \return True if \a TEclassScheme is one of the alternatives.
+ */
+template <typename TEclassScheme, typename... TAlternatives>
+consteval bool
+t8_is_scheme_var_alternative (std::type_identity<std::variant<TAlternatives...>>)
+{
+  return (std::is_same_v<TEclassScheme, TAlternatives> || ...);
+}
+
+/** Check whether all eclass schemes of a tuple are alternatives of \ref t8_scheme::scheme_var.
+ * \tparam TEclassSchemes The eclass schemes.
+ * \return True if every eclass scheme can be stored in a \ref t8_scheme.
+ */
+template <typename... TEclassSchemes>
+consteval bool
+t8_eclass_schemes_fit_scheme_var (std::type_identity<std::tuple<TEclassSchemes...>>)
+{
+  return (t8_is_scheme_var_alternative<TEclassSchemes> (std::type_identity<t8_scheme::scheme_var> {}) && ...);
+}
+
+/** Check whether all eclass schemes of all collections of a tuple are alternatives of \ref t8_scheme::scheme_var.
+ * \tparam TCollections The scheme collections.
+ * \return True if every eclass scheme of every collection can be stored in a \ref t8_scheme.
+ */
+template <typename... TCollections>
+consteval bool
+t8_collections_fit_scheme_var (std::type_identity<std::tuple<TCollections...>>)
+{
+  return (t8_eclass_schemes_fit_scheme_var (std::type_identity<typename TCollections::eclass_schemes> {}) && ...);
+}
+
+static_assert (t8_collections_fit_scheme_var (std::type_identity<t8_scheme_collections> {}),
+               "Every eclass scheme of every collection in t8_scheme_collections must be an alternative of "
+               "t8_scheme::scheme_var.");
+
+template <T8SchemeCollection TScheme>
+  requires (t8_scheme_collection_index_v<TScheme> < t8_scheme_num_collections)
+const t8_scheme *
+t8_scheme_new ()
+{
+  t8_scheme *scheme = new t8_scheme;
+  scheme->collection_index = t8_scheme_collection_index_v<TScheme>;
+  scheme->emplace_eclass_schemes (std::type_identity<typename TScheme::eclass_schemes> {});
+  return scheme;
+}
 
 #endif /* !T8_SCHEME_HXX */
