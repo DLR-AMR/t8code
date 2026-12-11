@@ -90,6 +90,11 @@ t8_step2_build_uniform_mesh (sc_MPI_Comm comm, t8_cmesh_t cmesh, int level)
   return mesh;
 }
 
+/** Entry point of the program.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
+ */
 int
 main (int argc, char **argv)
 {

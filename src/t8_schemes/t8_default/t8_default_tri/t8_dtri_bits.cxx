@@ -290,7 +290,12 @@ t8_dtri_ancestor (const t8_dtri_t *element, int level, t8_dtri_t *ancestor)
   ancestor->level = level;
 }
 
-/** Compute the coordinates of a given vertex of a triangle/tet. */
+/** Compute the coordinates of a given vertex of a triangle/tet.
+ * \param [in]  element      Input triangle/tet.
+ * \param [in]  vertex       The number of the vertex.
+ * \param [out] coordinates  An array of T8_DTRI_DIM t8_dtri_coord_t that will be filled with the
+ *                           coordinates of the vertex.
+ */
 void
 t8_dtri_compute_integer_coords (const t8_dtri_t *element, const int vertex, t8_dtri_coord_t coordinates[T8_DTRI_DIM])
 {
@@ -461,7 +466,11 @@ t8_dtri_compute_reference_coords (const t8_dtri_t *element, const double *ref_co
   }
 }
 
-/** Compute the coordinates of each vertex of a triangle/tet. */
+/** Compute the coordinates of each vertex of a triangle/tet.
+ * \param [in]  element      Input triangle/tet.
+ * \param [out] coordinates  An array of T8_DTRI_FACES x T8_DTRI_DIM t8_dtri_coord_t that will be filled
+ *                           with the coordinates of the element's vertices.
+ */
 void
 t8_dtri_compute_all_coords (const t8_dtri_t *element, t8_dtri_coord_t coordinates[T8_DTRI_FACES][T8_DTRI_DIM])
 {

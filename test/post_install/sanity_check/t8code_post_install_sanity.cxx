@@ -26,7 +26,11 @@
 
 #include <t8.h>
 
-/// Main function that tries some very basic t8code functionality for testing purposes.
+/** Main function that tries some very basic t8code functionality for testing purposes.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
+ */
 int
 main (int argc, char **argv)
 {

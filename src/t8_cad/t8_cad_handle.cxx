@@ -509,7 +509,9 @@ t8_cad_handle::edge_parameter_to_face_parameters (const int edge_index, const in
       const TopoDS_Edge current_edge = TopoDS::Edge (dora.Current ());
       /* Check if edge is one of the seams. */
       if (edge.IsSame (current_edge)) {
-        Handle (Geom2d_Curve) curve_on_surface = BRep_Tool::CurveOnSurface (edge, face, first, last);
+        /* We have to use the oriented current_edge here. A seam carries two pcurves on the face
+           and the orientation of the edge decides which one is returned. */
+        Handle (Geom2d_Curve) curve_on_surface = BRep_Tool::CurveOnSurface (current_edge, face, first, last);
         /* If it is the first seam we compute the parameters. */
         if (!uv.has_value ()) {
           uv.emplace ();

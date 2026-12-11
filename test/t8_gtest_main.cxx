@@ -29,6 +29,11 @@
 #error "MPI configured differently in t8code and gtest"
 #endif
 
+/** Entry point of the test suite. Initializes MPI, sc and t8code and runs all googletest tests.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          The return value of RUN_ALL_TESTS, i.e. 0 if all tests passed.
+ */
 int
 main (int argc, char **argv)
 {

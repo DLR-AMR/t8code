@@ -458,6 +458,8 @@ t8_forest_get_ghost_definition (const t8_forest_t forest);
  *  set_load are mutually exclusive.
  *
  *  TODO: Unused function -> remove?
+ *  \param [in,out] forest    The forest.
+ *  \param [in]     filename  The name of the file to load the forest from.
  */
 void
 t8_forest_set_load (t8_forest_t forest, const char *filename);
@@ -781,7 +783,9 @@ t8_forest_leaf_neighbor_subface (t8_forest_t forest, t8_locidx_t ltreeid, const 
 void
 t8_forest_ghost_exchange_data (t8_forest_t forest, sc_array_t *element_data);
 
-/** Print the ghost structure of a forest. Only used for debugging. */
+/** Print the ghost structure of a forest. Only used for debugging.
+ * \param [in] forest  The forest whose ghost structure is printed.
+ */
 void
 t8_forest_ghost_print (t8_forest_t forest);
 

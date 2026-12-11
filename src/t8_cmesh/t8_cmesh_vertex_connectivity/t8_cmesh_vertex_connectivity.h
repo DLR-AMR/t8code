@@ -52,6 +52,7 @@ t8_cmesh_set_global_vertices_of_tree (const t8_cmesh_t cmesh, const t8_gloidx_t 
                                       const t8_gloidx_t *global_tree_vertices, const int num_vertices);
 
 /** Return the total number of global vertices of a cmesh (across all processes).
+ * \param [in] cmesh A committed cmesh.
  * \return The total number of global vertices of \a cmesh.
  * \note \a cmesh must be committed.
 */
@@ -59,6 +60,7 @@ t8_gloidx_t
 t8_cmesh_get_num_global_vertices (const t8_cmesh_t cmesh);
 
 /** Return the number of process local global vertices of a cmesh.
+ * \param [in] cmesh A committed cmesh.
  * \return The number of process local global vertices of \a cmesh.
  * \note \a cmesh must be committed.
 */
@@ -88,6 +90,7 @@ t8_cmesh_get_global_vertex_of_tree (const t8_cmesh_t cmesh, const t8_locidx_t lo
  * \param [in] global_vertex The global id of a vertex in the cmesh.
  * \note if a tree is contained multiple times it is counted as multiple entries.
  * Example: For a quad where all 4 vertices map to a single global vertex this function will return 4.
+ * \return The number of global trees \a global_vertex is connected to.
  */
 int
 t8_cmesh_get_num_trees_at_vertex (const t8_cmesh_t cmesh, t8_gloidx_t global_vertex);

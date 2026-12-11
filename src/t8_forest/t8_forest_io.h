@@ -31,7 +31,10 @@
 #include <t8_forest/t8_forest_general.h>
 T8_EXTERN_C_BEGIN ();
 
-/** TODO: implement */
+/** Save a forest to a file.
+ * TODO: implement
+ * \param [in] forest  The forest to save.
+ */
 void
 t8_forest_save (t8_forest_t forest);
 

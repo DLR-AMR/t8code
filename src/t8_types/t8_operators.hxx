@@ -46,6 +46,7 @@ struct t8_crtp_operator
 {
   /**
    * Get the underlying type.
+   * \return A reference to this object cast to the underlying type.
    */
   constexpr TUnderlying&
   underlying () noexcept
@@ -55,6 +56,7 @@ struct t8_crtp_operator
 
   /**
    * Get the underlying type.
+   * \return A const reference to this object cast to the underlying type.
    */
   constexpr const TUnderlying&
   underlying () const noexcept
