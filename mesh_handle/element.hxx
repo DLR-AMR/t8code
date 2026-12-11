@@ -702,6 +702,9 @@ class element: public TCompetences<element<TMeshClass, TCompetences...>>... {
   bool
   is_equal (const SelfType& other) const
   {
+    if (m_tree_id != other.m_tree_id) {
+      return false;
+    }
     return t8_forest_get_scheme (m_mesh->m_forest)
       ->element_is_equal (get_tree_class (), get_forest_element (), other.get_forest_element ());
   }
