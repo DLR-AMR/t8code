@@ -40,6 +40,25 @@ T8_EXTERN_C_BEGIN ();
  */
 typedef struct t8_element t8_element_t;
 
+/** Constants for the element buffer. */
+enum {
+  T8_ELEMENT_BUFFER_SIZE = 24 /**< Size in bytes of a \ref t8_element_buffer. It is at least the size of the largest
+   element of any eclass scheme of t8code (24 bytes today). This is an ABI constant, it is checked at compile time
+   against the element types. */
+};
+
+/** Raw, suitably aligned memory for one element of any eclass scheme. It can live on the stack and in arrays and
+ * is a temporary for the type-erased functions of \ref t8_scheme. Pass a pointer to it as a \ref t8_element_t.
+ * The buffer needs no initialization and no destruction. It holds no valid element until a function of the scheme
+ * has written one into it, for example set_to_root.
+ */
+typedef union t8_element_buffer {
+  unsigned char bytes[T8_ELEMENT_BUFFER_SIZE]; /**< The memory of the element. */
+  void *align_pointer;                         /**< Forces the alignment of a pointer. */
+  double align_double;                         /**< Forces the alignment of a double. */
+  long long align_long_long;                   /**< Forces the alignment of a long long. */
+} t8_element_buffer;
+
 /** This array holds the reference coordinates of each vertex of each element.
  *  It can e.g. be used with the \ref t8_scheme::element_get_reference_coords function.
  *  Usage: t8_element_corner_ref_coords[eclass][vertex][dimension]

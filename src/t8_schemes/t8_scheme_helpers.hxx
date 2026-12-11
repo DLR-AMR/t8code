@@ -30,6 +30,9 @@
 #include <t8_element/t8_element.h>
 #include <t8_types/t8_crtp.hxx>
 #include <t8_eclass/t8_eclass.h>
+#include <array>
+#include <cstddef>
+#include <cstring>
 #include <type_traits>
 
 /** Requirements on the value type of an eclass scheme's elements: Elements are plain
@@ -64,6 +67,73 @@ template <T8ElementValue TElement>
 t8_element_handle (const TElement *element) noexcept
 {
   return static_cast<const t8_element_t *> (static_cast<const void *> (element));
+}
+
+/** Get the memory of an element buffer as a type-erased element. The element is not valid until a function of the
+ * scheme has written one into it.
+ * \param [in,out] buffer The buffer.
+ * \return The address of \a buffer as a \ref t8_element_t pointer.
+ */
+[[nodiscard]] inline t8_element_t *
+t8_element_buffer_get (t8_element_buffer &buffer) noexcept
+{
+  return static_cast<t8_element_t *> (static_cast<void *> (buffer.bytes));
+}
+
+/** Get the memory of a const element buffer as a const type-erased element.
+ * \param [in] buffer The buffer.
+ * \return The address of \a buffer as a const \ref t8_element_t pointer.
+ */
+[[nodiscard]] inline const t8_element_t *
+t8_element_buffer_get (const t8_element_buffer &buffer) noexcept
+{
+  return static_cast<const t8_element_t *> (static_cast<const void *> (buffer.bytes));
+}
+
+/** Get the element pointers of an array of element buffers, for the type-erased functions that take an array of
+ * element pointers, for example element_get_children. The array lives on the stack.
+ * \tparam TNum The number of buffers.
+ * \param [in,out] buffers The buffers.
+ * \return An array with the address of every buffer as a \ref t8_element_t pointer.
+ */
+template <std::size_t TNum>
+[[nodiscard]] inline std::array<t8_element_t *, TNum>
+t8_element_buffer_pointers (std::array<t8_element_buffer, TNum> &buffers) noexcept
+{
+  std::array<t8_element_t *, TNum> pointers;
+  for (std::size_t ibuffer = 0; ibuffer < TNum; ++ibuffer) {
+    pointers[ibuffer] = t8_element_buffer_get (buffers[ibuffer]);
+  }
+  return pointers;
+}
+
+/** Read a typed element from the memory of a type-erased element. The memory must hold a valid element of the type
+ * \a T, for example one that a function of the scheme has written.
+ * \tparam T The element type, which must satisfy \ref T8ElementValue.
+ * \param [in] element The type-erased element.
+ * \return A copy of the element.
+ */
+template <T8ElementValue T>
+[[nodiscard]] inline T
+t8_element_load (const t8_element_t *element) noexcept
+{
+  T value;
+  /* The cast to void * is for -Wclass-memaccess: T is trivially copyable, but may have default member initializers. */
+  std::memcpy (static_cast<void *> (&value), element, sizeof (T));
+  return value;
+}
+
+/** Write a typed element into the memory of a type-erased element, for example an element buffer. The memory must
+ * have room for \a T.
+ * \tparam T The element type, which must satisfy \ref T8ElementValue.
+ * \param [in,out] element The type-erased element, which receives a copy of \a value.
+ * \param [in] value The element to store.
+ */
+template <T8ElementValue T>
+inline void
+t8_element_store (t8_element_t *element, const T &value) noexcept
+{
+  std::memcpy (element, static_cast<const void *> (&value), sizeof (T));
 }
 
 /** Detect whether \a T can be constructed by value-initialization with braces, \a T {}.
