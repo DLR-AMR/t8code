@@ -330,7 +330,7 @@ t8_default_scheme_hex::element_extrude_face (const t8_element_t *face, t8_elemen
   const p4est_quadrant_t *b = (const p4est_quadrant_t *) face;
   p8est_quadrant_t *q = (p8est_quadrant_t *) elem;
 
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_QUAD, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_QUAD, face));
   T8_ASSERT (0 <= root_face && root_face < P8EST_FACES);
   q->level = b->level;
   /*
@@ -461,7 +461,7 @@ t8_default_scheme_hex::element_get_boundary_face (const t8_element_t *elem, cons
   T8_ASSERT (!p8est_quadrant_is_extended (q) || p4est_quadrant_is_extended (b));
   /* The boundary face is a quad of toplevel dimension 2. */
   T8_QUAD_SET_TDIM (b, 2);
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_QUAD, boundary));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_QUAD, boundary));
 }
 
 int

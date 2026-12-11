@@ -246,7 +246,7 @@ t8_default_scheme_tet::element_extrude_face (const t8_element_t *face, t8_elemen
   const t8_dtri_t *b = (const t8_dtri_t *) face;
   t8_dtet_t *t = (t8_dtet_t *) elem;
 
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_TRIANGLE, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_TRIANGLE, face));
   T8_ASSERT (0 <= root_face && root_face < T8_DTET_FACES);
   t->level = b->level;
   switch (root_face) {
@@ -357,7 +357,7 @@ t8_default_scheme_tet::element_get_boundary_face (const t8_element_t *elem, int 
   default:
     SC_ABORT_NOT_REACHED ();
   }
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_TRIANGLE, boundary));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_TRIANGLE, boundary));
 }
 
 int

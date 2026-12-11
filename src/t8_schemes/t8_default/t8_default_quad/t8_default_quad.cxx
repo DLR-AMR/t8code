@@ -484,7 +484,7 @@ t8_default_scheme_quad::element_extrude_face (const t8_element_t *face, t8_eleme
   const t8_dline_t *l = (const t8_dline_t *) face;
   p4est_quadrant_t *q = (p4est_quadrant_t *) elem;
 
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_LINE, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_LINE, face));
   T8_ASSERT (0 <= root_face && root_face < P4EST_FACES);
   /*
    * The faces of the root quadrant are enumerated like this:
@@ -602,7 +602,7 @@ t8_default_scheme_quad::element_get_boundary_face (const t8_element_t *elem, int
    * if face = 2 or face = 3 then l->x = q->x
    */
   l->x = ((face >> 1 ? q->x : q->y) * ((int64_t) T8_DLINE_ROOT_LEN) / P4EST_ROOT_LEN);
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_LINE, boundary));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_LINE, boundary));
 }
 
 int

@@ -1015,6 +1015,8 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
    * \param [in] root_face The index of the face of the root tree in which \a face
    *                      lies.
    * \param [in] scheme   The scheme collection with a scheme for the eclass of the face.
+   *                      May be nullptr; then the face element is not checked against
+   *                      the scheme collection (the caller checks it).
    * \return              The face number of the face of \a elem that coincides
    *                      with \a face.
    */
@@ -1054,6 +1056,8 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
    *                      minus 1. The entries will be filled with the entries
    *                      of the face of \a element.
    * \param [in] scheme   The scheme containing an eclass scheme for the boundary face.
+   *                      May be nullptr; then the face element is not checked against
+   *                      the scheme collection (the caller checks it).
    * If \a elem is of class T8_ECLASS_VERTEX, then \a boundary must be NULL
    * and will not be modified.
    */
