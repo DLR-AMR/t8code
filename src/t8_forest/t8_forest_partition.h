@@ -51,7 +51,7 @@ t8_forest_partition (t8_forest_t forest);
  * \return The gathered forest: The same as \a forest_from, but all elements are on rank \a gather_rank.
 */
 t8_forest_t
-t8_forest_new_gather (const t8_forest_t forest_from, const int gather_rank);
+t8_forest_new_gather (const t8_forest_t forest_from, const t8_procidx_t gather_rank);
 
 /**
  * Manually set the partition offset of the current process.
@@ -79,8 +79,8 @@ t8_forest_partition_create_offsets (t8_forest_t forest);
  *                         elements on \a q. If such a \a q does not exist,
  *                         returns mpisize.
  */
-int
-t8_forest_partition_next_nonempty_rank (t8_forest_t forest, int rank);
+t8_procidx_t
+t8_forest_partition_next_nonempty_rank (t8_forest_t forest, t8_procidx_t rank);
 
 /** Create the array of global_first_descendant ids of a partitioned forest.
  * \param [in,out]  forest The forest.

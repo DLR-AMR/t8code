@@ -80,7 +80,7 @@ struct DISABLED_local_tree: public testing::TestWithParam<t8_eclass_t>
   {
     t8_forest_unref (&forest);
   }
-  int MPI_size;
+  t8_procidx_t MPI_size;
   t8_eclass_t eclass;
   t8_forest_t forest;
 };

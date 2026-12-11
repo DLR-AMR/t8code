@@ -509,7 +509,8 @@ static t8_cmesh_t
 t8_cmesh_from_tetgen_or_triangle_file (char *fileprefix, int partition, sc_MPI_Comm comm, [[maybe_unused]] int do_dup,
                                        int dim)
 {
-  int mpirank, mpisize, mpiret;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   t8_cmesh_t cmesh;
   double *vertices;
   long num_vertices;
@@ -587,7 +588,8 @@ t8_cmesh_from_tetgen_or_triangle_file_time (char *fileprefix, int partition, sc_
                                             [[maybe_unused]] int do_dup, int dim, sc_flopinfo_t *fi,
                                             sc_flopinfo_t *snapshot, sc_statinfo_t *stats, int statindex)
 {
-  int mpirank, mpisize, mpiret;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   t8_cmesh_t cmesh;
   double *vertices;
   long num_vertices;

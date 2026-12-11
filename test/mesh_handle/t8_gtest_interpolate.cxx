@@ -121,7 +121,7 @@ TEST (t8_gtest_handle_interpolate, test_interpolate_data)
   // Check basics.
   EXPECT_TRUE (mesh->is_balanced ());
   // Ensure partitioned.
-  int mpi_size = 0;
+  t8_procidx_t mpi_size = 0;
   int mpiret = sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &mpi_size);
   SC_CHECK_MPI (mpiret);
   int num_global_elements_averaged = (int) (mesh->get_num_global_elements () / mpi_size);

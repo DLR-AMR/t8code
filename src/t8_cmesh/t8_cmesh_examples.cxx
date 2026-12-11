@@ -52,7 +52,8 @@ static void
 t8_cmesh_examples_compute_and_set_partition_range (t8_cmesh_t cmesh, const t8_gloidx_t num_trees,
                                                    const int set_face_knowledge, sc_MPI_Comm comm)
 {
-  int mpirank, mpisize, mpiret;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
 
   /* Obtain the rank of this process */
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
@@ -146,7 +147,8 @@ t8_cmesh_new_from_p4est_ext (t8_cmesh_t cmesh, void *conn, int dim, sc_MPI_Comm 
       t8_cmesh_examples_compute_and_set_partition_range (cmesh, _T8_CMESH_P48_CONN (num_trees), 3, comm);
     }
     else {
-      int mpirank, mpisize, mpiret;
+      t8_procidx_t mpirank, mpisize;
+      int mpiret;
 
       /* Get the rank */
       mpiret = sc_MPI_Comm_rank (comm, &mpirank);
@@ -863,7 +865,8 @@ t8_cmesh_new_hypercube (t8_cmesh_t *pcmesh, t8_eclass_t eclass, sc_MPI_Comm comm
   int i;
   t8_locidx_t vertices[8];
   double attr_vertices[24];
-  int mpirank, mpiret;
+  t8_procidx_t mpirank;
+  int mpiret;
   /* clang-format off */
   const double vertices_coords[24] = {
     0, 0, 0,
@@ -2892,7 +2895,8 @@ t8_cmesh_new_pyramid_cake (t8_cmesh_t cmesh, sc_MPI_Comm comm, int num_of_pyra)
   int current_pyra, pyra_vertices;
   double *vertices = T8_ALLOC (double, num_of_pyra * 5 * 3);
   const double degrees = 360. / num_of_pyra;
-  int mpirank, mpiret;
+  t8_procidx_t mpirank;
+  int mpiret;
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
   SC_CHECK_MPI (mpiret);
   T8_ASSERT (num_of_pyra > 2);
@@ -2938,7 +2942,8 @@ t8_cmesh_new_long_brick_pyramid (t8_cmesh_t cmesh, sc_MPI_Comm comm, int num_cub
   int current_cube, current_pyra_in_current_cube;
   t8_locidx_t vertices[5];
   double attr_vertices[15];
-  int mpirank, mpiret;
+  t8_procidx_t mpirank;
+  int mpiret;
   /* clang-format off */
   double vertices_coords[24] = {
     0, 0, 0,
@@ -3571,7 +3576,7 @@ t8_cmesh_new_spherical_shell (t8_cmesh_t cmesh, t8_eclass_t eclass, t8_geometry_
 
   /* Here is what we do: Construct a 3D cmesh from a 2D forest. */
 
-  int mpi_rank;
+  t8_procidx_t mpi_rank;
   sc_MPI_Comm local_comm;
 
   /* We create one local MPI communicator per rank in order to enforce local

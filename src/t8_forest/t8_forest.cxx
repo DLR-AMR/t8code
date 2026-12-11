@@ -1251,8 +1251,8 @@ t8_forest_tree_shared ([[maybe_unused]] t8_forest_t forest, [[maybe_unused]] int
   t8_gloidx_t global_neighbour_tree_idx;
   int ret;
   int mpiret;
-  int mpirank_from;
-  int mpirank_to;
+  t8_procidx_t mpirank_from;
+  t8_procidx_t mpirank_to;
   sc_MPI_Request request;
   sc_MPI_Status status;
 
@@ -1771,9 +1771,9 @@ t8_forest_leaf_face_neighbors_ext (const t8_forest_t forest, const t8_locidx_t l
   // and we search the local tree.
   // If other processes are in the interval of owners (lower_bound < q != p < upper_bound),
   // then we (additionally or alone) search the ghost tree.
-  int face_owners_lower_bound = 0;
-  int face_owners_upper_bound = forest->mpisize - 1;
-  const int mpirank = forest->mpirank;
+  t8_procidx_t face_owners_lower_bound = 0;
+  t8_procidx_t face_owners_upper_bound = forest->mpisize - 1;
+  const t8_procidx_t mpirank = forest->mpirank;
   t8_forest_element_owners_at_face_bounds (forest, computed_gneigh_tree, same_level_neighbor, neigh_class,
                                            same_level_neighbor_dual_face, &face_owners_lower_bound,
                                            &face_owners_upper_bound);
@@ -2287,12 +2287,12 @@ t8_forest_leaf_is_boundary (const t8_forest_t forest, const t8_locidx_t local_tr
 /* Check if an element is owned by a specific rank */
 int
 t8_forest_element_check_owner (t8_forest_t forest, t8_element_t *element, t8_gloidx_t gtreeid, t8_eclass_t eclass,
-                               int rank, int element_is_desc)
+                               t8_procidx_t rank, int element_is_desc)
 {
   t8_element_t *first_desc;
   t8_linearidx_t rfirst_desc_id, rnext_desc_id = -1, first_desc_id;
   int is_first, is_last, check_next;
-  int next_nonempty;
+  t8_procidx_t next_nonempty;
 
   T8_ASSERT (t8_forest_is_committed (forest));
   T8_ASSERT (element != NULL);
@@ -2363,7 +2363,7 @@ struct find_owner_data_t
 {
   t8_linearidx_t linear_id; /**< The linear id of the element we look for. */
   t8_forest_t forest;       /**< Pointer to the forest. */
-  int last_owner;           /**< Index of the owner process with the highest index. */
+  t8_procidx_t last_owner;  /**< Index of the owner process with the highest index. */
 };
 
 static int
@@ -2372,7 +2372,7 @@ t8_forest_element_find_owner_compare (const void *find_owner_data, const void *p
   const struct find_owner_data_t *data = (const struct find_owner_data_t *) find_owner_data;
   t8_linearidx_t const linear_id = data->linear_id;
   t8_forest_t forest = data->forest;
-  int const proc = *(int *) process;
+  t8_procidx_t const proc = *(t8_procidx_t *) process;
   t8_linearidx_t proc_first_desc_id;
   t8_linearidx_t next_proc_first_desc_id;
 
@@ -2402,9 +2402,10 @@ t8_forest_element_find_owner_compare (const void *find_owner_data, const void *p
   }
 }
 
-int
+t8_procidx_t
 t8_forest_element_find_owner_ext (t8_forest_t forest, t8_gloidx_t gtreeid, t8_element_t *element, t8_eclass_t eclass,
-                                  int lower_bound, int upper_bound, int guess, int element_is_desc)
+                                  t8_procidx_t lower_bound, t8_procidx_t upper_bound, t8_procidx_t guess,
+                                  int element_is_desc)
 {
   t8_element_t *first_desc;
   const t8_scheme *scheme = t8_forest_get_scheme (forest);
@@ -2412,8 +2413,9 @@ t8_forest_element_find_owner_ext (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
   t8_linearidx_t current_id, element_desc_id;
   t8_linearidx_t *first_descs;
   int found = 0;
-  int empty_dir = 1, last_guess, reached_bound;
-  int next_nonempty;
+  int empty_dir = 1, reached_bound;
+  t8_procidx_t last_guess;
+  t8_procidx_t next_nonempty;
 
   T8_ASSERT (t8_forest_is_committed (forest));
   T8_ASSERT (0 <= gtreeid && gtreeid < t8_forest_get_num_global_trees (forest));
@@ -2548,7 +2550,7 @@ t8_forest_element_find_owner_ext (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
   return guess;
 }
 
-int
+t8_procidx_t
 t8_forest_element_find_owner (t8_forest_t forest, t8_gloidx_t gtreeid, t8_element_t *element, t8_eclass_t eclass)
 {
   return t8_forest_element_find_owner_ext (forest, gtreeid, element, eclass, 0, forest->mpisize - 1,
@@ -2557,12 +2559,12 @@ t8_forest_element_find_owner (t8_forest_t forest, t8_gloidx_t gtreeid, t8_elemen
 
 /* This is a deprecated version of the element_find_owner algorithm which
  * searches for the owners of the coarse tree first */
-int
+t8_procidx_t
 t8_forest_element_find_owner_old (t8_forest_t forest, t8_gloidx_t gtreeid, t8_element_t *element, t8_eclass_t eclass,
                                   sc_array_t *all_owners_of_tree)
 {
   sc_array_t *owners_of_tree, owners_of_tree_wo_first;
-  int proc, proc_next;
+  t8_procidx_t proc, proc_next;
   t8_linearidx_t element_desc_lin_id;
   t8_element_t *element_first_desc;
   const t8_scheme *scheme = t8_forest_get_scheme (forest);
@@ -2587,7 +2589,7 @@ t8_forest_element_find_owner_old (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
   /* In owners_of_tree we will store all processes that have elements of the
    * tree gtreeid. */
   if (all_owners_of_tree == nullptr) {
-    owners_of_tree = sc_array_new (sizeof (int));
+    owners_of_tree = sc_array_new (sizeof (t8_procidx_t));
   }
   else {
     owners_of_tree = all_owners_of_tree;
@@ -2608,7 +2610,7 @@ t8_forest_element_find_owner_old (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
   /* The first owner of the tree may not have the tree as its first tree and
    * thus its first_descendant entry may not relate to this tree.
    * We thus check by hand if this process owns the element and exclude it from the array. */
-  proc = *(int *) sc_array_index (owners_of_tree, 0);
+  proc = *(t8_procidx_t *) sc_array_index (owners_of_tree, 0);
   if (owners_of_tree->elem_count == 1) {
     /* There is only this proc as possible owner. */
     scheme->element_destroy (eclass, 1, &element_first_desc);
@@ -2620,7 +2622,7 @@ t8_forest_element_find_owner_old (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
   else {
     /* Get the next owning process. Its first descendant is in fact an element of the tree.
      * If it is bigger than the descendant we look for, then proc is the owning process of element. */
-    proc_next = *(int *) sc_array_index (owners_of_tree, 1);
+    proc_next = *(t8_procidx_t *) sc_array_index (owners_of_tree, 1);
     if (*(t8_linearidx_t *) t8_shmem_array_index (forest->global_first_desc, (size_t) proc_next)
         > element_desc_lin_id) {
       scheme->element_destroy (eclass, 1, &element_first_desc);
@@ -2635,7 +2637,7 @@ t8_forest_element_find_owner_old (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
   /* We binary search in the owners array for the process that owns the element. */
   find_owner_data.forest = forest;
   find_owner_data.last_owner
-    = *(int *) sc_array_index (&owners_of_tree_wo_first, owners_of_tree_wo_first.elem_count - 1);
+    = *(t8_procidx_t *) sc_array_index (&owners_of_tree_wo_first, owners_of_tree_wo_first.elem_count - 1);
   find_owner_data.linear_id = element_desc_lin_id;
 
   proc_index = sc_array_bsearch (&owners_of_tree_wo_first, &find_owner_data, t8_forest_element_find_owner_compare);
@@ -2645,7 +2647,7 @@ t8_forest_element_find_owner_old (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
     return -1;
   }
   /* Get the process and return it. */
-  proc = *(int *) sc_array_index_ssize_t (&owners_of_tree_wo_first, proc_index);
+  proc = *(t8_procidx_t *) sc_array_index_ssize_t (&owners_of_tree_wo_first, proc_index);
   /* clean-up */
   scheme->element_destroy (eclass, 1, &element_first_desc);
   if (all_owners_of_tree == nullptr) {
@@ -2662,14 +2664,14 @@ t8_forest_element_find_owner_old (t8_forest_t forest, t8_gloidx_t gtreeid, t8_el
  */
 static void
 t8_forest_element_owners_at_face_recursion (t8_forest_t forest, t8_gloidx_t gtreeid, const t8_element_t *element,
-                                            t8_eclass_t eclass, int face, sc_array_t *owners, int lower_bound,
-                                            int upper_bound, t8_element_t *first_desc, t8_element_t *last_desc)
+                                            t8_eclass_t eclass, int face, sc_array_t *owners, t8_procidx_t lower_bound,
+                                            t8_procidx_t upper_bound, t8_element_t *first_desc, t8_element_t *last_desc)
 {
   t8_element_t *first_face_desc, *last_face_desc, **face_children;
-  int first_owner, last_owner;
+  t8_procidx_t first_owner, last_owner;
   int num_children, ichild;
   int child_face;
-  int last_owner_entry;
+  t8_procidx_t last_owner_entry;
   const t8_scheme *scheme = t8_forest_get_scheme (forest);
 
   T8_ASSERT (element != NULL);
@@ -2718,7 +2720,7 @@ t8_forest_element_owners_at_face_recursion (t8_forest_t forest, t8_gloidx_t gtre
      * in SFC order, we can just check the last entry in owners here */
     if (owners->elem_count > 0) {
       /* Get the last process that we added as owner */
-      last_owner_entry = *(int *) sc_array_index (owners, owners->elem_count - 1);
+      last_owner_entry = *(t8_procidx_t *) sc_array_index (owners, owners->elem_count - 1);
     }
     else {
       last_owner_entry = -1;
@@ -2726,7 +2728,7 @@ t8_forest_element_owners_at_face_recursion (t8_forest_t forest, t8_gloidx_t gtre
 
     if (first_owner > last_owner_entry) {
       /* We did not count this process as an owner, thus we add it */
-      *(int *) sc_array_push (owners) = first_owner;
+      *(t8_procidx_t *) sc_array_push (owners) = first_owner;
     }
     T8_ASSERT (t8_forest_element_check_owner (forest, first_face_desc, gtreeid, eclass, first_owner, 1));
     T8_ASSERT (t8_forest_element_check_owner (forest, last_face_desc, gtreeid, eclass, first_owner, 1));
@@ -2764,11 +2766,11 @@ void
 t8_forest_element_owners_at_face (t8_forest_t forest, t8_gloidx_t gtreeid, const t8_element_t *element,
                                   t8_eclass_t eclass, int face, sc_array_t *owners)
 {
-  int lower_bound, upper_bound;
+  t8_procidx_t lower_bound, upper_bound;
   if (owners->elem_count > 0) {
     /* Compute lower and upper bound for the owners */
-    lower_bound = *(int *) sc_array_index (owners, 0);
-    upper_bound = *(int *) sc_array_index (owners, 1);
+    lower_bound = *(t8_procidx_t *) sc_array_index (owners, 0);
+    upper_bound = *(t8_procidx_t *) sc_array_index (owners, 1);
     sc_array_resize (owners, 0);
   }
   else {
@@ -2779,7 +2781,7 @@ t8_forest_element_owners_at_face (t8_forest_t forest, t8_gloidx_t gtreeid, const
   if (lower_bound == upper_bound) {
     /* There is no need to search, the owner is unique */
     T8_ASSERT (0 <= lower_bound && lower_bound < forest->mpisize);
-    *(int *) sc_array_push (owners) = lower_bound;
+    *(t8_procidx_t *) sc_array_push (owners) = lower_bound;
     return;
   }
   if (lower_bound > upper_bound) {
@@ -2793,7 +2795,7 @@ t8_forest_element_owners_at_face (t8_forest_t forest, t8_gloidx_t gtreeid, const
 
 void
 t8_forest_element_owners_bounds (t8_forest_t forest, t8_gloidx_t gtreeid, const t8_element_t *element,
-                                 t8_eclass_t eclass, int *lower, int *upper)
+                                 t8_eclass_t eclass, t8_procidx_t *lower, t8_procidx_t *upper)
 {
   const t8_scheme *scheme = t8_forest_get_scheme (forest);
   t8_element_t *first_desc, *last_desc;
@@ -2818,7 +2820,7 @@ t8_forest_element_owners_bounds (t8_forest_t forest, t8_gloidx_t gtreeid, const 
 
 void
 t8_forest_element_owners_at_face_bounds (t8_forest_t forest, t8_gloidx_t gtreeid, const t8_element_t *element,
-                                         t8_eclass_t eclass, int face, int *lower, int *upper)
+                                         t8_eclass_t eclass, int face, t8_procidx_t *lower, t8_procidx_t *upper)
 {
   const t8_scheme *scheme = t8_forest_get_scheme (forest);
   t8_element_t *first_face_desc, *last_face_desc;
@@ -2875,7 +2877,7 @@ t8_forest_element_owners_at_neigh_face (t8_forest_t forest, t8_locidx_t ltreeid,
 
 void
 t8_forest_element_owners_at_neigh_face_bounds (t8_forest_t forest, t8_locidx_t ltreeid, const t8_element_t *element,
-                                               int face, int *lower, int *upper)
+                                               int face, t8_procidx_t *lower, t8_procidx_t *upper)
 {
   const t8_scheme *scheme = t8_forest_get_scheme (forest);
   const t8_eclass_t neigh_class = t8_forest_element_neighbor_eclass (forest, ltreeid, element, face);
@@ -3758,7 +3760,7 @@ t8_forest_get_mpicomm (const t8_forest_t forest)
   return forest->mpicomm;
 }
 
-int
+t8_procidx_t
 t8_forest_get_mpirank (const t8_forest_t forest)
 {
   T8_ASSERT (forest != nullptr);
@@ -3766,7 +3768,7 @@ t8_forest_get_mpirank (const t8_forest_t forest)
   return forest->mpirank;
 }
 
-int
+t8_procidx_t
 t8_forest_get_mpisize (const t8_forest_t forest)
 {
   T8_ASSERT (forest != nullptr);

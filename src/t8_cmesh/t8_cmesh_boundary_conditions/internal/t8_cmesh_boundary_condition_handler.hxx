@@ -262,7 +262,7 @@ struct t8_cmesh_boundary_condition_handler
    * \note This is an MPI collective function and must be called by all processes of \a comm.
    */
   void
-  bcast (int main_rank, sc_MPI_Comm comm);
+  bcast (t8_procidx_t main_rank, sc_MPI_Comm comm);
 
  private:
   /**

@@ -63,11 +63,11 @@ setup_reader (const char *filename, vtkSmartPointer<vtkXMLPDataReader> reader, i
   const int total_num_pieces = reader->GetNumberOfPieces ();
   /* Get mpi size and rank */
   int mpiret;
-  int mpisize;
+  t8_procidx_t mpisize;
   mpiret = sc_MPI_Comm_size (comm, &mpisize);
   SC_CHECK_MPI (mpiret);
 
-  int mpirank;
+  t8_procidx_t mpirank;
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
   SC_CHECK_MPI (mpiret);
 

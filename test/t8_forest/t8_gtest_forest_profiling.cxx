@@ -113,7 +113,7 @@ TEST (t8_test_forest_profiling_test, test_forest_profiling)
   // (5) Simple sanity checks.
   // -------------------------
   // Preparation: get mpisize
-  int mpisize;
+  t8_procidx_t mpisize;
   int mpiret = sc_MPI_Comm_size (sc_MPI_COMM_WORLD, &mpisize);
   SC_CHECK_MPI (mpiret);
 

@@ -288,7 +288,7 @@ struct vtk_writer
       }
     }
     if (write_mpirank == 1) {
-      int mpirank;
+      t8_procidx_t mpirank;
       int mpiret = sc_MPI_Comm_rank (this->comm, &mpirank);
       SC_CHECK_MPI (mpiret);
       vtk_mpirank->InsertNextValue (mpirank);

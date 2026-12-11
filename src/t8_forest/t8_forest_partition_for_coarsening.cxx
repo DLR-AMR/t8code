@@ -353,8 +353,8 @@ t8_forest_pfc_correct_local_offsets (const t8_forest_t forest_from, const t8_shm
     = std::lower_bound (partition_new, partition_new + forest_from->mpisize, old_offset_next_process);
 
   // Get the processes that will (without correction) get the elements the current process had in the old partitioning.
-  const t8_gloidx_t min_local_proc = min_local_element_pointer - partition_new;
-  const t8_gloidx_t next_min_local_proc = next_min_local_element_pointer - partition_new;
+  const t8_procidx_t min_local_proc = static_cast<t8_procidx_t> (min_local_element_pointer - partition_new);
+  const t8_procidx_t next_min_local_proc = static_cast<t8_procidx_t> (next_min_local_element_pointer - partition_new);
 
   // Loop over this range of processes to adjust local borders.
   for (t8_procidx_t border_rank = min_local_proc; border_rank < next_min_local_proc; border_rank++) {

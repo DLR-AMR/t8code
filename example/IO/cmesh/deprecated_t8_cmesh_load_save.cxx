@@ -57,7 +57,8 @@ static void
 t8_cmesh_save_cmesh (const char *mshfile, int dim)
 {
   t8_cmesh_t cmesh;
-  int ret, mpirank, mpiret;
+  t8_procidx_t mpirank;
+  int ret, mpiret;
 
   if (mshfile == NULL) {
     t8_cmesh_init (&cmesh);

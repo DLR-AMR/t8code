@@ -319,7 +319,7 @@ t8_tutorial_search_build_particles (size_t num_particles, unsigned int seed, sc_
   /* Specify lower and upper bounds for the coordinates in each dimension. */
   double boundary_low[3] = { 0.2, 0.3, 0.1 };
   double boundary_high[3] = { 0.8, 0.75, 0.9 };
-  int mpirank;
+  t8_procidx_t mpirank;
   int mpiret;
   sc_array *particles;
 

@@ -66,8 +66,8 @@ struct data_handler_test: public testing::Test
   t8_vector_handler<enlarged_data<TType>> *data_handler;
   data_creator<enlarged_data<TType>> creator;
   std::vector<enlarged_data<TType>> recv_data;
-  int mpirank;
-  int mpisize;
+  t8_procidx_t mpirank;
+  t8_procidx_t mpisize;
   const int max_num_data = 100;
   sc_MPI_Comm comm = sc_MPI_COMM_WORLD;
 };
@@ -109,7 +109,7 @@ TYPED_TEST_P (data_handler_test, send_recv)
 
   /* Pack and send the data. */
 #if T8_ENABLE_MPI
-  int send_to = (this->mpirank + 1) % this->mpisize;
+  t8_procidx_t send_to = (this->mpirank + 1) % this->mpisize;
   if (send_to == this->mpirank) {
     t8_debugf ("Rank %d not sending data to itself\n", this->mpirank);
     return;
@@ -118,7 +118,7 @@ TYPED_TEST_P (data_handler_test, send_recv)
   SC_CHECK_MPI (mpiret);
 
   /* Compute the rank we this rank receives from. */
-  int recv_from = (this->mpirank == 0) ? (this->mpisize - 1) : (this->mpirank - 1);
+  t8_procidx_t recv_from = (this->mpirank == 0) ? (this->mpisize - 1) : (this->mpirank - 1);
 
   /* Receive and unpack the data. */
   sc_MPI_Status status;
@@ -138,8 +138,8 @@ TYPED_TEST_P (data_handler_test, send_recv)
 TEST (data_handler_test, multiple_handler)
 {
   sc_MPI_Comm comm = sc_MPI_COMM_WORLD;
-  int mpirank;
-  int mpisize;
+  t8_procidx_t mpirank;
+  t8_procidx_t mpisize;
   int mpiret = sc_MPI_Comm_rank (comm, &mpirank);
   SC_CHECK_MPI (mpiret);
   mpiret = sc_MPI_Comm_size (comm, &mpisize);
@@ -161,9 +161,9 @@ TEST (data_handler_test, multiple_handler)
 
 #if T8_ENABLE_MPI
   /* Compute the rank this rank sends to. We send in a round-robin fashion */
-  int send_to = (mpirank + 1) % mpisize;
+  t8_procidx_t send_to = (mpirank + 1) % mpisize;
   /* Compute the rank this rank receives from. */
-  int recv_from = (mpirank - 1 + mpisize) % mpisize;
+  t8_procidx_t recv_from = (mpirank - 1 + mpisize) % mpisize;
   if (send_to != mpirank) {
     sc_MPI_Status status;
     int outcount;
@@ -237,7 +237,8 @@ TEST (data_handler_test, pseudo_tree_test)
 TEST (data_handler_test, tree_test)
 {
   sc_MPI_Comm comm = sc_MPI_COMM_WORLD;
-  int mpirank, mpisize, mpiret;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
   SC_CHECK_MPI (mpiret);
   mpiret = sc_MPI_Comm_size (comm, &mpisize);
@@ -281,8 +282,8 @@ TEST (data_handler_test, tree_test)
 
   t8_vector_handler<pseudo_tree> tree_handler (trees);
 
-  const int send_to = (mpirank + 1) % mpisize;
-  const int recv_from = (mpirank == 0) ? (mpisize - 1) : (mpirank - 1);
+  const t8_procidx_t send_to = (mpirank + 1) % mpisize;
+  const t8_procidx_t recv_from = (mpirank == 0) ? (mpisize - 1) : (mpirank - 1);
   if (send_to == mpirank) {
     t8_debugf ("Rank %d not sending data to itself\n", mpirank);
     return;

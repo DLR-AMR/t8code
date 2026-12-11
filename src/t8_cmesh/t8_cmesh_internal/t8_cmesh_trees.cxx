@@ -550,7 +550,7 @@ t8_cmesh_trees_copy_part (t8_cmesh_trees_t trees_dest, const int part_dest, cons
 t8_ctree_t
 t8_cmesh_trees_get_tree (const t8_cmesh_trees_t trees, const t8_locidx_t ltree)
 {
-  int proc;
+  int proc; /* index of an entry in from_proc, not an MPI rank */
   T8_ASSERT (trees != NULL);
   T8_ASSERT (ltree >= 0);
   proc = trees->tree_to_proc[ltree];
@@ -619,7 +619,7 @@ t8_cmesh_trees_get_ghost_face_neighbor_ext (const t8_cghost_t ghost, const int f
 t8_cghost_t
 t8_cmesh_trees_get_ghost (const t8_cmesh_trees_t trees, const t8_locidx_t lghost)
 {
-  int proc;
+  int proc; /* index of an entry in from_proc, not an MPI rank */
   T8_ASSERT (trees != NULL);
   T8_ASSERT (lghost >= 0);
   proc = trees->ghost_to_proc[lghost];
@@ -695,7 +695,7 @@ void
 t8_cmesh_trees_init_attributes (const t8_cmesh_trees_t trees, const t8_locidx_t ltree_id, const size_t num_attributes,
                                 const size_t attr_info_bytes)
 {
-  int proc;
+  int proc; /* index of an entry in from_proc, not an MPI rank */
   t8_ctree_t tree;
 
   T8_ASSERT (trees != NULL);
@@ -833,7 +833,7 @@ void *
 t8_cmesh_trees_get_attribute (const t8_cmesh_trees_t trees, const t8_locidx_t ltree_id, const int package_id,
                               const int key, size_t *size, const int is_ghost)
 {
-  int proc;
+  int proc; /* index of an entry in from_proc, not an MPI rank */
   t8_ctree_t tree;
   t8_cghost_t ghost;
   t8_attribute_info_struct_t *attr_info;
@@ -1012,10 +1012,11 @@ t8_cmesh_trees_ghost_id (const t8_cmesh_t cmesh, const t8_cmesh_trees_t trees, c
 }
 
 void
-t8_cmesh_trees_bcast (const t8_cmesh_t cmesh_in, const int root, const sc_MPI_Comm comm)
+t8_cmesh_trees_bcast (const t8_cmesh_t cmesh_in, const t8_procidx_t root, const sc_MPI_Comm comm)
 {
   int num_parts, ipart;
-  int mpirank, mpiret, mpisize;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   t8_cmesh_trees_t trees = nullptr;
   t8_part_tree_t part;
 

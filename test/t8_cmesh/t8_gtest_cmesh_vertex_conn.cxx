@@ -285,8 +285,8 @@ struct t8_test_cmesh_vertex_conn_partitioned: public testing::Test
   static constexpr int testcase_num_global_vertices = 1;
   static constexpr int testcase_num_vertices_per_tree = 8;
   static constexpr t8_gloidx_t global_vertex_id = 42;
-  int mpisize;
-  int mpirank;
+  t8_procidx_t mpisize;
+  t8_procidx_t mpirank;
   t8_cmesh_t cmesh;
 };
 

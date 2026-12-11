@@ -51,7 +51,7 @@
  * \return The committed cmesh
  */
 t8_cmesh_t
-t8_vtkGrid_to_cmesh (vtkSmartPointer<vtkDataSet> vtkGrid, const int partition, const int main_proc,
+t8_vtkGrid_to_cmesh (vtkSmartPointer<vtkDataSet> vtkGrid, const int partition, const t8_procidx_t main_proc,
                      const int distributed_grid, sc_MPI_Comm comm, const int package_id, const int starting_key);
 
 /**
@@ -78,7 +78,7 @@ t8_vtkGrid_to_vtkPointSet (vtkSmartPointer<vtkDataSet> vtkGrid);
  * \return                  Pointer to vtkDataSet
  */
 vtkSmartPointer<vtkDataSet>
-t8_vtk_reader (const char *filename, const int partition, const int main_proc, sc_MPI_Comm comm,
+t8_vtk_reader (const char *filename, const int partition, const t8_procidx_t main_proc, sc_MPI_Comm comm,
                const vtk_file_type_t vtk_file_type);
 
 /**
@@ -99,7 +99,7 @@ t8_vtk_reader (const char *filename, const int partition, const int main_proc, s
  * \return                  Pointer to vtkDataSet
  */
 vtkSmartPointer<vtkPointSet>
-t8_vtk_reader_pointSet (const char *filename, const int partition, const int main_proc, sc_MPI_Comm comm,
+t8_vtk_reader_pointSet (const char *filename, const int partition, const t8_procidx_t main_proc, sc_MPI_Comm comm,
                         const vtk_file_type_t vtk_file_type);
 /**
  * Given a filename to a vtkUnstructuredGrid or vtkPolyData read the file and
@@ -123,7 +123,7 @@ t8_vtk_reader_pointSet (const char *filename, const int partition, const int mai
  * \return                  A committed cmesh.
  */
 t8_cmesh_t
-t8_vtk_reader_cmesh (const char *filename, const int partition, const int main_proc, sc_MPI_Comm comm,
+t8_vtk_reader_cmesh (const char *filename, const int partition, const t8_procidx_t main_proc, sc_MPI_Comm comm,
                      const vtk_file_type_t vtk_file_type, const int package_id, const int starting_key);
 
 #endif /* T8_VTK_READER */

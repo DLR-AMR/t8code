@@ -48,12 +48,12 @@
 #include <vtkXMLPolyDataReader.h>
 
 vtk_read_success_t
-t8_file_to_vtkGrid (const char *filename, vtkSmartPointer<vtkDataSet> vtkGrid, const int partition, const int main_proc,
-                    sc_MPI_Comm comm, const vtk_file_type_t vtk_file_type)
+t8_file_to_vtkGrid (const char *filename, vtkSmartPointer<vtkDataSet> vtkGrid, const int partition,
+                    const t8_procidx_t main_proc, sc_MPI_Comm comm, const vtk_file_type_t vtk_file_type)
 {
   vtk_read_success_t main_proc_read_successful = read_failure;
-  int mpirank;
-  int mpisize;
+  t8_procidx_t mpirank;
+  t8_procidx_t mpisize;
   int mpiret;
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
   SC_CHECK_MPI (mpiret);
@@ -253,7 +253,7 @@ t8_vtk_iterate_cells (vtkSmartPointer<vtkDataSet> vtkGrid, t8_cmesh_t cmesh, con
  * \return            the global id of the first tree on this proc.
  */
 static t8_gloidx_t
-t8_vtk_partition (t8_cmesh_t cmesh, const int mpirank, const int mpisize, t8_gloidx_t num_trees,
+t8_vtk_partition (t8_cmesh_t cmesh, const t8_procidx_t mpirank, const t8_procidx_t mpisize, t8_gloidx_t num_trees,
                   [[maybe_unused]] int dim, sc_MPI_Comm comm)
 {
   t8_gloidx_t first_tree = 0;
@@ -281,15 +281,15 @@ t8_vtk_partition (t8_cmesh_t cmesh, const int mpirank, const int mpisize, t8_glo
 }
 
 t8_cmesh_t
-t8_vtkGrid_to_cmesh (vtkSmartPointer<vtkDataSet> vtkGrid, const int partition, const int main_proc,
+t8_vtkGrid_to_cmesh (vtkSmartPointer<vtkDataSet> vtkGrid, const int partition, const t8_procidx_t main_proc,
                      const int distributed_grid, sc_MPI_Comm comm, const int package_id, const int starting_key)
 {
   T8_ASSERT (package_id != t8_get_package_id ());
   T8_ASSERT (package_id != sc_get_package_id ());
   T8_ASSERT (sc_package_is_registered (package_id));
   t8_cmesh_t cmesh;
-  int mpisize;
-  int mpirank;
+  t8_procidx_t mpisize;
+  t8_procidx_t mpirank;
   int mpiret;
   t8_cmesh_init (&cmesh);
   /* Get the size of the communicator and the rank of the process. */
@@ -375,11 +375,11 @@ t8_vtkGrid_to_vtkPointSet (vtkSmartPointer<vtkDataSet> vtkGrid)
 }
 
 vtkSmartPointer<vtkDataSet>
-t8_vtk_reader (const char *filename, const int partition, const int main_proc, sc_MPI_Comm comm,
+t8_vtk_reader (const char *filename, const int partition, const t8_procidx_t main_proc, sc_MPI_Comm comm,
                const vtk_file_type_t vtk_file_type)
 {
-  int mpisize;
-  int mpirank;
+  t8_procidx_t mpisize;
+  t8_procidx_t mpirank;
   int mpiret;
   /* Get the size of the communicator and the rank of the process. */
   mpiret = sc_MPI_Comm_size (comm, &mpisize);
@@ -424,7 +424,7 @@ t8_vtk_reader (const char *filename, const int partition, const int main_proc, s
 
 vtkSmartPointer<vtkPointSet>
 t8_vtk_reader_pointSet ([[maybe_unused]] const char *filename, [[maybe_unused]] const int partition,
-                        [[maybe_unused]] const int main_proc, [[maybe_unused]] sc_MPI_Comm comm,
+                        [[maybe_unused]] const t8_procidx_t main_proc, [[maybe_unused]] sc_MPI_Comm comm,
                         [[maybe_unused]] const vtk_file_type_t vtk_file_type)
 {
   vtkSmartPointer<vtkDataSet> vtkGrid = t8_vtk_reader (filename, partition, main_proc, comm, vtk_file_type);
@@ -432,7 +432,7 @@ t8_vtk_reader_pointSet ([[maybe_unused]] const char *filename, [[maybe_unused]] 
 }
 t8_cmesh_t
 t8_vtk_reader_cmesh ([[maybe_unused]] const char *filename, [[maybe_unused]] const int partition,
-                     [[maybe_unused]] const int main_proc, [[maybe_unused]] sc_MPI_Comm comm,
+                     [[maybe_unused]] const t8_procidx_t main_proc, [[maybe_unused]] sc_MPI_Comm comm,
                      [[maybe_unused]] const vtk_file_type_t vtk_file_type, [[maybe_unused]] const int package_id,
                      [[maybe_unused]] const int starting_key)
 {

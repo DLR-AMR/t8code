@@ -96,7 +96,7 @@ t8_cmesh_offset_print (t8_cmesh_t cmesh, sc_MPI_Comm comm);
  * \note This function is MPI collective.
  */
 t8_shmem_array_t
-t8_cmesh_offset_concentrate (int proc, sc_MPI_Comm comm, t8_gloidx_t num_trees);
+t8_cmesh_offset_concentrate (t8_procidx_t proc, sc_MPI_Comm comm, t8_gloidx_t num_trees);
 
 /** Create a random partition table.
  * The use of this function is only reasonable for debugging.

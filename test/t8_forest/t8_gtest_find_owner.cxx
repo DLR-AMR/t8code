@@ -71,7 +71,7 @@ TEST_P (forest_find_owner, find_multiple_owners)
   for (int face = 0; face < t8_eclass_num_faces[tree_class]; face++) {
     t8_forest_element_owners_at_face (forest, 0, root_element, tree_class, face, &owners);
     snprintf (buffer, BUFSIZ, "Owners of root at face %i:", face);
-    for (int iowner = 0; iowner < (int) owners.elem_count; iowner++) {
+    for (t8_procidx_t iowner = 0; iowner < (t8_procidx_t) owners.elem_count; iowner++) {
       snprintf (buffer + strlen (buffer), BUFSIZ - strlen (buffer), " %i,",
                 *(int *) sc_array_index_int (&owners, iowner));
     }
