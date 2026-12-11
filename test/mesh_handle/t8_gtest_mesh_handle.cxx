@@ -30,6 +30,7 @@ along with t8code; if not, write to the Free Software Foundation, Inc.,
 #include <t8_gtest_macros.hxx>
 #include <t8.h>
 #include "t8_gtest_common.hxx"
+#include <optional>
 
 #include <mesh_handle/mesh.hxx>
 #include <mesh_handle/competences/cache_element_competences.hxx>
@@ -159,6 +160,12 @@ TEST_P (t8_mesh_handle_test, test_cache_face_competences)
       EXPECT_GE (it->get_face_area (iface), 0);
       for (const auto& coordinate : it->get_face_normal (iface)) {
         EXPECT_TRUE (coordinate >= -1 && coordinate <= 1);
+      }
+      const auto bcs = it->get_boundary_conditions ();
+      ASSERT_EQ (bcs.size (), static_cast<size_t> (it->get_num_faces ()));
+      for (int iface = 0; iface < it->get_num_faces (); ++iface) {
+        EXPECT_EQ (it->get_boundary_condition (iface), std::nullopt);
+        EXPECT_EQ (bcs[iface], std::nullopt);
       }
     }
   }
