@@ -45,6 +45,7 @@
 #include <vtkPLYReader.h>
 #include <vtkPolyDataReader.h>
 #include <vtkSTLReader.h>
+#include <vtkVersionMacros.h>
 #include <vtkXMLPolyDataReader.h>
 
 vtk_read_success_t
@@ -128,7 +129,12 @@ t8_vtk_grid_get_dimension (vtkSmartPointer<vtkDataSet> vtkGrid)
 {
   /* This array contains the type of each cell */
   vtkSmartPointer<vtkCellTypes> cell_type_of_each_cell = vtkSmartPointer<vtkCellTypes>::New ();
+#if VTK_VERSION_NUMBER >= VTK_VERSION_CHECK(9, 6, 0)
+  vtkGrid->GetDistinctCellTypes (cell_type_of_each_cell);
+#else
+  /* Before 9.6 this already returned only the distinct types. */
   vtkGrid->GetCellTypes (cell_type_of_each_cell);
+#endif
   vtkSmartPointer<vtkUnsignedCharArray> cell_types = cell_type_of_each_cell->GetCellTypesArray ();
   int max_cell_type = -1;
   const vtkIdType num_types = cell_types->GetNumberOfTuples ();
