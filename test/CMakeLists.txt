@@ -187,6 +187,10 @@ if( T8CODE_ENABLE_OCC AND T8CODE_ENABLE_VTK )
     add_t8_cpp_test( NAME t8_gtest_geometry_cad_component_serial        SOURCES t8_geometry/t8_geometry_implementations/t8_gtest_geometry_cad_component.cxx )
 endif()
 
+if( T8CODE_ENABLE_OCC AND T8CODE_ENABLE_EIGEN )
+    add_t8_cpp_test( NAME t8_gtest_cmesh_mesh_deformation_serial        SOURCES t8_cmesh/t8_gtest_cmesh_mesh_deformation.cxx )
+endif()
+
 add_t8_cpp_test( NAME t8_gtest_geometry_linear_serial                   SOURCES t8_geometry/t8_geometry_implementations/t8_gtest_geometry_linear.cxx )
 add_t8_cpp_test( NAME t8_gtest_geometry_lagrange_serial                 SOURCES t8_geometry/t8_geometry_implementations/t8_gtest_geometry_lagrange.cxx )
 add_t8_cpp_test( NAME t8_gtest_geometry_triangular_interpolation_serial SOURCES t8_geometry/t8_gtest_geometry_triangular_interpolation.cxx )
