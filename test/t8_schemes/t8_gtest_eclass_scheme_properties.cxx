@@ -30,10 +30,13 @@
 #include <t8_eclass/t8_eclass.h>
 #include <t8_schemes/t8_scheme.hxx>
 #include <t8_gtest_macros.hxx>
+#include <t8_gtest_element_semantic_fields.hxx>
+#include <t8_gtest_schemes.hxx>
 #include <t8_schemes/t8_scheme_helpers.hxx>
 #include <t8_schemes/t8_default/t8_default.hxx>
 #include <t8_schemes/t8_standalone/t8_standalone.hxx>
 #include <t8_schemes/t8_subelement/t8_subelement.hxx>
+#include <array>
 #include <cstring>
 #include <variant>
 #include <vector>
@@ -70,26 +73,6 @@ TYPED_TEST (gtest_eclass_scheme_properties, element_handle_keeps_address)
   EXPECT_EQ (static_cast<void *> (handle), static_cast<void *> (&element));
   EXPECT_EQ (static_cast<const void *> (const_handle), static_cast<const void *> (&const_element));
 }
-
-/** Create a scheme collection.
- * \param [in] collection 0: default, 1: standalone, 2: subelement.
- * \return The new scheme.
- */
-static const t8_scheme *
-create_collection (const int collection)
-{
-  switch (collection) {
-  case 0:
-    return t8_scheme_new_default ();
-  case 1:
-    return t8_scheme_new_standalone ();
-  default:
-    return t8_scheme_new_subelement ();
-  }
-}
-
-/** Names of the scheme collections. */
-static const char *collection_names[] = { "default", "standalone", "subelement" };
 
 /** Test that every eclass scheme is trivially copyable, trivially destructible and brace constructible at compile
  * time, and that a constexpr default-constructed scheme can be copied. Catches schemes that own resources.
@@ -391,3 +374,146 @@ TEST (gtest_default_quad_element_init, sets_toplevel_dimension)
 
   scheme->unref ();
 }
+
+/** Test that root () and the bounds of every eclass scheme are compile time constants: root () is a constant of the
+ * element type, get_maxlevel and get_max_num_children are usable in constant expressions and agree with the instance
+ * call. Catches a scheme that falls back to a runtime root or runtime bounds.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, root_is_constexpr)
+{
+  using element_type = typename TypeParam::element_type;
+  constexpr auto root = TypeParam::root ();
+  static_assert (std::is_same_v<decltype (root), const element_type>);
+  constexpr int maxlevel = TypeParam::get_maxlevel ();
+  constexpr int max_num_children = TypeParam::get_max_num_children ();
+  static_assert (maxlevel >= 0);
+  static_assert (max_num_children >= 1);
+
+  const TypeParam scheme {};
+  EXPECT_EQ (scheme.get_maxlevel (), maxlevel);
+  EXPECT_EQ (scheme.get_max_num_children (), max_num_children);
+  EXPECT_EQ (scheme.element_get_level (t8_element_handle (&root)), 0);
+}
+
+/** Test that set_to_root writes the complete root: A buffer filled with 0xFF gets the same semantic fields as
+ * root (), compares equal to root () and, in debug mode, is a valid element. Catches a set_to_root that leaves fields
+ * such as the toplevel dimension of quads and hexes untouched.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, set_to_root_equals_root)
+{
+  using element_type = typename TypeParam::element_type;
+  const TypeParam scheme {};
+  const element_type root = TypeParam::root ();
+
+  alignas (element_type) unsigned char buffer[sizeof (element_type)];
+  std::memset (buffer, 0xFF, sizeof (buffer));
+  t8_element_t *element = reinterpret_cast<t8_element_t *> (buffer);
+  scheme.set_to_root (element);
+
+  EXPECT_EQ (t8_test_semantic_fields (*reinterpret_cast<const element_type *> (buffer)),
+             t8_test_semantic_fields (root));
+  EXPECT_TRUE (scheme.element_is_equal (element, t8_element_handle (&root)));
+#if T8_ENABLE_DEBUG
+  EXPECT_TRUE (scheme.element_is_valid (element));
+#endif
+}
+
+/** Test the semantic fields of root (): toplevel dimension 2 for default quads, 3 for default hexes, pyramid type
+ * T8_DPYRAMID_ROOT_TYPE and switch level -1 for default pyramids, subelement type and id 0 for subelements, and
+ * level 0 for all schemes.
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, root_sets_semantic_fields)
+{
+  using element_type = typename TypeParam::element_type;
+  const element_type root = TypeParam::root ();
+
+  if constexpr (std::is_same_v<element_type, p4est_quadrant_t>) {
+    EXPECT_EQ (T8_QUAD_GET_TDIM (&root), 2);
+  }
+  else if constexpr (std::is_same_v<element_type, p8est_quadrant_t>) {
+    EXPECT_EQ (root.pad8, 3);
+  }
+  else if constexpr (std::is_same_v<element_type, t8_dpyramid_t>) {
+    EXPECT_EQ (root.pyramid.type, T8_DPYRAMID_ROOT_TYPE);
+    EXPECT_EQ (root.switch_shape_at_level, -1);
+  }
+  else if constexpr (t8_test_is_subelement_element<element_type>::value) {
+    EXPECT_EQ (root.subelement_type, 0);
+    EXPECT_EQ (root.subelement_id, 0);
+  }
+  else {
+    EXPECT_EQ (t8_test_semantic_fields (root), (std::array<int, 2> { 0, 0 }));
+  }
+  EXPECT_EQ (TypeParam {}.element_get_level (t8_element_handle (&root)), 0);
+}
+
+#if defined(__GNUC__) && !defined(__clang__)
+/* GCC 13 cannot bound the tree face that the standalone hex computes at run time and, once everything is inlined in a
+ * release build, warns about a coordinate index 2 of the quad face. The index is 2 only for a tree face >= 6, which a
+ * hexahedron does not have. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
+
+/** Test that the face functions of every eclass scheme accept a null scheme: For the root and its children, every
+ * boundary face of the root tree is computed with element_get_boundary_face and extruded again with
+ * element_extrude_face, both with scheme == nullptr, and the result equals the original element. Before the face
+ * asserts accepted a null scheme, a debug build dereferenced the null pointer. Skipped for dimension 0 (no faces).
+ */
+TYPED_TEST (gtest_eclass_scheme_properties, face_functions_accept_null_scheme)
+{
+  using element_type = typename TypeParam::element_type;
+  constexpr t8_eclass_t eclass = TypeParam::get_eclass ();
+  if constexpr (t8_eclass_to_dimension[eclass] == 0) {
+    GTEST_SKIP () << "Vertices have no faces.";
+  }
+  else {
+    /* The face element is stored in a raw buffer of 24 bytes, the size of the largest element type. The type of the
+     * face element depends on the collection, so this test only checks that the element of this eclass scheme fits;
+     * the face elements are written by schemes of the same families, whose element types are not larger. */
+    constexpr size_t buffer_size = 24;
+    static_assert (sizeof (element_type) <= buffer_size);
+    const TypeParam scheme {};
+
+    /* The root element and all of its children. */
+    const element_type root = TypeParam::root ();
+    std::array<element_type, TypeParam::get_max_num_children ()> children;
+    std::array<t8_element_t *, TypeParam::get_max_num_children ()> child_handles;
+    for (size_t ichild = 0; ichild < children.size (); ++ichild) {
+      child_handles[ichild] = t8_element_handle (&children[ichild]);
+    }
+    const int num_children = scheme.element_get_num_children (t8_element_handle (&root));
+    scheme.element_get_children (t8_element_handle (&root), num_children, child_handles.data ());
+
+    std::vector<const element_type *> elements = { &root };
+    for (int ichild = 0; ichild < num_children; ++ichild) {
+      elements.push_back (&children[ichild]);
+    }
+
+    int num_boundary_faces = 0;
+    for (const element_type *element : elements) {
+      const t8_element_t *handle = t8_element_handle (element);
+      for (int face = 0; face < t8_eclass_num_faces[eclass]; ++face) {
+        if (!scheme.element_is_root_boundary (handle, face)) {
+          continue;
+        }
+        ++num_boundary_faces;
+        alignas (8) unsigned char face_buffer[buffer_size];
+        t8_element_t *face_element = reinterpret_cast<t8_element_t *> (face_buffer);
+        scheme.element_get_boundary_face (handle, face, face_element, nullptr);
+
+        element_type extruded = TypeParam::root ();
+        const int root_face = scheme.element_get_tree_face (handle, face);
+        const int face_of_extruded
+          = scheme.element_extrude_face (face_element, t8_element_handle (&extruded), root_face, nullptr);
+        EXPECT_TRUE (scheme.element_is_equal (handle, t8_element_handle (&extruded)));
+        EXPECT_EQ (face_of_extruded, face);
+      }
+    }
+    EXPECT_GT (num_boundary_faces, 0);
+  }
+}
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif

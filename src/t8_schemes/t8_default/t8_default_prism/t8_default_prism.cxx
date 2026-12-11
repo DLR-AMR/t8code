@@ -44,12 +44,6 @@ t8_default_scheme_prism::element_init ([[maybe_unused]] int length, [[maybe_unus
 }
 
 int
-t8_default_scheme_prism::get_maxlevel (void) const
-{
-  return T8_DPRISM_MAXLEVEL;
-}
-
-int
 t8_default_scheme_prism::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));
@@ -217,7 +211,7 @@ t8_default_scheme_prism::element_extrude_face (const t8_element_t *face, t8_elem
 #if T8_ENABLE_DEBUG
   const t8_eclass_t face_eclass = (t8_eclass_t) t8_eclass_face_types[T8_ECLASS_PRISM][root_face];
 #endif
-  T8_ASSERT (scheme->element_is_valid (face_eclass, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (face_eclass, face));
   T8_ASSERT (0 <= root_face && root_face < T8_DPRISM_FACES);
   t8_dprism_extrude_face (face, elem, root_face);
   T8_ASSERT (element_is_valid (elem));
@@ -260,7 +254,8 @@ t8_default_scheme_prism::element_get_boundary_face (const t8_element_t *elem, in
   T8_ASSERT (0 <= face && face < T8_DPRISM_FACES);
   t8_dprism_boundary_face ((const t8_dprism_t *) elem, face, boundary);
   T8_ASSERT (
-    scheme->element_is_valid (static_cast<t8_eclass_t> (t8_eclass_face_types[T8_ECLASS_PRISM][face]), boundary));
+    scheme == nullptr
+    || scheme->element_is_valid (static_cast<t8_eclass_t> (t8_eclass_face_types[T8_ECLASS_PRISM][face]), boundary));
 }
 
 const int t8_dprism_face_corner[5][4] = {
@@ -318,11 +313,12 @@ t8_default_scheme_prism::element_get_face_neighbor_inside (const t8_element_t *e
   T8_ASSERT (0 <= face && face < T8_DPRISM_FACES);
   T8_ASSERT (neigh_face != NULL);
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (neigh));
 
   *neigh_face = t8_dprism_face_neighbour (p, face, n);
   /* return true if neigh is inside the root */
-  return t8_dprism_is_inside_root (n);
+  const int inside = t8_dprism_is_inside_root (n);
+  T8_ASSERT (!inside || element_is_valid (neigh));
+  return inside;
 }
 
 void
@@ -434,13 +430,8 @@ t8_default_scheme_prism::element_to_string (const t8_element_t *elem, char *debu
 void
 t8_default_scheme_prism::set_to_root (t8_element_t *elem) const
 {
-  t8_dprism_t *prism = (t8_dprism_t *) elem;
-  prism->line.level = 0;
-  prism->line.x = 0;
-  prism->tri.x = 0;
-  prism->tri.y = 0;
-  prism->tri.type = 0;
-  prism->tri.level = 0;
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* each prism is packed as x (line.x), y (tri.x), z(tri.y) coordinates, type and the level */
 void

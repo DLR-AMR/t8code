@@ -47,12 +47,6 @@ t8_default_scheme_pyramid::element_init ([[maybe_unused]] int length, [[maybe_un
 }
 
 int
-t8_default_scheme_pyramid::get_maxlevel (void) const
-{
-  return T8_DPYRAMID_MAXLEVEL;
-}
-
-int
 t8_default_scheme_pyramid::element_get_max_num_faces (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));
@@ -185,7 +179,10 @@ t8_default_scheme_pyramid::element_get_face_neighbor_inside (const t8_element_t 
                                                              int *neigh_face) const
 {
   T8_ASSERT (element_is_valid (elem));
-  return t8_dpyramid_face_neighbor_inside ((const t8_dpyramid_t *) elem, (t8_dpyramid_t *) neigh, face, neigh_face);
+  const int inside
+    = t8_dpyramid_face_neighbor_inside ((const t8_dpyramid_t *) elem, (t8_dpyramid_t *) neigh, face, neigh_face);
+  T8_ASSERT (!inside || element_is_valid (neigh));
+  return inside;
 }
 
 int
@@ -259,7 +256,8 @@ t8_default_scheme_pyramid::element_get_boundary_face (const t8_element_t *elem, 
   T8_ASSERT (element_is_valid (elem));
   t8_dpyramid_boundary_face ((const t8_dpyramid_t *) elem, face, boundary);
   T8_ASSERT (
-    scheme->element_is_valid (static_cast<t8_eclass_t> (t8_eclass_face_types[T8_ECLASS_PYRAMID][face]), boundary));
+    scheme == nullptr
+    || scheme->element_is_valid (static_cast<t8_eclass_t> (t8_eclass_face_types[T8_ECLASS_PYRAMID][face]), boundary));
 }
 
 int
@@ -268,10 +266,11 @@ t8_default_scheme_pyramid::element_extrude_face (const t8_element_t *face, t8_el
 {
 #if T8_ENABLE_DEBUG
   const t8_eclass_t face_eclass = (t8_eclass_t) t8_eclass_face_types[T8_ECLASS_PYRAMID][root_face];
-  T8_ASSERT (scheme->element_is_valid (face_eclass, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (face_eclass, face));
 #endif
-  return t8_dpyramid_extrude_face (face, (t8_dpyramid_t *) elem, root_face);
+  const int face_of_elem = t8_dpyramid_extrude_face (face, (t8_dpyramid_t *) elem, root_face);
   T8_ASSERT (element_is_valid (elem));
+  return face_of_elem;
 }
 
 t8_element_shape_t
@@ -426,13 +425,8 @@ t8_default_scheme_pyramid::element_to_string (const t8_element_t *elem, char *de
 void
 t8_default_scheme_pyramid::set_to_root (t8_element_t *elem) const
 {
-  t8_dpyramid_t *pyramid = (t8_dpyramid_t *) elem;
-  pyramid->pyramid.level = 0;
-  pyramid->pyramid.x = 0;
-  pyramid->pyramid.y = 0;
-  pyramid->pyramid.z = 0;
-  pyramid->pyramid.type = T8_DPYRAMID_ROOT_TYPE;
-  pyramid->switch_shape_at_level = -1;
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* each pyramid is packed as a tet and the switch_shape_at_level marker */
 void

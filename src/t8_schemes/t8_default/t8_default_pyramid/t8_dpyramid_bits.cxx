@@ -24,6 +24,7 @@
 #include "t8_dpyramid_connectivity.h"
 #include <sc_functions.h>
 #include <p4est_bits.h>
+#include <t8_schemes/t8_default/t8_default_quad/t8_default_quad.hxx>
 #include <t8_schemes/t8_default/t8_default_tet/t8_dtet_bits.hxx>
 #include <t8_schemes/t8_default/t8_default_tet/t8_dtet_connectivity.h>
 #include <t8_schemes/t8_default/t8_default_tri/t8_dtri_bits.hxx>
@@ -1139,6 +1140,8 @@ t8_dpyramid_boundary_face (const t8_dpyramid_t *p, const int face, t8_element_t 
     q->x = ((int64_t) p->pyramid.x * P4EST_ROOT_LEN) / T8_DPYRAMID_ROOT_LEN;
     q->y = ((int64_t) p->pyramid.y * P4EST_ROOT_LEN) / T8_DPYRAMID_ROOT_LEN;
     q->level = p->pyramid.level;
+    /* The boundary face is a quad of toplevel dimension 2. In standalone and subelement quads this byte is padding. */
+    T8_QUAD_SET_TDIM (q, 2);
   }
   else {
     /* Boundary-face is a triangle. */
@@ -1490,7 +1493,7 @@ t8_dpyramid_successor (const t8_dpyramid_t *elem, t8_dpyramid_t *succ, const int
     T8_ASSERT (succ->switch_shape_at_level < 0);
   }
   else {
-    T8_ASSERT (succ->switch_shape_at_level = t8_dpyramid_compute_switch_shape_at_level (succ));
+    T8_ASSERT (succ->switch_shape_at_level == t8_dpyramid_compute_switch_shape_at_level (succ));
   }
 #endif
 }

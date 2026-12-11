@@ -47,6 +47,15 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
   /** Default constructor. */
   constexpr t8_standalone_scheme () noexcept = default;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    return element_type {};
+  }
+
   // ################################################____GENERAL INFO____################################################
 
   /** Returns true, if there is one element in the tree, that does not refine into 2^dim children.
@@ -264,14 +273,8 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
   static constexpr void
   set_to_root (t8_element_t *elem) noexcept
   {
-    t8_standalone_element<TEclass> *el = (t8_standalone_element<TEclass> *) elem;
-    el->level = 0;
-    for (int idim = 0; idim < T8_ELEMENT_DIM[TEclass]; idim++) {
-      el->coords[idim] = 0;
-    }
-    /* el->type = 0;
-    ToDo-Type */
-    return;
+    *(element_type *) elem = root ();
+    T8_ASSERT (element_is_valid (elem));
   }
 
   /** Compute the parent of a given element \b elem and store it in \b parent.
@@ -715,6 +718,11 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     for (int ifacechild = num_children - 1; ifacechild >= 0; ifacechild--) {
       element_get_child ((const t8_element_t *) el, child_indices[ifacechild], children[ifacechild]);
     }
+#if T8_ENABLE_DEBUG
+    for (int ifacechild = 0; ifacechild < num_children; ifacechild++) {
+      T8_ASSERT (element_is_valid (children[ifacechild]));
+    }
+#endif
   }
 
   /** Given a face of an element and a child number of a child of that face, return the face number
@@ -810,6 +818,7 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
 
       first_descendant->coords[facenormal_dim] += coord_offset;
     }
+    T8_ASSERT (element_is_valid (first_desc));
   }
 
   /** Construct the last descendant of an element at a given level that touches a given face.
@@ -841,6 +850,7 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
       const int multiplier = (idim == face / 2) ? face % 2 : 1;
       last_descendant->coords[idim] = el->coords[idim] + multiplier * coord_offset;
     }
+    T8_ASSERT (element_is_valid (last_desc));
   }
 
   // ################################################____FACE NEIGHBOR____################################################
@@ -1005,6 +1015,8 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
    * \param [in] root_face The index of the face of the root tree in which \a face
    *                      lies.
    * \param [in] scheme   The scheme collection with a scheme for the eclass of the face.
+   *                      May be nullptr; then the face element is not checked against
+   *                      the scheme collection (the caller checks it).
    * \return              The face number of the face of \a elem that coincides
    *                      with \a face.
    */
@@ -1044,6 +1056,8 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
    *                      minus 1. The entries will be filled with the entries
    *                      of the face of \a element.
    * \param [in] scheme   The scheme containing an eclass scheme for the boundary face.
+   *                      May be nullptr; then the face element is not checked against
+   *                      the scheme collection (the caller checks it).
    * If \a elem is of class T8_ECLASS_VERTEX, then \a boundary must be NULL
    * and will not be modified.
    */
@@ -1059,12 +1073,15 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     switch (TFaceEclass) {
     case T8_ECLASS_VERTEX:
       compute_boundary_face<T8_ECLASS_VERTEX> (elem, root_face, (t8_standalone_element<T8_ECLASS_VERTEX> *) boundary);
+      T8_ASSERT (t8_standalone_scheme<T8_ECLASS_VERTEX>::element_is_valid (boundary));
       return;
     case T8_ECLASS_LINE:
       compute_boundary_face<T8_ECLASS_LINE> (elem, root_face, (t8_standalone_element<T8_ECLASS_LINE> *) boundary);
+      T8_ASSERT (t8_standalone_scheme<T8_ECLASS_LINE>::element_is_valid (boundary));
       return;
     case T8_ECLASS_QUAD:
       compute_boundary_face<T8_ECLASS_QUAD> (elem, root_face, (t8_standalone_element<T8_ECLASS_QUAD> *) boundary);
+      T8_ASSERT (t8_standalone_scheme<T8_ECLASS_QUAD>::element_is_valid (boundary));
       return;
     default:
       if constexpr (T8_ELEMENT_NUM_EQUATIONS[TEclass]) {
@@ -1134,6 +1151,7 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
       /* get id in subtree of child */
       id -= sum_descendants_of_children_before;
     }
+    T8_ASSERT (element_is_valid (elem));
     T8_ASSERT (id == 0);
     return;
   }
@@ -1538,6 +1556,7 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
       }
       mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(el->level), 1, sc_MPI_INT8_T, comm);
       SC_CHECK_MPI (mpiret);
+      T8_ASSERT (element_is_valid (elements[ielem]));
     }
   }
 
@@ -2044,13 +2063,14 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
 
 template <>
 inline void
-t8_standalone_scheme<T8_ECLASS_VERTEX>::element_transform_face ([[maybe_unused]] const t8_element_t *elem1,
-                                                                [[maybe_unused]] t8_element_t *elem2,
+t8_standalone_scheme<T8_ECLASS_VERTEX>::element_transform_face (const t8_element_t *elem1, t8_element_t *elem2,
                                                                 [[maybe_unused]] const int orientation,
                                                                 [[maybe_unused]] const int sign,
                                                                 [[maybe_unused]] const int is_smaller_face) noexcept
 {
   T8_ASSERT (t8_standalone_scheme<T8_ECLASS_VERTEX>::element_is_valid (elem1));
+  element_copy (elem1, elem2);
+  T8_ASSERT (t8_standalone_scheme<T8_ECLASS_VERTEX>::element_is_valid (elem2));
   return;
 };
 
@@ -2180,6 +2200,7 @@ t8_standalone_scheme<T8_ECLASS_QUAD>::element_transform_face (const t8_element_t
     SC_ABORT_NOT_REACHED ();
   }
   el2->level = tmp.level;
+  T8_ASSERT (t8_standalone_scheme<T8_ECLASS_QUAD>::element_is_valid (elem2));
   return;
 };
 

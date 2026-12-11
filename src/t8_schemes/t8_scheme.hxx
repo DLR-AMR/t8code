@@ -946,6 +946,24 @@ struct t8_scheme
   element_get_boundary_face (const t8_eclass_t tree_class, const t8_element_t *element, const int face,
                              t8_element_t *boundary) const
   {
+    /* The boundary face of a 3D element is written by the eclass scheme of the element, but the face may be a quad or
+     * a triangle of the subelement scheme. In this case the scheme of the element does not write the subelement type
+     * and id of the face, so we mark it as a regular element here. This is the type-erased counterpart of the
+     * conversion from the eclass scheme of the element to the face in a typed call. For the default and standalone
+     * collections this costs a few comparisons and no indirect call. */
+    if (t8_eclass_to_dimension[tree_class] == 3 && eclass_schemes.size () > T8_ECLASS_TRIANGLE) {
+      const bool quad_is_subelement = check_eclass_scheme_type<t8_subelem_scheme_hanging_nodes_quad> (T8_ECLASS_QUAD);
+      const bool tri_is_subelement = check_eclass_scheme_type<t8_subelem_scheme_hanging_nodes_tri> (T8_ECLASS_TRIANGLE);
+      if (quad_is_subelement || tri_is_subelement) {
+        const t8_eclass_t face_shape = element_get_face_shape (tree_class, element, face);
+        if (face_shape == T8_ECLASS_QUAD && quad_is_subelement) {
+          t8_subelem_scheme_hanging_nodes_quad::element_set_not_subelement (boundary);
+        }
+        else if (face_shape == T8_ECLASS_TRIANGLE && tri_is_subelement) {
+          t8_subelem_scheme_hanging_nodes_tri::element_set_not_subelement (boundary);
+        }
+      }
+    }
     return dispatch (
       tree_class, [] (const auto &scheme, const auto... args) { return scheme.element_get_boundary_face (args...); },
       element, face, boundary, this);

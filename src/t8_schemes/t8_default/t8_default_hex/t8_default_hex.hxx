@@ -51,6 +51,19 @@ struct t8_default_scheme_hex: public t8_default_scheme_common<T8_ECLASS_HEX, t8_
   /** The element type of this eclass scheme. */
   using element_type = t8_phex_t;
 
+  /** The root element of this scheme with every semantic field set.
+   * \return The root element.
+   */
+  static constexpr element_type
+  root () noexcept
+  {
+    element_type hex {};
+    /* The toplevel dimension (see \ref T8_QUAD_SET_TDIM, which contains a T8_ASSERT and thus cannot be used in a
+     * constant expression) is stored in pad8. It is only read by the debug element_is_valid. */
+    hex.pad8 = 3;
+    return hex;
+  }
+
   /** Initialize an array of allocated hexahedra.
    * \param [in] length   The number of hex to be initialized.
    * \param [in,out] elem On input an array of \b length many allocated
@@ -77,8 +90,11 @@ struct t8_default_scheme_hex: public t8_default_scheme_common<T8_ECLASS_HEX, t8_
   /** Return the maximum allowed level for this element class.
    * \return                      The maximum allowed level for elements of this class.
    */
-  int
-  get_maxlevel (void) const;
+  static constexpr int
+  get_maxlevel () noexcept
+  {
+    return P8EST_OLD_QMAXLEVEL;
+  }
 
   /** Copy all entries of \b source to \b dest. \b dest must be an existing
    *  element. No memory is allocated by this function.
@@ -361,6 +377,8 @@ struct t8_default_scheme_hex: public t8_default_scheme_common<T8_ECLASS_HEX, t8_
    * \param [in] root_face The index of the face of the root tree in which \a face
    *                      lies.
    * \param [in] scheme   The scheme collection with a scheme for the eclass of the face.
+   *                      May be nullptr; then the face element is not checked against
+   *                      the scheme collection (the caller checks it).
    * \return              The face number of the face of \a elem that coincides
    *                      with \a face.
    */
@@ -397,6 +415,8 @@ struct t8_default_scheme_hex: public t8_default_scheme_common<T8_ECLASS_HEX, t8_
    *                      minus 1. The entries will be filled with the entries
    *                      of the face of \a element.
    * \param [in] scheme   The scheme containing an eclass scheme for the boundary face.
+   *                      May be nullptr; then the face element is not checked against
+   *                      the scheme collection (the caller checks it).
    */
   void
   element_get_boundary_face (const t8_element_t *elem, int face, t8_element_t *boundary, const t8_scheme *scheme) const;

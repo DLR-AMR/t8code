@@ -33,12 +33,6 @@ T8_EXTERN_C_BEGIN ();
 using t8_default_tet_t = t8_dtet_t;
 
 int
-t8_default_scheme_tet::get_maxlevel (void) const
-{
-  return T8_DTET_MAXLEVEL;
-}
-
-int
 t8_default_scheme_tet::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));
@@ -49,8 +43,8 @@ void
 t8_default_scheme_tet::element_copy (const t8_element_t *source, t8_element_t *dest) const
 {
   T8_ASSERT (element_is_valid (source));
-  T8_ASSERT (element_is_valid (dest));
   t8_dtet_copy ((const t8_dtet_t *) source, (t8_dtet_t *) dest);
+  T8_ASSERT (element_is_valid (dest));
 }
 
 int
@@ -72,8 +66,8 @@ t8_default_scheme_tet::element_get_parent (const t8_element_t *elem, t8_element_
   t8_default_tet_t *p = (t8_default_tet_t *) parent;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (parent));
   t8_dtet_parent (t, p);
+  T8_ASSERT (element_is_valid (parent));
 }
 
 void
@@ -83,8 +77,8 @@ t8_default_scheme_tet::element_get_sibling (const t8_element_t *elem, int sibid,
   t8_default_tet_t *s = (t8_default_tet_t *) sibling;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (sibling));
   t8_dtet_sibling (t, sibid, s);
+  T8_ASSERT (element_is_valid (sibling));
 }
 
 int
@@ -130,9 +124,9 @@ t8_default_scheme_tet::element_get_child (const t8_element_t *elem, int childid,
   const t8_default_tet_t *t = (const t8_default_tet_t *) elem;
   t8_default_tet_t *c = (t8_default_tet_t *) child;
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (child));
 
   t8_dtet_child (t, childid, c);
+  T8_ASSERT (element_is_valid (child));
 }
 
 void
@@ -141,12 +135,12 @@ t8_default_scheme_tet::element_get_children (const t8_element_t *elem, [[maybe_u
 {
   T8_ASSERT (length == T8_DTET_CHILDREN);
   T8_ASSERT (element_is_valid (elem));
+  t8_dtet_childrenpv ((const t8_dtet_t *) elem, (t8_dtet_t **) c);
 #if T8_ENABLE_DEBUG
   for (int i = 0; i < T8_DTET_CHILDREN; i++) {
     T8_ASSERT (element_is_valid (c[i]));
   }
 #endif
-  t8_dtet_childrenpv ((const t8_dtet_t *) elem, (t8_dtet_t **) c);
 }
 
 int
@@ -204,6 +198,7 @@ t8_default_scheme_tet::element_get_children_at_face (const t8_element_t *elem, i
   T8_ASSERT (0 <= face && face < T8_DTET_FACES);
   T8_ASSERT (num_children == T8_DTET_FACE_CHILDREN);
 
+  t8_dtet_children_at_face (t, face, c, num_children, child_indices);
 #if T8_ENABLE_DEBUG
   /* debugging check that all children elements are valid */
   {
@@ -212,8 +207,6 @@ t8_default_scheme_tet::element_get_children_at_face (const t8_element_t *elem, i
     }
   }
 #endif
-
-  t8_dtet_children_at_face (t, face, c, num_children, child_indices);
 }
 
 int
@@ -253,8 +246,7 @@ t8_default_scheme_tet::element_extrude_face (const t8_element_t *face, t8_elemen
   const t8_dtri_t *b = (const t8_dtri_t *) face;
   t8_dtet_t *t = (t8_dtet_t *) elem;
 
-  T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_TRIANGLE, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_TRIANGLE, face));
   T8_ASSERT (0 <= root_face && root_face < T8_DTET_FACES);
   t->level = b->level;
   switch (root_face) {
@@ -286,7 +278,9 @@ t8_default_scheme_tet::element_extrude_face (const t8_element_t *face, t8_elemen
     SC_ABORT_NOT_REACHED ();
   }
   /* Compute the face as seen from t */
-  return t8_dtet_root_face_to_face (t, root_face);
+  const int face_of_elem = t8_dtet_root_face_to_face (t, root_face);
+  T8_ASSERT (element_is_valid (elem));
+  return face_of_elem;
 }
 
 void
@@ -329,7 +323,6 @@ t8_default_scheme_tet::element_get_boundary_face (const t8_element_t *elem, int 
   int face_cat;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_TRIANGLE, boundary));
   T8_ASSERT (0 <= face && face < T8_DTET_FACES);
   /* The level of the boundary element is the same as the quadrant's level */
   b->level = t->level;
@@ -364,6 +357,7 @@ t8_default_scheme_tet::element_get_boundary_face (const t8_element_t *elem, int 
   default:
     SC_ABORT_NOT_REACHED ();
   }
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_TRIANGLE, boundary));
 }
 
 int
@@ -383,12 +377,13 @@ t8_default_scheme_tet::element_get_face_neighbor_inside (const t8_element_t *ele
   t8_dtet_t *n = (t8_dtet_t *) neigh;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (neigh));
   T8_ASSERT (0 <= face && face < T8_DTET_FACES);
   T8_ASSERT (neigh_face != NULL);
   *neigh_face = t8_dtet_face_neighbour (t, face, n);
   /* return true if neigh is inside the root */
-  return t8_dtet_is_inside_root (n);
+  const int inside = t8_dtet_is_inside_root (n);
+  T8_ASSERT (!inside || element_is_valid (neigh));
+  return inside;
 }
 
 void
@@ -396,9 +391,9 @@ t8_default_scheme_tet::element_set_linear_id (t8_element_t *elem, int level, t8_
 {
   T8_ASSERT (0 <= level && level <= T8_DTET_MAXLEVEL);
   T8_ASSERT (id < ((t8_linearidx_t) 1) << 3 * level);
-  T8_ASSERT (element_is_valid (elem));
 
   t8_dtet_init_linear_id ((t8_default_tet_t *) elem, id, level);
+  T8_ASSERT (element_is_valid (elem));
 }
 
 t8_linearidx_t
@@ -414,28 +409,28 @@ void
 t8_default_scheme_tet::element_construct_successor (const t8_element_t *elem1, t8_element_t *elem2) const
 {
   T8_ASSERT (element_is_valid (elem1));
-  T8_ASSERT (element_is_valid (elem2));
   T8_ASSERT (0 <= element_get_level (elem1) && element_get_level (elem1) <= T8_DTET_MAXLEVEL);
 
   t8_dtet_successor ((const t8_default_tet_t *) elem1, (t8_default_tet_t *) elem2, element_get_level (elem1));
+  T8_ASSERT (element_is_valid (elem2));
 }
 
 void
 t8_default_scheme_tet::element_get_first_descendant (const t8_element_t *elem, t8_element_t *desc, int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= T8_DTET_MAXLEVEL);
   t8_dtet_first_descendant ((t8_dtet_t *) elem, (t8_dtet_t *) desc, level);
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
 t8_default_scheme_tet::element_get_last_descendant (const t8_element_t *elem, t8_element_t *desc, int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= T8_DTET_MAXLEVEL);
   t8_dtet_last_descendant ((t8_dtet_t *) elem, (t8_dtet_t *) desc, level);
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
@@ -515,12 +510,8 @@ t8_default_scheme_tet::element_init ([[maybe_unused]] int length, [[maybe_unused
 void
 t8_default_scheme_tet::set_to_root (t8_element_t *elem) const
 {
-  t8_dtet_t *tet = (t8_dtet_t *) elem;
-  tet->level = 0;
-  tet->x = 0;
-  tet->y = 0;
-  tet->z = 0;
-  tet->type = 0;
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* use macro tri functionality */
 void

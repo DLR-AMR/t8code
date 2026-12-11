@@ -23,6 +23,7 @@
 #include <p4est_bits.h>
 #include <sc_functions.h>
 #include <t8_schemes/t8_default/t8_default_line/t8_dline_bits.hxx>
+#include <t8_schemes/t8_default/t8_default_quad/t8_default_quad.hxx>
 #include <t8_schemes/t8_default/t8_default_prism/t8_dprism_bits.hxx>
 #include <t8_schemes/t8_default/t8_default_tri/t8_dtri_bits.hxx>
 
@@ -214,6 +215,8 @@ t8_dprism_boundary_face (const t8_dprism_t *p, int face, t8_element_t *boundary)
   default:
     SC_ABORT_NOT_REACHED ();
   }
+  /* The boundary face is a quad of toplevel dimension 2. In standalone and subelement quads this byte is padding. */
+  T8_QUAD_SET_TDIM (q, 2);
 }
 
 int

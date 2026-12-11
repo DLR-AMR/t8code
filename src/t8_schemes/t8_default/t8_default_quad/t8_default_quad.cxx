@@ -35,12 +35,6 @@ t8_linearidx_t
 element_get_linear_id (const t8_element_t *elem, int level);
 
 int
-t8_default_scheme_quad::get_maxlevel (void) const
-{
-  return P4EST_QMAXLEVEL;
-}
-
-int
 t8_default_scheme_quad::element_get_level (const t8_element_t *elem) const
 {
   T8_ASSERT (element_is_valid (elem));
@@ -64,13 +58,13 @@ t8_default_scheme_quad::element_copy (const t8_element_t *source, t8_element_t *
   p4est_quadrant_t *r = (p4est_quadrant_t *) dest;
 
   T8_ASSERT (element_is_valid (source));
-  T8_ASSERT (element_is_valid (dest));
   if (r == q) {
     /* Do nothing if they are already the same quadrant. */
     return;
   }
   *r = *q;
   element_copy_surround (q, r);
+  T8_ASSERT (element_is_valid (dest));
 }
 
 int
@@ -95,9 +89,9 @@ t8_default_scheme_quad::element_get_parent (const t8_element_t *elem, t8_element
   p4est_quadrant_t *r = (p4est_quadrant_t *) parent;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (parent));
   p4est_quadrant_parent (q, r);
   element_copy_surround (q, r);
+  T8_ASSERT (element_is_valid (parent));
 }
 
 void
@@ -107,9 +101,9 @@ t8_default_scheme_quad::element_get_sibling (const t8_element_t *elem, int sibid
   p4est_quadrant_t *r = (p4est_quadrant_t *) sibling;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (sibling));
   p4est_quadrant_sibling (q, r, sibid);
   element_copy_surround (q, r);
+  T8_ASSERT (element_is_valid (sibling));
 }
 
 int
@@ -177,7 +171,6 @@ t8_default_scheme_quad::element_get_child (const t8_element_t *elem, int childid
   p4est_quadrant_t *r = (p4est_quadrant_t *) child;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (child));
   T8_ASSERT (p4est_quadrant_is_extended (q));
   T8_ASSERT (q->level < P4EST_QMAXLEVEL);
   T8_ASSERT (childid >= 0 && childid < P4EST_CHILDREN);
@@ -190,6 +183,7 @@ t8_default_scheme_quad::element_get_child (const t8_element_t *elem, int childid
     T8_ASSERT (p4est_quadrant_is_parent (q, r));
   }
   element_copy_surround (q, r);
+  T8_ASSERT (element_is_valid (child));
 }
 
 void
@@ -199,6 +193,12 @@ t8_default_scheme_quad::element_get_children (const t8_element_t *elem, [[maybe_
   const p4est_quadrant_t *q = (const p4est_quadrant_t *) elem;
 
   T8_ASSERT (element_is_valid (elem));
+  T8_ASSERT (length == P4EST_CHILDREN);
+
+  p4est_quadrant_childrenpv (q, (p4est_quadrant_t **) c);
+  for (int i = 0; i < P4EST_CHILDREN; ++i) {
+    element_copy_surround (q, (p4est_quadrant_t *) c[i]);
+  }
 #if T8_ENABLE_DEBUG
   {
     for (int j = 0; j < P4EST_CHILDREN; j++) {
@@ -206,12 +206,6 @@ t8_default_scheme_quad::element_get_children (const t8_element_t *elem, [[maybe_
     }
   }
 #endif
-  T8_ASSERT (length == P4EST_CHILDREN);
-
-  p4est_quadrant_childrenpv (q, (p4est_quadrant_t **) c);
-  for (int i = 0; i < P4EST_CHILDREN; ++i) {
-    element_copy_surround (q, (p4est_quadrant_t *) c[i]);
-  }
 }
 
 int
@@ -241,12 +235,12 @@ t8_default_scheme_quad::elements_are_family (const t8_element_t *const *fam) con
 void
 t8_default_scheme_quad::element_set_linear_id (t8_element_t *elem, int level, t8_linearidx_t id) const
 {
-  T8_ASSERT (element_is_valid (elem));
   T8_ASSERT (0 <= level && level <= P4EST_QMAXLEVEL);
   T8_ASSERT (id < ((t8_linearidx_t) 1) << P4EST_DIM * level);
 
   p4est_quadrant_set_morton ((p4est_quadrant_t *) elem, level, id);
   T8_QUAD_SET_TDIM ((p4est_quadrant_t *) elem, 2);
+  T8_ASSERT (element_is_valid (elem));
 }
 
 t8_linearidx_t
@@ -262,30 +256,30 @@ void
 t8_default_scheme_quad::element_get_first_descendant (const t8_element_t *elem, t8_element_t *desc, int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= P4EST_QMAXLEVEL);
   p4est_quadrant_first_descendant ((p4est_quadrant_t *) elem, (p4est_quadrant_t *) desc, level);
   T8_QUAD_SET_TDIM ((p4est_quadrant_t *) desc, 2);
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
 t8_default_scheme_quad::element_get_last_descendant (const t8_element_t *elem, t8_element_t *desc, int level) const
 {
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (desc));
   T8_ASSERT (0 <= level && level <= P4EST_QMAXLEVEL);
   p4est_quadrant_last_descendant ((p4est_quadrant_t *) elem, (p4est_quadrant_t *) desc, level);
   T8_QUAD_SET_TDIM ((p4est_quadrant_t *) desc, 2);
+  T8_ASSERT (element_is_valid (desc));
 }
 
 void
 t8_default_scheme_quad::element_construct_successor (const t8_element_t *elem1, t8_element_t *elem2) const
 {
   T8_ASSERT (element_is_valid (elem1));
-  T8_ASSERT (element_is_valid (elem2));
   T8_ASSERT (0 <= element_get_level (elem1) && element_get_level (elem1) <= P4EST_QMAXLEVEL);
   p4est_quadrant_successor ((p4est_quadrant_t *) elem1, (p4est_quadrant_t *) elem2);
   element_copy_surround ((const p4est_quadrant_t *) elem1, (p4est_quadrant_t *) elem2);
+  T8_ASSERT (element_is_valid (elem2));
 }
 
 void
@@ -300,6 +294,7 @@ t8_default_scheme_quad::element_get_nca (const t8_element_t *elem1, const t8_ele
 
   p4est_nearest_common_ancestor (q1, q2, r);
   element_copy_surround (q1, r);
+  T8_ASSERT (element_is_valid (nca));
 }
 
 t8_element_shape_t
@@ -316,13 +311,6 @@ t8_default_scheme_quad::element_get_children_at_face (const t8_element_t *elem, 
 {
   int first_child, second_child;
 
-#if T8_ENABLE_DEBUG
-  {
-    for (int i = 0; i < num_children; i++) {
-      T8_ASSERT (element_is_valid (children[i]));
-    }
-  }
-#endif
   T8_ASSERT (element_is_valid (elem));
   T8_ASSERT (0 <= face && face < P4EST_FACES);
   T8_ASSERT (num_children == element_get_num_face_children (elem, face));
@@ -374,6 +362,13 @@ t8_default_scheme_quad::element_get_children_at_face (const t8_element_t *elem, 
     child_indices[0] = first_child;
     child_indices[1] = second_child;
   }
+#if T8_ENABLE_DEBUG
+  {
+    for (int i = 0; i < num_children; i++) {
+      T8_ASSERT (element_is_valid (children[i]));
+    }
+  }
+#endif
 }
 
 int
@@ -414,7 +409,6 @@ t8_default_scheme_quad::element_transform_face (const t8_element_t *elem1, t8_el
   p4est_qcoord_t x = qin->x; /* temp storage for x coordinate in case elem1 = elem 2 */
 
   T8_ASSERT (element_is_valid (elem1));
-  T8_ASSERT (element_is_valid (elem2));
   T8_ASSERT (0 <= orientation && orientation < P4EST_FACES);
 
   if (sign) {
@@ -432,7 +426,8 @@ t8_default_scheme_quad::element_transform_face (const t8_element_t *elem1, t8_el
     q = qin;
   }
 
-  p->level = q->level;
+  /* If sign is set, q is the output p, which does not hold the level yet. Thus take the level of the input. */
+  p->level = qin->level;
   /*
    * The faces of the root quadrant are enumerated like this:
    *
@@ -479,6 +474,7 @@ t8_default_scheme_quad::element_transform_face (const t8_element_t *elem1, t8_el
     SC_ABORT_NOT_REACHED ();
   }
   T8_QUAD_SET_TDIM (p, 2);
+  T8_ASSERT (element_is_valid (elem2));
 }
 
 int
@@ -488,8 +484,7 @@ t8_default_scheme_quad::element_extrude_face (const t8_element_t *face, t8_eleme
   const t8_dline_t *l = (const t8_dline_t *) face;
   p4est_quadrant_t *q = (p4est_quadrant_t *) elem;
 
-  T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_LINE, face));
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_LINE, face));
   T8_ASSERT (0 <= root_face && root_face < P4EST_FACES);
   /*
    * The faces of the root quadrant are enumerated like this:
@@ -527,6 +522,8 @@ t8_default_scheme_quad::element_extrude_face (const t8_element_t *face, t8_eleme
   default:
     SC_ABORT_NOT_REACHED ();
   }
+  T8_QUAD_SET_TDIM (q, 2);
+  T8_ASSERT (element_is_valid (elem));
   /* We return the face of q at which we extruded. This is the same number
    * as root_face. */
   return root_face;
@@ -557,6 +554,8 @@ t8_default_scheme_quad::element_get_first_descendant_face (const t8_element_t *e
   first_face_corner = p4est_face_corners[face][0];
   /* Construct the descendant in that corner */
   p4est_quadrant_corner_descendant (q, desc, first_face_corner, level);
+  element_copy_surround (q, desc);
+  T8_ASSERT (element_is_valid (first_desc));
 }
 
 /** Construct the last descendant of an element that touches a given face. */
@@ -575,6 +574,8 @@ t8_default_scheme_quad::element_get_last_descendant_face (const t8_element_t *el
   last_face_corner = p4est_face_corners[face][1];
   /* Construct the descendant in that corner */
   p4est_quadrant_corner_descendant (q, desc, last_face_corner, level);
+  element_copy_surround (q, desc);
+  T8_ASSERT (element_is_valid (last_desc));
 }
 
 void
@@ -585,7 +586,6 @@ t8_default_scheme_quad::element_get_boundary_face (const t8_element_t *elem, int
   t8_dline_t *l = (t8_dline_t *) boundary;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (scheme->element_is_valid (T8_ECLASS_LINE, boundary));
   T8_ASSERT (0 <= face && face < P4EST_FACES);
   /* The level of the boundary element is the same as the quadrant's level */
   l->level = q->level;
@@ -602,6 +602,7 @@ t8_default_scheme_quad::element_get_boundary_face (const t8_element_t *elem, int
    * if face = 2 or face = 3 then l->x = q->x
    */
   l->x = ((face >> 1 ? q->x : q->y) * ((int64_t) T8_DLINE_ROOT_LEN) / P4EST_ROOT_LEN);
+  T8_ASSERT (scheme == nullptr || scheme->element_is_valid (T8_ECLASS_LINE, boundary));
 }
 
 int
@@ -630,7 +631,6 @@ t8_default_scheme_quad::element_get_face_neighbor_inside (const t8_element_t *el
   p4est_quadrant_t *n = (p4est_quadrant_t *) neigh;
 
   T8_ASSERT (element_is_valid (elem));
-  T8_ASSERT (element_is_valid (neigh));
   T8_ASSERT (0 <= face && face < P4EST_FACES);
   /* Construct the face neighbor */
   p4est_quadrant_face_neighbor (q, face, n);
@@ -642,7 +642,9 @@ t8_default_scheme_quad::element_get_face_neighbor_inside (const t8_element_t *el
   T8_ASSERT (neigh_face != NULL);
   *neigh_face = p4est_face_dual[face];
   /* return true if neigh is inside the root */
-  return p4est_quadrant_is_inside_root (n);
+  const int inside = p4est_quadrant_is_inside_root (n);
+  T8_ASSERT (!inside || element_is_valid (neigh));
+  return inside;
 }
 
 void
@@ -755,9 +757,8 @@ t8_default_scheme_quad::element_to_string (const t8_element_t *elem, char *debug
 void
 t8_default_scheme_quad::set_to_root (t8_element_t *elem) const
 {
-  t8_pquad_t *quad = (t8_pquad_t *) elem;
-  p4est_quadrant_set_morton (quad, 0, 0);
-  T8_ASSERT (p4est_quadrant_is_extended (quad));
+  *(element_type *) elem = root ();
+  T8_ASSERT (element_is_valid (elem));
 }
 /* each quad is packed as x,y coordinates and the level */
 void
@@ -811,6 +812,8 @@ t8_default_scheme_quad::element_MPI_Unpack (void *recvbuf, const int buffer_size
     SC_CHECK_MPI (mpiret);
     mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(quads[ielem]->level), 1, sc_MPI_INT8_T, comm);
     SC_CHECK_MPI (mpiret);
+    T8_QUAD_SET_TDIM (quads[ielem], 2);
+    T8_ASSERT (element_is_valid (elements[ielem]));
   }
 }
 
