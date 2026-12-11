@@ -195,7 +195,11 @@ step7_mesh_interpolation (TMeshClass &mesh, const char *initial_prefix, const ch
   t8_global_productionf (" [mesh_step7] Wrote adapted mesh with data to %s*.\n", adapted_prefix);
 }
 
-/** Entry point of the program. */
+/** Entry point of the program.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
+ */
 int
 main (int argc, char **argv)
 {
