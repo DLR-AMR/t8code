@@ -43,7 +43,9 @@ struct data_per_element
   int level;     /**< The level of the element. */
   double volume; /**< The volume of the element. */
 
-  /** Comparison operator to check if two data entries are the same. */
+  /** Comparison operator to check if two data entries are the same.
+   * \return True if all members are equal, false otherwise.
+   */
   bool
   operator== (const data_per_element &) const
     = default;
@@ -133,6 +135,19 @@ adapt_callback_sphere ([[maybe_unused]] const TMeshClass &mesh,
 /** Adapt callback implementation for a forest.
  * This callback defines the same adaptation rules as adapt_callback_sphere defined above,
  * but it is used for the forest instead of the mesh handle.
+ * The forest user data must be a pointer to \ref dummy_user_data. See \ref t8_forest_adapt_t.
+ * \param [in] forest       The forest to which the new elements belong.
+ * \param [in] forest_from  The forest that is adapted.
+ * \param [in] which_tree   The local tree containing \a elements.
+ * \param [in] tree_class   The eclass of \a which_tree.
+ * \param [in] lelement_id  The local element id in \a forest_from in the tree of the current element.
+ * \param [in] scheme       The scheme of the forest.
+ * \param [in] is_family    If 1, the first \a num_elements entries in \a elements form a family. If 0, they do not.
+ * \param [in] num_elements The number of entries in \a elements that are defined.
+ * \param [in] elements     One element or a family of elements to consider for adaptation.
+ * \return 1 if the first entry in \a elements should be refined,
+ *        -1 if the family \a elements shall be coarsened,
+ *         0 else.
  */
 int
 forest_adapt_callback_sphere (t8_forest_t forest, t8_forest_t forest_from, t8_locidx_t which_tree,

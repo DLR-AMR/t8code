@@ -458,6 +458,8 @@ t8_forest_get_ghost_definition (const t8_forest_t forest);
  *  set_load are mutually exclusive.
  *
  *  TODO: Unused function -> remove?
+ *  \param [in,out] forest    The forest.
+ *  \param [in]     filename  The name of the file to load the forest from.
  */
 void
 t8_forest_set_load (t8_forest_t forest, const char *filename);
@@ -516,6 +518,17 @@ t8_forest_get_global_num_leaf_elements (const t8_forest_t forest);
  */
 t8_locidx_t
 t8_forest_get_num_ghosts (const t8_forest_t forest);
+
+/** Query whether a ghost layer was constructed for a forest.
+ * Unlike checking t8_forest_get_num_ghosts () > 0, this is also true on
+ * processes without local elements (and thus without ghosts). And returns the same
+ * value for all processes.
+ * \param [in]  forest  The forest. Must be committed.
+ * \return      Non-zero if the forest has a ghost structure, 0 otherwise.
+ * \note On a single process no ghost layer is constructed, so this returns 0.
+ */
+int
+t8_forest_has_ghosts (const t8_forest_t forest);
 
 /** Return the element class of a forest local tree.
  * \param [in] forest    The forest.
@@ -770,7 +783,9 @@ t8_forest_leaf_neighbor_subface (t8_forest_t forest, t8_locidx_t ltreeid, const 
 void
 t8_forest_ghost_exchange_data (t8_forest_t forest, sc_array_t *element_data);
 
-/** Print the ghost structure of a forest. Only used for debugging. */
+/** Print the ghost structure of a forest. Only used for debugging.
+ * \param [in] forest  The forest whose ghost structure is printed.
+ */
 void
 t8_forest_ghost_print (t8_forest_t forest);
 

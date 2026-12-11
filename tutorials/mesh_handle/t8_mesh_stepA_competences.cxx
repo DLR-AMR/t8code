@@ -68,6 +68,7 @@ struct volume_squared_custom_competence: public t8_crtp_operator<TUnderlying, vo
  public:
   /**
   * Returns the squared volume of the underlying element.
+  * \return The squared volume of the element.
   */
   double
   get_squared_volume () const
@@ -138,6 +139,11 @@ demonstrate_custom_competence (const TMeshClass& mesh)
     last_elem->get_squared_volume ()); /** Computing the squared volume using the custom competence. */
 }
 
+/** Entry point of the program.
+ * \param [in] argc  The number of command line arguments.
+ * \param [in] argv  The command line arguments.
+ * \return          0 on success.
+ */
 int
 main (int argc, char** argv)
 {

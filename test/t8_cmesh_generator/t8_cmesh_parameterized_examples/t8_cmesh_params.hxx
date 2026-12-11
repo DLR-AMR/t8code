@@ -52,6 +52,7 @@ namespace cmesh_params
 {
 /** Function to convert an mpi communicator to a string.
  * \param [in] comm The mpi communicator to convert.
+ * \return "sc_MPI_COMM_WORLD" if \a comm is sc_MPI_COMM_WORLD, a placeholder string otherwise.
  */
 std::string
 comm_to_string (const sc_MPI_Comm &comm)

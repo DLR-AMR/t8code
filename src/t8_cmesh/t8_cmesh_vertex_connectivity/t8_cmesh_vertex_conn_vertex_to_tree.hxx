@@ -188,14 +188,18 @@ struct t8_cmesh_vertex_conn_vertex_to_tree
   /** Typedef for the iterator type */
   typedef vtt_storage_type::const_iterator const_iterator;
 
-  /** Iterator begin */
+  /** Iterator begin
+   * \return A const iterator to the first entry of the vertex to tree storage.
+   */
   inline const_iterator
   begin () const
   {
     return vertex_to_tree.begin ();
   }
 
-  /** Iterator end */
+  /** Iterator end
+   * \return A const iterator past the last entry of the vertex to tree storage.
+   */
   inline const_iterator
   end () const
   {

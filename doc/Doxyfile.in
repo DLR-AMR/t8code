@@ -907,7 +907,7 @@ WARN_IF_INCOMPLETE_DOC = YES
 # WARN_IF_INCOMPLETE_DOC
 # The default value is: NO.
 
-WARN_NO_PARAMDOC       = NO
+WARN_NO_PARAMDOC       = YES
 
 # If WARN_IF_UNDOC_ENUM_VAL option is set to YES, Doxygen will warn about
 # undocumented enumeration values. If set to NO, Doxygen will accept
@@ -2442,6 +2442,7 @@ PREDEFINED             = T8_DOXYGEN \
 PREDEFINED += T8_EXTERN_C_BEGIN()=
 PREDEFINED += T8_EXTERN_C_END()=
 PREDEFINED += __attribute__((unused))=
+PREDEFINED += "Handle(x)=opencascade::handle<x>"
 
 # If the MACRO_EXPANSION and EXPAND_ONLY_PREDEF tags are set to YES then this
 # tag can be used to specify a list of macro names that should be expanded. The
