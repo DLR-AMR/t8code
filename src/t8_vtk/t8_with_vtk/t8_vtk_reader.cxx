@@ -45,6 +45,7 @@
 #include <vtkPLYReader.h>
 #include <vtkPolyDataReader.h>
 #include <vtkSTLReader.h>
+#include <vtkVersionMacros.h>
 #include <vtkXMLPolyDataReader.h>
 
 vtk_read_success_t
