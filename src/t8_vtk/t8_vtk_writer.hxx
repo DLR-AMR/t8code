@@ -48,6 +48,7 @@
 #include <vtkCellData.h>
 #include <vtkMergePoints.h>
 #include <vtkTypeInt64Array.h>
+#include <vtkVersionMacros.h>
 #endif /* T8_ENABLE_VTK */
 
 /**
