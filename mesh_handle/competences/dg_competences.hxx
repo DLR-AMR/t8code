@@ -243,9 +243,10 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
         if (m_element_face_vector[handle_id][iface] != -1) {
           continue;
         }
-        // Get neighbors and their dual face numbers to check the face_type.
+        // Get neighbors, their dual face numbers (to check the face_type) and the face orientation in one call.
         std::vector<int> dual_faces;
-        auto neighs = elem.get_face_neighbors (iface, dual_faces);
+        int orientation = 0;
+        auto neighs = elem.get_face_neighbors (iface, dual_faces, orientation);
         const int num_neighs = static_cast<int> (neighs.size ());
 
         if (num_neighs == 0) {
@@ -267,7 +268,7 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
               f.type = (neigh_rank != LOCAL_RANK) ? face_type::MPI_CONFORMAL : face_type::CONFORMAL;
               f.sides.push_back ({ handle_id, iface, LOCAL_RANK });
               f.sides.push_back ({ neigh_id, dual_faces[0], neigh_rank });
-              f.orientation = elem.get_face_orientation (iface);
+              f.orientation = orientation;
 
               const int face_idx = static_cast<int> (m_faces.size ());
               m_faces.push_back (std::move (f));
@@ -298,7 +299,6 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
             }
 
             // Add large mortar face (ghost) to \a m_faces and update \a m_element_face_vector.
-            const int orientation = elem.get_face_orientation (iface);
             face f { face_type::MPI_MORTAR,
                      { { neigh_id, dual_faces[0], neigh_rank },  // Large mortar first.
                        { handle_id, iface, LOCAL_RANK, subface_index } },
@@ -326,7 +326,7 @@ struct face_vector_mesh_competence: public t8_crtp_operator<TUnderlying, face_ve
 
           face f;
           f.type = any_remote ? face_type::MPI_MORTAR : face_type::MORTAR;
-          f.orientation = elem.get_face_orientation (iface);
+          f.orientation = orientation;
           f.sides.push_back ({ handle_id, iface, LOCAL_RANK });
           // Add small mortars to the sides vector and record face index for the small mortars in m_element_face_vector.
           for (int ineigh = 0; ineigh < num_neighs; ++ineigh) {
