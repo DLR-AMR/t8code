@@ -141,7 +141,7 @@ t8_cmesh_boundary_condition_handler::synchronize (sc_MPI_Comm comm)
 {
   T8_ASSERT (comm != sc_MPI_COMM_NULL);
 
-  int mpisize;
+  t8_procidx_t mpisize;
   sc_MPI_Comm_size (comm, &mpisize);
 
   if (mpisize == 1) {
@@ -174,9 +174,9 @@ t8_cmesh_boundary_condition_handler::synchronize (sc_MPI_Comm comm)
 }
 
 void
-t8_cmesh_boundary_condition_handler::bcast (int main_rank, sc_MPI_Comm comm)
+t8_cmesh_boundary_condition_handler::bcast (t8_procidx_t main_rank, sc_MPI_Comm comm)
 {
-  int rank;
+  t8_procidx_t rank;
   sc_MPI_Comm_rank (comm, &rank);
 
   /* Buffer for sending and receiving */

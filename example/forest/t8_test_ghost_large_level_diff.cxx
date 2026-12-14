@@ -201,7 +201,8 @@ t8_ghost_large_level_diff (const char *prefix, int dim, int level, int refine, i
 int
 main (int argc, char *argv[])
 {
-  int mpiret, parsed, dim, level, refine, mpisize, helpme, no_vtk;
+  t8_procidx_t mpisize;
+  int mpiret, parsed, dim, level, refine, helpme, no_vtk;
   sc_options_t *opt;
   const char *prefix = NULL;
   char usage[BUFSIZ];

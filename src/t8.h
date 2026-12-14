@@ -117,8 +117,14 @@ typedef int32_t t8_locidx_t;
 #define T8_LOCIDX_MAX INT32_MAX
 /** Comparison function for t8_locidx_t */
 #define t8_compare_locidx(v, w) sc_int32_compare (v, w)
-/** A type for holding process ids. */
+/** A type for holding MPI process ranks and process counts (e.g. the size of a communicator).
+ * It is an int, since MPI uses int for ranks and communicator sizes.
+ * Cast it to t8_gloidx_t before using it in computations with global indices that may overflow an int. */
 typedef int t8_procidx_t;
+/** The format specifier for t8_procidx_t */
+#define T8_PROCIDX_FORMAT "d"
+/** The MPI Datatype of t8_procidx_t */
+#define T8_MPI_PROCIDX sc_MPI_INT
 /** A type for global indexing that holds really big numbers. */
 typedef int64_t t8_gloidx_t;
 /** The format specifier for t8_gloidx_t */

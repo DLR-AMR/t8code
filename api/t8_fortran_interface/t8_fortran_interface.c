@@ -55,7 +55,7 @@ t8_fortran_cmesh_commit (t8_cmesh_t cmesh, sc_MPI_Comm *comm)
 void
 t8_fortran_init_all (sc_MPI_Comm *comm)
 {
-  int rank;
+  t8_procidx_t rank;
 
   t8_fortran_init_all_ (comm);
   if (*comm != sc_MPI_COMM_NULL) {

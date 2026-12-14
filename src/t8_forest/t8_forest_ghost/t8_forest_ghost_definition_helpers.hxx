@@ -49,7 +49,7 @@ typedef struct
 /** The data structure stored in the process_offsets array. */
 typedef struct
 {
-  int mpirank;              /**< rank of the process */
+  t8_procidx_t mpirank;     /**< rank of the process */
   t8_locidx_t ghost_offset; /**< The number of ghost elements for all previous ranks */
   size_t tree_index;        /**< index of first ghost tree of this process in ghost_trees */
   size_t first_element;     /**< the index of the first element in the elements array of the ghost tree. */
@@ -58,7 +58,7 @@ typedef struct
 /** The information for a remote process, what data we have to send to them. */
 typedef struct
 {
-  int recv_rank;           /**< The rank to which we send. */
+  t8_procidx_t recv_rank;  /**< The rank to which we send. */
   size_t num_bytes;        /**< The number of bytes that we send. */
   sc_MPI_Request *request; /**< Communication request, not owned by this struct. */
   char *buffer;            /**< The send buffer. */
@@ -83,7 +83,7 @@ t8_forest_ghost_init (t8_forest_ghost_t *pghost);
   * \param [in] element_index       The index of the \a elem
   */
 void
-t8_ghost_add_remote (t8_forest_t forest, t8_forest_ghost_t ghost, int remote_rank, t8_locidx_t ltreeid,
+t8_ghost_add_remote (t8_forest_t forest, t8_forest_ghost_t ghost, t8_procidx_t remote_rank, t8_locidx_t ltreeid,
                      const t8_element_t *elem, t8_locidx_t element_index);
 
 /**

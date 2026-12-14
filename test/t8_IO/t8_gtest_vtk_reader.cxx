@@ -63,9 +63,9 @@ struct vtk_reader: public testing::TestWithParam<std::tuple<int, int, int>>
   vtk_file_type_t file_type;
   int partition;
   int distributed;
-  int main_proc;
-  int mpisize;
-  int mpirank;
+  t8_procidx_t main_proc;
+  t8_procidx_t mpisize;
+  t8_procidx_t mpirank;
   const char* failing_files[5] = { "no_file", "non-existing-file.vtu", "non-existing-file.vtp",
                                    "non-existing-file.pvtu", "non-existing-file.pvtp" };
   const char* test_files[5]
@@ -85,7 +85,7 @@ TEST_P (vtk_reader, vtk_to_cmesh_fail)
 /* All readers should construct a cmesh from a file. */
 TEST_P (vtk_reader, vtk_to_cmesh_success)
 {
-  int mpirank;
+  t8_procidx_t mpirank;
   int mpiret = sc_MPI_Comm_rank (sc_MPI_COMM_WORLD, &mpirank);
   SC_CHECK_MPI (mpiret);
   auto testfile = t8_test_data_dir / test_files[file];

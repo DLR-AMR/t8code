@@ -248,8 +248,8 @@ t8_cmesh_trees_copy_part (t8_cmesh_trees_t trees_dest, int part_dest, t8_cmesh_t
 /** Add a tree to a trees structure.
  * \param [in,out]  trees The trees structure to be updated.
  * \param [in]      ltree_id The local id of the tree to be inserted.
- * \param [in]      proc  The mpirank of the process from which the tree was
- *                        received.
+ * \param [in]      proc  The index of the part the tree belongs to. This is the position of the sending
+ *                        process among all processes we receive from, not its MPI rank.
  * \param [in]      eclass The tree's element class.
  */
 void
@@ -259,8 +259,8 @@ t8_cmesh_trees_add_tree (t8_cmesh_trees_t trees, t8_locidx_t ltree_id, int proc,
  * \param [in,out]  trees The trees structure to be updated.
  * \param [in]      lghost_index The index in the part array of the ghost to be inserted.
  * \param [in]      gtree_id The global index of the ghost.
- * \param [in]      proc  The mpirank of the process from which the ghost was
- *                        received.
+ * \param [in]      proc  The index of the part the ghost belongs to. This is the position of the sending
+ *                        process among all processes we receive from, not its MPI rank.
  * \param [in]      eclass The ghost's element class.
  * \param [in]      num_local_trees The number of local trees in the cmesh.
  */
@@ -442,7 +442,7 @@ t8_cmesh_trees_ghost_attribute_size (t8_cghost_t ghost);
  * Add an attribute to a tree.
  *
  * \param [in,out]    trees The trees structure, whose attribute array is updated.
- * \param [in]        proc The process id of the process that owns the tree.
+ * \param [in]        proc The index of the part that holds the tree (not an MPI rank).
  * \param [in]        attr The stash attribute that is added.
  * \param [in]        tree_id The local id of the tree to which the attribute is added.
  * \param [in]        index The attribute index of the attribute to be added.
@@ -518,7 +518,7 @@ t8_cmesh_trees_print (t8_cmesh_t cmesh, t8_cmesh_trees_t trees);
  * \param [in]      comm        MPI communicator to use.
  */
 void
-t8_cmesh_trees_bcast (t8_cmesh_t cmesh_in, int root, sc_MPI_Comm comm);
+t8_cmesh_trees_bcast (t8_cmesh_t cmesh_in, t8_procidx_t root, sc_MPI_Comm comm);
 
 /** Check whether the face connection of a trees structure are consistent.
  * That is if tree1 lists tree2 as neighbor at face i with ttf entries (or,face j),

@@ -366,7 +366,7 @@ TEST (t8_gtest_cmesh_boundary_conditions, test_boundary_condition_broadcast)
 {
   /* Get MPI info. */
   sc_MPI_Comm comm = sc_MPI_COMM_WORLD;
-  int rank;
+  t8_procidx_t rank;
   sc_MPI_Comm_rank (comm, &rank);
 
   /* We create the same vector with 20 boundary conditions on each rank. */
@@ -401,7 +401,7 @@ TEST (t8_gtest_cmesh_boundary_conditions, test_boundary_condition_synchronize)
 {
   /* Get MPI info */
   sc_MPI_Comm comm = sc_MPI_COMM_WORLD;
-  int rank, mpisize;
+  t8_procidx_t rank, mpisize;
   sc_MPI_Comm_rank (comm, &rank);
   sc_MPI_Comm_size (comm, &mpisize);
 
@@ -453,7 +453,7 @@ TEST (t8_gtest_cmesh_boundary_conditions, test_boundary_condition_broadcasted_cm
 {
   /* Get MPI info */
   sc_MPI_Comm comm = sc_MPI_COMM_WORLD;
-  int rank, mpisize;
+  t8_procidx_t rank, mpisize;
   sc_MPI_Comm_rank (comm, &rank);
   sc_MPI_Comm_size (comm, &mpisize);
 
@@ -488,7 +488,7 @@ TEST (t8_gtest_cmesh_boundary_conditions, test_boundary_condition_distributed_cm
 {
   /* Get MPI info */
   sc_MPI_Comm comm = sc_MPI_COMM_WORLD;
-  int rank, mpisize;
+  t8_procidx_t rank, mpisize;
   sc_MPI_Comm_rank (comm, &rank);
   sc_MPI_Comm_size (comm, &mpisize);
 
@@ -541,7 +541,7 @@ TEST (t8_gtest_cmesh_boundary_conditions, test_boundary_condition_distributed_cm
                 == registered_boundary_conditions.end ());
 
   /* Check that all bcs from all ranks (except the last one) are there. */
-  for (int irank = 0; irank < num_ranks_in_boundary_conditions; ++irank) {
+  for (t8_procidx_t irank = 0; irank < num_ranks_in_boundary_conditions; ++irank) {
     ASSERT_FALSE (std::find (registered_boundary_conditions.begin (), registered_boundary_conditions.end (),
                              "rank: " + std::to_string (irank))
                   == registered_boundary_conditions.end ());

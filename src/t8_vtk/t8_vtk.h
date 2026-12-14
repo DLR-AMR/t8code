@@ -93,8 +93,8 @@ T8_EXTERN_C_BEGIN ();
  * \return                 0 on success, -1 if the file could not be opened, written or closed.
  */
 int
-t8_write_pvtu (const char *filename, int num_procs, int write_tree, int write_rank, int write_level, int write_id,
-               int num_data, t8_vtk_data_field_t *data);
+t8_write_pvtu (const char *filename, t8_procidx_t num_procs, int write_tree, int write_rank, int write_level,
+               int write_id, int num_data, t8_vtk_data_field_t *data);
 
 T8_EXTERN_C_END ();
 

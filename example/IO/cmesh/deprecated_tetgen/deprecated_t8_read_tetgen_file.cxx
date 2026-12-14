@@ -32,7 +32,8 @@ t8_read_tetgen_file_build_cmesh (const char *prefix, int do_dup, int do_partitio
 {
   t8_cmesh_t cmesh;
   char fileprefix[BUFSIZ];
-  int mpirank, mpiret;
+  t8_procidx_t mpirank;
+  int mpiret;
 
   mpiret = sc_MPI_Comm_rank (sc_MPI_COMM_WORLD, &mpirank);
   SC_CHECK_MPI (mpiret);

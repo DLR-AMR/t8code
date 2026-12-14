@@ -44,7 +44,7 @@ T8_EXTERN_C_BEGIN ();
 typedef struct
 {
   t8_gloidx_t global_id;       /**< The global id of the (local) tree. */
-  int mpirank;                 /**< The rank of the remote process that has these elements as ghosts. */
+  t8_procidx_t mpirank;        /**< The rank of the remote process that has these elements as ghosts. */
   t8_element_array_t elements; /**< Copies of the leaf elements that are ghosts on \a mpirank, in SFC order. */
   sc_array_t element_indices;  /**< The tree-local index (\ref t8_locidx_t) of each entry in \a elements. */
   t8_eclass_t eclass;          /**< The element class of the tree. */
@@ -58,7 +58,7 @@ typedef struct
  */
 typedef struct
 {
-  int remote_rank;          /**< The rank of the remote process that has these elements as ghosts. */
+  t8_procidx_t remote_rank; /**< The rank of the remote process that has these elements as ghosts. */
   t8_locidx_t num_elements; /**< The total number of elements over all entries in \a remote_trees. */
   sc_array_t remote_trees;  /**< The \ref t8_ghost_remote_tree_t of each local tree that has ghosts on
                                  \a remote_rank, sorted by local tree id. */
@@ -238,7 +238,7 @@ t8_forest_ghost_get_remote (t8_forest_t forest, int remote);
  * \param [in,out] num_remotes On output the number of remote ranks is stored here.
  * \return              The array of remote ranks in ascending order.
  */
-int *
+t8_procidx_t *
 t8_forest_ghost_get_remotes (t8_forest_t forest, int *num_remotes);
 
 T8_EXTERN_C_END ();

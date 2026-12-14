@@ -32,7 +32,8 @@ void
 t8_read_tetgen_file_build_cmesh (const char *prefix, int do_dup, int do_partition)
 {
   t8_cmesh_t cmesh;
-  int mpirank, mpiret;
+  t8_procidx_t mpirank;
+  int mpiret;
   sc_flopinfo_t fi, snapshot;
   sc_statinfo_t stats[6];
 

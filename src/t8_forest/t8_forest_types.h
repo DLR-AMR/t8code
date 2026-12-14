@@ -109,8 +109,8 @@ typedef struct t8_forest
   void (*user_function) (); /**< Pointer for arbitrary user function. \see t8_forest_set_user_function. */
   void *t8code_data;        /**< Pointer for arbitrary data that is used internally. */
   int committed;            /**< \ref t8_forest_commit called? */
-  int mpisize;              /**< Number of MPI processes. */
-  int mpirank;              /**< Number of this MPI process. */
+  t8_procidx_t mpisize;     /**< Number of MPI processes. */
+  t8_procidx_t mpirank;     /**< Number of this MPI process. */
 
   t8_gloidx_t first_local_tree;       /**< The global index of the first local tree on this process.
                                              If first_local_tree is larger than last_local_tree then

@@ -246,12 +246,13 @@ t8_stash_attribute_sort (const t8_stash_t stash)
 }
 
 static void
-t8_stash_bcast_attributes (sc_array_t *attributes, const int root, sc_MPI_Comm comm)
+t8_stash_bcast_attributes (sc_array_t *attributes, const t8_procidx_t root, sc_MPI_Comm comm)
 {
   size_t num_atts, iatt, att_size, copied_bytes;
   t8_stash_attribute_struct_t *att;
   char *buffer;
-  int mpirank, mpisize, mpiret;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
   SC_CHECK_MPI (mpiret);
   mpiret = sc_MPI_Comm_size (comm, &mpisize);
@@ -296,9 +297,10 @@ t8_stash_bcast_attributes (sc_array_t *attributes, const int root, sc_MPI_Comm c
 /* bcast the data of stash on root to all procs.
  * On the other procs stash_init has to be called before */
 t8_stash_t
-t8_stash_bcast (const t8_stash_t stash, const int root, sc_MPI_Comm comm, const size_t elem_counts[3])
+t8_stash_bcast (const t8_stash_t stash, const t8_procidx_t root, sc_MPI_Comm comm, const size_t elem_counts[3])
 {
-  int mpirank, mpisize, mpiret;
+  t8_procidx_t mpirank, mpisize;
+  int mpiret;
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
   SC_CHECK_MPI (mpiret);
   mpiret = sc_MPI_Comm_size (comm, &mpisize);

@@ -436,7 +436,7 @@ class forest_face_neighbors_two_quad_mesh: public testing::TestWithParam<int> {
     auto meshfile_prefix = t8_test_data_dir / "test_twosquares_twisted";
     const int partition_mesh = 0;
     const int mesh_dim = 2;
-    const int main_proc = 0;
+    const t8_procidx_t main_proc = 0;
     const int use_cad = 0;
     t8_cmesh_t cmesh;
     t8_cmesh_init (&cmesh);

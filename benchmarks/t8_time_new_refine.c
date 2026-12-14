@@ -164,7 +164,8 @@ t8_timings_new (int level, int dim)
 int
 main (int argc, char **argv)
 {
-  int mpiret, mpisize;
+  t8_procidx_t mpisize;
+  int mpiret;
   int start_level, end_level, dim;
   int first_argc;
   int use_refine, use_new;

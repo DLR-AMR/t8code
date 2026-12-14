@@ -86,7 +86,7 @@ struct forest_permute: public testing::TestWithParam<t8_eclass_t>
   {
     t8_forest_unref (&forest);
   }
-  int MPI_size;
+  t8_procidx_t MPI_size;
   int level;
   t8_eclass_t eclass;
   t8_forest_t forest;

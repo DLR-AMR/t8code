@@ -68,7 +68,8 @@ t8_time_cmesh_translate_coordinates (t8_cmesh_t cmesh, double x, sc_MPI_Comm com
 {
   double *vertices;
   t8_locidx_t itree;
-  int ivertex, mpiret, mpirank;
+  t8_procidx_t mpirank;
+  int ivertex, mpiret;
   t8_eclass_t eclass;
 
   mpiret = sc_MPI_Comm_rank (comm, &mpirank);
@@ -129,7 +130,8 @@ t8_time_cmesh_partition_brick (int x, int y, int z, sc_MPI_Comm comm, int no_vtk
 
   /* vtk output */
   if (!no_vtk) {
-    int mpirank, mpiret;
+    t8_procidx_t mpirank;
+    int mpiret;
 
     mpiret = sc_MPI_Comm_rank (comm, &mpirank);
     SC_CHECK_MPI (mpiret);
