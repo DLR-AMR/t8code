@@ -42,6 +42,9 @@ template <t8_eclass TEclass>
 struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_scheme<TEclass>>
 {
  public:
+  /** The element type of this eclass scheme. */
+  using element_type = t8_standalone_element<TEclass>;
+
   /** Constructor
   */
   t8_standalone_scheme () noexcept
@@ -120,15 +123,6 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
   }
 
   // ################################################____GENERAL INFO____################################################
-
-  /** Return the size of any element of a given class.
-   * \return                      The size of an element.
-   */
-  static constexpr size_t
-  get_element_size (void) noexcept
-  {
-    return sizeof (t8_standalone_element<TEclass>);
-  }
 
   /** Returns true, if there is one element in the tree, that does not refine into 2^dim children.
    * Returns false otherwise.
@@ -622,8 +616,6 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     return 1;
   }
 
-  // Note to devs: element_is_ancestor currently cannot be static
-  //               since it uses the non-static function element_new
   /** Query whether element A is an ancestor of the element B.
    * An element A is ancestor of an element B if A == B or if B can
    * be obtained from A via successive refinement.
@@ -631,8 +623,8 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
    * \param [in] element_B An element of class \a eclass in scheme \a scheme.
    * \return     True if and only if \a element_A is an ancestor of \a element_B.
   */
-  bool
-  element_is_ancestor (const t8_element_t *element_A, const t8_element_t *element_B) const noexcept
+  static bool
+  element_is_ancestor (const t8_element_t *element_A, const t8_element_t *element_B) noexcept
   {
     /* We compute whether A is an ancestor of B by
 
@@ -654,20 +646,12 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     }
 
     // Compute the ancestor of B at level_A and compare it with A
-    t8_element_t *ancestor;
-    element_new (1, &ancestor);
-
-    t8_standalone_element<TEclass> *ancestor_casted = (t8_standalone_element<TEclass> *) ancestor;
-
-    element_get_ancestor (el_B, level_A, ancestor_casted);
-
-    const bool is_ancestor = element_is_equal (ancestor, element_A);
-
-    element_destroy (1, &ancestor);
+    t8_standalone_element<TEclass> ancestor;
+    element_get_ancestor (el_B, level_A, &ancestor);
 
     // Return true if A == ancestor
     // Return false if A != ancestor
-    return is_ancestor;
+    return element_is_equal (t8_element_handle (&ancestor), element_A);
   }
 
   /** Compute the nearest common ancestor of two elements. That is,
@@ -793,7 +777,6 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
     T8_ASSERT (element_is_valid (elem));
     T8_ASSERT (0 <= num_children && num_children == element_get_num_face_children (elem, face));
     const t8_standalone_element<TEclass> *el = (const t8_standalone_element<TEclass> *) elem;
-    t8_standalone_element<TEclass> **children_els = (t8_standalone_element<TEclass> **) children;
     int local_indices[T8_ELEMENT_NUM_CHILDREN[TEclass]];
 
     if (child_indices == NULL) {
@@ -805,8 +788,7 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
       child_indices[ifacechild] = get_hypercube_face_corner_index (face_dim, face_sign, ifacechild);
     }
     for (int ifacechild = num_children - 1; ifacechild >= 0; ifacechild--) {
-      element_get_child ((const t8_element_t *) el, child_indices[ifacechild],
-                         (t8_element_t *) children_els[ifacechild]);
+      element_get_child ((const t8_element_t *) el, child_indices[ifacechild], children[ifacechild]);
     }
   }
 
@@ -1631,14 +1613,14 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
 
   {
     int mpiret;
-    t8_standalone_element<TEclass> **els = (t8_standalone_element<TEclass> **) elements;
 
     for (unsigned int ielem = 0; ielem < count; ielem++) {
+      const t8_standalone_element<TEclass> *el = (const t8_standalone_element<TEclass> *) elements[ielem];
       for (int idim = 0; idim < T8_ELEMENT_DIM[TEclass]; idim++) {
-        mpiret = sc_MPI_Pack (&(els[ielem]->coords[idim]), 1, sc_MPI_INT, send_buffer, buffer_size, position, comm);
+        mpiret = sc_MPI_Pack (&(el->coords[idim]), 1, sc_MPI_INT, send_buffer, buffer_size, position, comm);
         SC_CHECK_MPI (mpiret);
       }
-      mpiret = sc_MPI_Pack (&els[ielem]->level, 1, sc_MPI_INT8_T, send_buffer, buffer_size, position, comm);
+      mpiret = sc_MPI_Pack (&el->level, 1, sc_MPI_INT8_T, send_buffer, buffer_size, position, comm);
       SC_CHECK_MPI (mpiret);
     }
   }
@@ -1681,14 +1663,14 @@ struct t8_standalone_scheme: public t8_scheme_helpers<TEclass, t8_standalone_sch
                       const unsigned int count, sc_MPI_Comm comm) const noexcept
   {
     int mpiret;
-    t8_standalone_element<TEclass> **els = (t8_standalone_element<TEclass> **) elements;
 
     for (unsigned int ielem = 0; ielem < count; ielem++) {
+      t8_standalone_element<TEclass> *el = (t8_standalone_element<TEclass> *) elements[ielem];
       for (int idim = 0; idim < T8_ELEMENT_DIM[TEclass]; idim++) {
-        mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(els[ielem]->coords[idim]), 1, sc_MPI_INT, comm);
+        mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(el->coords[idim]), 1, sc_MPI_INT, comm);
         SC_CHECK_MPI (mpiret);
       }
-      mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(els[ielem]->level), 1, sc_MPI_INT8_T, comm);
+      mpiret = sc_MPI_Unpack (recvbuf, buffer_size, position, &(el->level), 1, sc_MPI_INT8_T, comm);
       SC_CHECK_MPI (mpiret);
     }
   }

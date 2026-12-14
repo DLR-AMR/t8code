@@ -31,12 +31,6 @@
 /* We want to export the whole implementation to be callable from "C" */
 T8_EXTERN_C_BEGIN ();
 
-size_t
-t8_default_scheme_tri::get_element_size (void) const
-{
-  return sizeof (t8_dtri_t);
-}
-
 int
 t8_default_scheme_tri::get_maxlevel (void) const
 {

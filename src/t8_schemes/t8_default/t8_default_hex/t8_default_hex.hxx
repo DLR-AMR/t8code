@@ -51,11 +51,8 @@ struct t8_default_scheme_hex: public t8_default_scheme_common<T8_ECLASS_HEX, t8_
   /** Destructor */
   ~t8_default_scheme_hex () {};
 
-  /** Return the size of a hex element.
-   * \return  The size of an element of class hex.
-   */
-  size_t
-  get_element_size (void) const;
+  /** The element type of this eclass scheme. */
+  using element_type = t8_phex_t;
 
   /** Allocate memory for an array of hexahedra and initialize them.
    * \param [in] length   The number of hex to be allocated.

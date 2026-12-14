@@ -27,18 +27,44 @@
 #include "t8_gtest_dfs_base.hxx"
 #include <t8_gtest_macros.hxx>
 
-/* TODO: extend this test or new test. On each level,
- *        go multiple levels below and check against ancestor face.
- *       See https://github.com/DLR-AMR/t8code/issues/2011 */
-
 struct class_child_parent_face: public TestDFS
 {
  private:
+  /** Compare element_face_get_ancestor_face for every ancestor level with the face obtained by walking up the
+   * refinement hierarchy with element_face_get_parent_face and element_get_parent.
+   * \param [in] elem   An element.
+   * \param [in] face   A face of \a elem.
+   */
+  void
+  check_ancestor_faces (const t8_element_t *elem, const int face) const
+  {
+    t8_element_t *parent;
+    scheme->element_new (eclass, 1, &parent);
+    const t8_element_t *current = elem;
+    int current_face = face;
+    for (int ilevel = scheme->element_get_level (eclass, elem); ilevel >= 0; --ilevel) {
+      /* current_face is the reference ancestor face for the ancestor at level ilevel (or -1). */
+      EXPECT_EQ (scheme->element_face_get_ancestor_face (eclass, elem, ilevel, face), current_face);
+      if (ilevel == 0) {
+        break;
+      }
+      if (current_face != -1) {
+        current_face = scheme->element_face_get_parent_face (eclass, current, current_face);
+      }
+      if (current_face != -1) {
+        scheme->element_get_parent (eclass, current, parent);
+        current = parent;
+      }
+    }
+    scheme->element_destroy (eclass, 1, &parent);
+  }
+
   void
   check_element () override
   {
     const int num_faces = scheme->element_get_num_faces (eclass, element);
     for (int iface = 0; iface < num_faces; iface++) {
+      check_ancestor_faces (element, iface);
       /* Iterate over all faces and determine the facechildren*/
       const int num_face_children = scheme->element_get_num_face_children (eclass, element, iface);
       t8_element_t **children;
@@ -87,6 +113,10 @@ struct class_child_parent_face: public TestDFS
   }
 };
 
+/** Test, in a DFS over all elements, that face children and parent faces are consistent, and that
+ * element_face_get_ancestor_face agrees for every ancestor level with a reference walk up the hierarchy (including
+ * the result -1 for faces that are no subface of an ancestor face).
+ */
 TEST_P (class_child_parent_face, t8_recursive_dfs_child_parent_face)
 {
 #if T8_TEST_LEVEL_INT >= 1

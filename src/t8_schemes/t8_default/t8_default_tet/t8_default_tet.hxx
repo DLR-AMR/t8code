@@ -47,11 +47,8 @@ struct t8_default_scheme_tet: public t8_default_scheme_common<T8_ECLASS_TET, t8_
   /** Destructor */
   ~t8_default_scheme_tet () {};
 
-  /** Return the size of a tet element.
-   * \return  The size of an element of class tet.
-   */
-  size_t
-  get_element_size (void) const;
+  /** The element type of this eclass scheme. */
+  using element_type = t8_dtet_t;
 
   /** Allocate memory for an array of tetrahedra and initialize them.
    * \param [in] length   The number of tet elements to be allocated.

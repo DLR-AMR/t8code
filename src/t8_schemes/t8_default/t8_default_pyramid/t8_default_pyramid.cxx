@@ -32,12 +32,6 @@ using t8_default_pyramid_t = t8_dpyramid_t;
 
 T8_EXTERN_C_BEGIN ();
 
-size_t
-t8_default_scheme_pyramid::get_element_size (void) const
-{
-  return sizeof (t8_dpyramid_t);
-}
-
 void
 t8_default_scheme_pyramid::element_new (int length, t8_element_t **elem) const
 {
