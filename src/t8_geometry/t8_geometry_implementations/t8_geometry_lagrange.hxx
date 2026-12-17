@@ -97,6 +97,17 @@ struct t8_geometry_lagrange: public t8_geometry_with_vertices
   };
 
   /**
+   * Query whether this geometry may map trees to curved shapes.
+   * The Lagrange geometry is considered curved, since trees with degree > 1 may be curved.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
+  }
+
+  /**
    * Maps points from the reference space to the physical space \f$ \mathbb{R}^3 \f$.
    *
    * For linear elements, it gives the same result as \ref t8_geom_compute_linear_geometry.

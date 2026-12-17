@@ -159,6 +159,17 @@ struct t8_geometry_sincos: public t8_geometry
   {
     return T8_GEOMETRY_TYPE_UNDEFINED;
   }
+
+  /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
+  }
 };
 
 /** This geometry maps the unit square \f$ [0,1]^2 \f$ to the moebius strip.
@@ -241,6 +252,17 @@ struct t8_geometry_moebius: public t8_geometry_with_vertices
     return T8_GEOMETRY_TYPE_UNDEFINED;
   }
 
+  /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
+  }
+
   /* Load tree data is inherited from vertices geometry. */
 };
 
@@ -318,6 +340,17 @@ struct t8_geometry_cylinder: public t8_geometry
   t8_geom_get_type () const
   {
     return T8_GEOMETRY_TYPE_UNDEFINED;
+  }
+
+  /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
   }
 };
 
@@ -403,6 +436,17 @@ struct t8_geometry_circle: public t8_geometry_with_vertices
   t8_geom_get_type () const
   {
     return T8_GEOMETRY_TYPE_UNDEFINED;
+  }
+
+  /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
   }
 
   /* Load tree data is inherited from vertices geometry. */
@@ -507,6 +551,17 @@ struct t8_geometry_moving: public t8_geometry
     return T8_GEOMETRY_TYPE_UNDEFINED;
   }
 
+  /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
+  }
+
  protected:
   const double *ptime; /* Time pointer to outside time variable */
 };
@@ -584,6 +639,17 @@ struct t8_geometry_cube_zdistorted: public t8_geometry
   t8_geom_get_type () const
   {
     return T8_GEOMETRY_TYPE_UNDEFINED;
+  }
+
+  /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
   }
 };
 
