@@ -562,6 +562,16 @@ t8_cmesh_get_first_treeid (t8_cmesh_t cmesh);
 const t8_geometry_c *
 t8_cmesh_get_tree_geometry (t8_cmesh_t cmesh, t8_gloidx_t gtreeid);
 
+/** Query whether a cmesh is curved, i.e. whether any of its registered geometries is curved.
+ * \param [in] cmesh   The cmesh. Must be committed.
+ * \return             True (non-zero) if at least one geometry registered in \a cmesh is curved.
+ *                     False (zero) if all registered geometries are linear or if no geometry is registered.
+ * \note Only the registered geometries are queried, not the individual trees. A cmesh with a
+ *       registered curved geometry counts as curved, even if no tree uses this geometry.
+ */
+int
+t8_cmesh_is_curved (const t8_cmesh_t cmesh);
+
 /** Query whether a given t8_locidx_t belongs to a local tree of a cmesh.
  * \param [in] cmesh       The cmesh to be considered.
  * \param [in] ltreeid     An (possible) tree index.
