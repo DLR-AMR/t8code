@@ -117,6 +117,7 @@ add_t8_cpp_test( NAME t8_gtest_eclass_serial            SOURCES t8_gtest_eclass.
 add_t8_cpp_test( NAME t8_gtest_element_shape_serial     SOURCES t8_schemes/t8_gtest_element_shape.cxx )
 add_t8_cpp_test( NAME t8_gtest_mat_serial               SOURCES t8_gtest_mat.cxx )
 add_t8_cpp_test( NAME t8_gtest_refcount_serial          SOURCES t8_gtest_refcount.cxx )
+add_t8_cpp_test( NAME t8_gtest_linkage_serial           SOURCES t8_gtest_linkage.cxx )
 add_t8_cpp_test( NAME t8_gtest_occ_linkage_serial       SOURCES t8_gtest_occ_linkage.cxx )
 add_t8_cpp_test( NAME t8_gtest_version_serial           SOURCES t8_gtest_version.cxx )
 add_t8_cpp_test( NAME t8_gtest_basics_serial            SOURCES t8_gtest_basics.cxx )
