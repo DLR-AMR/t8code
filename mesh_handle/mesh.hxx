@@ -305,6 +305,17 @@ class mesh: public TMeshCompetencePack::template apply<mesh<TElementCompetencePa
     return global != 0;
   }
 
+  /** Check if the mesh is curved/the elements of the mesh can be curved.
+   *  The mesh is considered curved if it can produce at least one non-linear element.
+   *  See \ref t8_cmesh_is_curved.
+   *  \return True if the mesh is curved, false otherwise.
+   */
+  inline bool
+  is_curved () const
+  {
+    return t8_cmesh_is_curved (t8_forest_get_cmesh (m_forest));
+  }
+
   // --- Methods to access elements. ---
   /**
    * Returns a constant iterator to the first (local) mesh element.
