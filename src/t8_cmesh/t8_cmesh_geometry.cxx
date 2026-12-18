@@ -127,6 +127,19 @@ t8_cmesh_get_tree_geometry (const t8_cmesh_t cmesh, const t8_gloidx_t gtreeid)
   return geom_handler->get_geometry (geom_hash);
 }
 
+int
+t8_cmesh_is_curved (const t8_cmesh_t cmesh)
+{
+  T8_ASSERT (t8_cmesh_is_committed (cmesh, 0));
+  const detail::t8_geometry_handler *geom_handler = detail::t8_cmesh_get_geometry_handler (cmesh);
+
+  if (geom_handler == nullptr) {
+    /* No geometries are registered, hence no geometry can be curved. */
+    return 0;
+  }
+  return geom_handler->contains_curved_geometry ();
+}
+
 t8_geometry_hash
 t8_cmesh_get_tree_geom_hash (const t8_cmesh_t cmesh, const t8_gloidx_t gtreeid)
 {

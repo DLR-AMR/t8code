@@ -30,6 +30,7 @@
 #include <t8.h>
 #include <t8_geometry/t8_geometry.h>
 #include <t8_geometry/t8_geometry_base.hxx>
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -133,6 +134,17 @@ struct t8_geometry_handler
   get_num_geometries () const
   {
     return registered_geometries.size ();
+  }
+
+  /**
+   * Query whether any of the registered geometries is curved.
+   * \return True if at least one registered geometry is curved, false otherwise.
+   */
+  inline bool
+  contains_curved_geometry () const
+  {
+    return std::any_of (registered_geometries.begin (), registered_geometries.end (),
+                        [] (const auto &geom) { return geom.second->t8_geom_is_curved (); });
   }
 
   /** If a geometry handler only has one registered geometry, get a pointer to

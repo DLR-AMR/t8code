@@ -41,6 +41,9 @@
 #if T8_ENABLE_OCC
 #include <t8_geometry/t8_geometry_implementations/t8_geometry_cad.hxx>
 #endif
+
+#include <vector>
+
 /* In this file we collect tests for t8code's cmesh geometry module.
  * These tests are
  *  - test_geometry.test_geometry_handler_register: Tests the geometry_handler register and find interface.
@@ -48,6 +51,7 @@
  *  - test_geometry.cmesh_geometry_unique: Check that we can access the geometry via the tree id if
  *                                   we only use one geometry and did not specify tree ids for it.
  *                                   In this case t8code should automatically associate this geometry to all trees.
+ *  - test_geometry.cmesh_is_curved: Check that t8_cmesh_is_curved detects whether any registered geometry is curved.
  */
 
 TEST (test_geometry, test_geometry_handler_register)
@@ -196,4 +200,39 @@ TEST (test_geometry, cmesh_no_geometry)
   EXPECT_FALSE (t8_cmesh_vtk_write_file (cmesh, "cmesh_vtk_file"));
 
   t8_cmesh_destroy (&cmesh);
+}
+
+/** Build a one-tree quad cmesh, register the given geometries and check
+ * that \ref t8_cmesh_is_curved returns \a expected_curved. */
+template <typename... geometry_types>
+static void
+t8_test_cmesh_is_curved (const int expected_curved)
+{
+  t8_cmesh_t cmesh;
+  t8_cmesh_init (&cmesh);
+  t8_cmesh_set_tree_class (cmesh, 0, T8_ECLASS_QUAD);
+  t8_cmesh_set_tree_vertices (cmesh, 0, *t8_element_corner_ref_coords[T8_ECLASS_QUAD], 4);
+  /* Register all geometries. With more than one geometry, the tree is set to the first one. */
+  const std::vector<const t8_geometry *> geometries = { t8_cmesh_register_geometry<geometry_types> (cmesh)... };
+  if (geometries.size () > 1) {
+    t8_cmesh_set_tree_geometry (cmesh, 0, geometries[0]);
+  }
+  t8_cmesh_commit (cmesh, sc_MPI_COMM_WORLD);
+  EXPECT_EQ (t8_cmesh_is_curved (cmesh), expected_curved);
+  t8_cmesh_destroy (&cmesh);
+}
+
+TEST (test_geometry, cmesh_is_curved)
+{
+  /* No geometry registered. */
+  t8_test_cmesh_is_curved<> (0);
+  /* Only linear geometries. */
+  t8_test_cmesh_is_curved<t8_geometry_linear> (0);
+  t8_test_cmesh_is_curved<t8_geometry_linear_axis_aligned> (0);
+  t8_test_cmesh_is_curved<t8_geometry_zero> (0);
+  t8_test_cmesh_is_curved<t8_geometry_linear, t8_geometry_zero, t8_geometry_linear_axis_aligned> (0);
+  /* At least one curved geometry. */
+  t8_test_cmesh_is_curved<t8_geometry_quadrangulated_disk> (1);
+  t8_test_cmesh_is_curved<t8_geometry_linear, t8_geometry_lagrange> (1);
+  t8_test_cmesh_is_curved<t8_geometry_linear, t8_geometry_zero, t8_geometry_cubed_sphere> (1);
 }

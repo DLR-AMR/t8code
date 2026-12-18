@@ -202,6 +202,14 @@ struct t8_geometry
   t8_geom_get_type () const
     = 0;
 
+  /**
+   * Query whether this geometry may map trees to curved shapes.
+   * \return True if the geometry may produce curved trees, false if it is linear.
+   */
+  virtual bool
+  t8_geom_is_curved () const
+    = 0;
+
  protected:
   std::string name;              /**< The name of this geometry. */
   t8_geometry_hash hash;         /**< The hash of the name of this geometry. See also \ref t8_geometry_compute_hash */

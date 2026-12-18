@@ -83,6 +83,17 @@ struct t8_geometry_analytic: public t8_geometry
   };
 
   /**
+   * Query whether this geometry may map trees to curved shapes.
+   * The analytic geometry is considered curved, since the user-provided mapping may be nonlinear.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const override
+  {
+    return true;
+  }
+
+  /**
    * Maps points in the reference space \f$ [0,1]^\mathrm{dim} \to \mathbb{R}^3 \f$.
    * \param [in]  cmesh       The cmesh in which the point lies.
    * \param [in]  gtreeid     The global tree (of the cmesh) in which the reference point is.

@@ -93,6 +93,17 @@ struct t8_geometry_quadrangulated_disk: public t8_geometry_with_vertices
   };
 
   /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
+  }
+
+  /**
    * Check for compatibility of the currently loaded tree with the geometry.
    * Only quad elements are supported by this geometry.
    * \return                True if the geometry is compatible with the tree.
@@ -160,6 +171,17 @@ struct t8_geometry_triangulated_spherical_surface: public t8_geometry_with_verti
   }
 
   /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
+  }
+
+  /**
    * Check for compatibility of the currently loaded tree with the geometry.
    * Only triangle elements are supported by this geometry.
    * \return                True if the geometry is compatible with the tree.
@@ -223,6 +245,17 @@ struct t8_geometry_tessellated_spherical_surface: public t8_geometry_with_vertic
                              [[maybe_unused]] double *jacobian) const
   {
     SC_ABORT_NOT_REACHED ();
+  }
+
+  /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
   }
 
   /**
@@ -294,6 +327,17 @@ struct t8_geometry_cubed_spherical_shell: public t8_geometry_with_vertices
   }
 
   /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
+  }
+
+  /**
    * Check for compatibility of the currently loaded tree with the geometry.
    * Only hex elements are supported by this geometry.
    * \return                True if the geometry is compatible with the tree.
@@ -360,6 +404,17 @@ struct t8_geometry_prismed_spherical_shell: public t8_geometry_with_vertices
   }
 
   /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
+  }
+
+  /**
    * Check for compatibility of the currently loaded tree with the geometry.
    * Only prism elements are supported by this geometry.
    * \return                True if the geometry is compatible with the tree.
@@ -423,6 +478,17 @@ struct t8_geometry_cubed_sphere: public t8_geometry_with_vertices
                              [[maybe_unused]] double *jacobian) const
   {
     SC_ABORT_NOT_REACHED ();
+  }
+
+  /**
+   * Query whether this geometry may map trees to curved shapes.
+   * This geometry maps trees to curved shapes.
+   * \return True.
+   */
+  bool
+  t8_geom_is_curved () const
+  {
+    return true;
   }
 
   /**
