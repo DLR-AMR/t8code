@@ -35,6 +35,7 @@ along with t8code; if not, write to the Free Software Foundation, Inc.,
 #include <mesh_handle/competences/cache_element_competences.hxx>
 #include <mesh_handle/competence_pack.hxx>
 #include <mesh_handle/constructor_wrappers.hxx>
+#include <t8_cmesh/t8_cmesh_examples.h>
 
 /** Parametrized test fixture for the mesh handle tests. */
 struct t8_mesh_handle_test: public testing::TestWithParam<std::tuple<t8_eclass_t, int>>
@@ -212,6 +213,23 @@ TEST (t8_mesh_handle_test, test_union_mesh_competence_pack)
   EXPECT_TRUE (element_class::has_element_data_handler_competence ());
   EXPECT_TRUE (element_class::has_volume_cache ());
   EXPECT_TRUE (element_class::has_diameter_cache ());
+}
+
+/** Test that \ref t8_mesh_handle::mesh::is_curved queries geometries correctly */
+TEST (t8_mesh_handle_test, test_is_curved)
+{
+  using mesh_class = t8_mesh_handle::mesh<>;
+  // The hypercube uses the linear geometry
+  const auto linear_mesh = t8_mesh_handle::handle_hypercube_uniform_default<const mesh_class> (
+    T8_ECLASS_QUAD, 1, sc_MPI_COMM_WORLD, true, false);
+  EXPECT_FALSE (linear_mesh->is_curved ());
+
+  // The quadrangulated disk uses a curved geometry
+  t8_cmesh_t cmesh;
+  t8_cmesh_init (&cmesh);
+  t8_cmesh_new_quadrangulated_disk (cmesh, 1.0, sc_MPI_COMM_WORLD);
+  const auto curved_mesh = t8_mesh_handle::handle_new_uniform_default<const mesh_class> (cmesh, 1, sc_MPI_COMM_WORLD);
+  EXPECT_TRUE (curved_mesh->is_curved ());
 }
 
 INSTANTIATE_TEST_SUITE_P (t8_gtest_mesh, t8_mesh_handle_test, testing::Combine (AllEclasses, testing::Range (2, 3)));
