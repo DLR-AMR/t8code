@@ -237,6 +237,7 @@ target_sources( T8 PRIVATE
     t8_geometry/t8_geometry_implementations/t8_geometry_zero.cxx
     t8_geometry/t8_geometry_implementations/t8_geometry_examples.cxx
     t8_helper_functions/t8_refcount.c
+    t8_misc/t8_linkage.c
     t8_misc/t8_version.c
     t8_schemes/t8_scheme.cxx
     t8_schemes/t8_default/t8_default.cxx
