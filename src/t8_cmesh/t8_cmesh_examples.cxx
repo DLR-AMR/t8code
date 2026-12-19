@@ -21,6 +21,7 @@
 */
 
 #include <cmath>
+#include <utility>
 #include <t8_cmesh/t8_cmesh.hxx>
 #include <t8_cmesh/t8_cmesh_examples.h>
 #include <t8_cmesh/t8_cmesh_helpers.h>
@@ -477,7 +478,8 @@ t8_cmesh_new_hypercube_hybrid_ext (t8_cmesh_t cmesh, sc_MPI_Comm comm, int perio
 
   int i;
   t8_locidx_t vertices[8];
-  double vertices_coords_temp[24];
+  /* 9 points: the 8 corners of the unit cube and its center. */
+  double vertices_coords_temp[27];
   double attr_vertices[24];
   /* clang-format off */
   double null_vec[3] = { 0, 0, 0 };
@@ -490,7 +492,7 @@ t8_cmesh_new_hypercube_hybrid_ext (t8_cmesh_t cmesh, sc_MPI_Comm comm, int perio
     { 0.5, 0.5, 0.5 },
     { 0, 0.5, 0.5 }
   };
-  double vertices_coords[24] = {
+  double vertices_coords[27] = {
     0, 0, 0,
     1, 0, 0,
     0, 1, 0,
@@ -498,15 +500,16 @@ t8_cmesh_new_hypercube_hybrid_ext (t8_cmesh_t cmesh, sc_MPI_Comm comm, int perio
     0, 0, 1,
     1, 0, 1,
     0, 1, 1,
-    1, 1, 1
+    1, 1, 1,
+    0.5, 0.5, 0.5
   };
   /* clang-format on */
 
   const std::string internal = "internal";
   const std::string boundary = "boundary";
-  std::array<t8_boundary_conditions<std::string>, 16> boundary_conditions;
+  std::array<t8_boundary_conditions<std::string>, 21> boundary_conditions;
 
-  /* This cmesh consists of 6 tets, 6 prisms and 4 hexes */
+  /* This cmesh consists of 6 tets, 6 prisms, 3 hexes and 6 pyramids */
   for (i = 0; i < 6; i++) {
     t8_cmesh_set_tree_class (cmesh, i, T8_ECLASS_TET);
     boundary_conditions[i].assign (t8_eclass_num_faces[T8_ECLASS_TET], boundary);
@@ -515,9 +518,13 @@ t8_cmesh_new_hypercube_hybrid_ext (t8_cmesh_t cmesh, sc_MPI_Comm comm, int perio
     t8_cmesh_set_tree_class (cmesh, i, T8_ECLASS_PRISM);
     boundary_conditions[i].assign (t8_eclass_num_faces[T8_ECLASS_PRISM], boundary);
   }
-  for (i = 12; i < 16; i++) {
+  for (i = 12; i < 15; i++) {
     t8_cmesh_set_tree_class (cmesh, i, T8_ECLASS_HEX);
     boundary_conditions[i].assign (t8_eclass_num_faces[T8_ECLASS_HEX], boundary);
+  }
+  for (i = 15; i < 21; i++) {
+    t8_cmesh_set_tree_class (cmesh, i, T8_ECLASS_PYRAMID);
+    boundary_conditions[i].assign (t8_eclass_num_faces[T8_ECLASS_PYRAMID], boundary);
   }
 
   /* We use standard linear geometry */
@@ -668,21 +675,60 @@ t8_cmesh_new_hypercube_hybrid_ext (t8_cmesh_t cmesh, sc_MPI_Comm comm, int perio
     vertices[i] = i;
   }
 
-  for (i = 0; i < 4; i++) {
-    t8_cmesh_coords_axb (vertices_coords, vertices_coords_temp, 8, 0.5, shift[3 + i]);
+  /* The hexes fill the octants shifted in xy, xz and yz direction. */
+  const int hex_shifts[3] = { 3, 4, 6 };
+  for (i = 0; i < 3; i++) {
+    t8_cmesh_coords_axb (vertices_coords, vertices_coords_temp, 8, 0.5, shift[hex_shifts[i]]);
     t8_cmesh_new_translate_vertices_to_attributes (vertices, vertices_coords_temp, attr_vertices, 8);
     t8_cmesh_set_tree_vertices (cmesh, 12 + i, attr_vertices, 8);
   }
-  /* Join the hexes */
-  t8_cmesh_set_join (cmesh, 12, 14, 5, 4, 0);
+
+  /************************************/
+  /*  The pyramids                    */
+  /************************************/
+  /* The octant shifted in xyz direction is split into 6 pyramids that share
+   * the octant center as apex. Pyramid 15 + iface has hex face iface of the
+   * octant as its base. */
+  t8_cmesh_coords_axb (vertices_coords, vertices_coords_temp, 9, 0.5, shift[5]);
+  for (int iface = 0; iface < 6; iface++) {
+    for (int ivertex = 0; ivertex < 4; ivertex++) {
+      vertices[ivertex] = t8_face_vertex_to_tree_vertex[T8_ECLASS_HEX][iface][ivertex];
+    }
+    /* Flip the base for faces whose vertex order is not right-handed with respect to the
+     * inward normal, such that the apex lies above the base and the volume is positive. */
+    if (t8_eclass_face_orientation[T8_ECLASS_HEX][iface]) {
+      std::swap (vertices[1], vertices[2]);
+    }
+    /* The apex is the center of the octant. */
+    vertices[4] = 8;
+    t8_cmesh_new_translate_vertices_to_attributes (vertices, vertices_coords_temp, attr_vertices, 5);
+    t8_cmesh_set_tree_vertices (cmesh, 15 + iface, attr_vertices, 5);
+  }
+  /* Join the pyramids among each other via their triangular faces, one join per octant edge. */
+  /* clang-format off */
+  const int pyramid_joins[12][4] = {
+    { 15, 17, 0, 2 }, { 15, 18, 1, 0 }, { 15, 19, 2, 0 }, { 15, 20, 3, 2 },
+    { 16, 17, 2, 3 }, { 16, 18, 3, 1 }, { 16, 19, 0, 1 }, { 16, 20, 1, 3 },
+    { 17, 19, 0, 2 }, { 17, 20, 1, 0 }, { 18, 19, 2, 3 }, { 18, 20, 3, 1 }
+  };
+  /* clang-format on */
+  for (i = 0; i < 12; i++) {
+    const int *join = pyramid_joins[i];
+    t8_cmesh_set_join (cmesh, join[0], join[1], join[2], join[3], 0);
+    boundary_conditions[join[0]][join[2]] = internal;
+    boundary_conditions[join[1]][join[3]] = internal;
+  }
+
+  /* Join the hexes and the pyramid bases */
+  t8_cmesh_set_join (cmesh, 12, 19, 5, 4, 0);
   boundary_conditions[12][5] = internal;
-  boundary_conditions[14][4] = internal;
-  t8_cmesh_set_join (cmesh, 13, 14, 3, 2, 0);
+  boundary_conditions[19][4] = internal;
+  t8_cmesh_set_join (cmesh, 13, 17, 3, 4, 0);
   boundary_conditions[13][3] = internal;
-  boundary_conditions[14][2] = internal;
-  t8_cmesh_set_join (cmesh, 14, 15, 0, 1, 0);
-  boundary_conditions[14][0] = internal;
-  boundary_conditions[15][1] = internal;
+  boundary_conditions[17][4] = internal;
+  t8_cmesh_set_join (cmesh, 14, 15, 1, 4, 0);
+  boundary_conditions[14][1] = internal;
+  boundary_conditions[15][4] = internal;
 
   /* Join the prisms and hexes */
   t8_cmesh_set_join (cmesh, 6, 13, 0, 4, 1);
@@ -694,15 +740,15 @@ t8_cmesh_new_hypercube_hybrid_ext (t8_cmesh_t cmesh, sc_MPI_Comm comm, int perio
   t8_cmesh_set_join (cmesh, 8, 12, 0, 0, 1);
   boundary_conditions[8][0] = internal;
   boundary_conditions[12][0] = internal;
-  t8_cmesh_set_join (cmesh, 9, 15, 0, 4, 0);
+  t8_cmesh_set_join (cmesh, 9, 14, 0, 4, 0);
   boundary_conditions[9][0] = internal;
-  boundary_conditions[15][4] = internal;
+  boundary_conditions[14][4] = internal;
   t8_cmesh_set_join (cmesh, 10, 13, 0, 0, 0);
   boundary_conditions[10][0] = internal;
   boundary_conditions[13][0] = internal;
-  t8_cmesh_set_join (cmesh, 11, 15, 0, 2, 1);
+  t8_cmesh_set_join (cmesh, 11, 14, 0, 2, 1);
   boundary_conditions[11][0] = internal;
-  boundary_conditions[15][2] = internal;
+  boundary_conditions[14][2] = internal;
 
   if (periodic) {
     /* Connect the sides of the cube to make it periodic */
@@ -738,26 +784,26 @@ t8_cmesh_new_hypercube_hybrid_ext (t8_cmesh_t cmesh, sc_MPI_Comm comm, int perio
     t8_cmesh_set_join (cmesh, 11, 13, 1, 1, 0);
     boundary_conditions[11][1] = internal;
     boundary_conditions[13][1] = internal;
-    t8_cmesh_set_join (cmesh, 8, 15, 1, 5, 0);
+    t8_cmesh_set_join (cmesh, 8, 14, 1, 5, 0);
     boundary_conditions[8][1] = internal;
-    boundary_conditions[15][5] = internal;
-    t8_cmesh_set_join (cmesh, 10, 15, 2, 3, 0);
-    boundary_conditions[10][2] = internal;
-    boundary_conditions[15][3] = internal;
-    /* hex to hex */
-    t8_cmesh_set_join (cmesh, 12, 14, 4, 5, 0);
-    boundary_conditions[12][4] = internal;
     boundary_conditions[14][5] = internal;
-    t8_cmesh_set_join (cmesh, 13, 14, 2, 3, 0);
-    boundary_conditions[13][2] = internal;
+    t8_cmesh_set_join (cmesh, 10, 14, 2, 3, 0);
+    boundary_conditions[10][2] = internal;
     boundary_conditions[14][3] = internal;
-    t8_cmesh_set_join (cmesh, 14, 15, 1, 0, 0);
-    boundary_conditions[14][1] = internal;
-    boundary_conditions[15][0] = internal;
+    /* hex to pyramid base */
+    t8_cmesh_set_join (cmesh, 12, 20, 4, 4, 0);
+    boundary_conditions[12][4] = internal;
+    boundary_conditions[20][4] = internal;
+    t8_cmesh_set_join (cmesh, 13, 18, 2, 4, 0);
+    boundary_conditions[13][2] = internal;
+    boundary_conditions[18][4] = internal;
+    t8_cmesh_set_join (cmesh, 14, 16, 0, 4, 0);
+    boundary_conditions[14][0] = internal;
+    boundary_conditions[16][4] = internal;
   }
 
   if (use_boundary_conditions) {
-    for (size_t itree = 0; itree < 16; ++itree) {
+    for (size_t itree = 0; itree < boundary_conditions.size (); ++itree) {
       t8_cmesh_set_boundary_conditions (cmesh, itree, boundary_conditions[itree]);
     }
   }
