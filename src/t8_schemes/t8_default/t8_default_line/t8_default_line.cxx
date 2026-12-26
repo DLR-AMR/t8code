@@ -30,12 +30,6 @@ using t8_default_line_t = t8_dline_t;
 
 T8_EXTERN_C_BEGIN ();
 
-size_t
-t8_default_scheme_line::get_element_size (void) const
-{
-  return sizeof (t8_dline_t);
-}
-
 int
 t8_default_scheme_line::get_maxlevel (void) const
 {

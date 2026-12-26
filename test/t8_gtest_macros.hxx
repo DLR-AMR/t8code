@@ -31,6 +31,7 @@
 #include <t8_eclass/t8_eclass.h>
 #include <t8_schemes/t8_default/t8_default.hxx>
 #include <iostream>
+#include <variant>
 #include <t8_schemes/t8_scheme.hxx>
 #include <t8_gtest_memory_macros.hxx>
 #include <t8_gtest_schemes.hxx>
@@ -41,6 +42,25 @@
  */
 inline auto print_eclass
   = [] (const testing::TestParamInfo<t8_eclass> &info) { return t8_eclass_to_string[info.param]; };
+
+/** Convert a std::variant to a gtest type list (testing::Types), such that typed tests can run on all alternatives of
+ * a variant.
+ * \tparam TVariant A std::variant.
+ */
+template <typename TVariant>
+struct variant_to_types;
+
+/** Specialization of \ref variant_to_types for std::variant.
+ * \tparam Ts The alternatives of the variant.
+ */
+template <typename... Ts>
+struct variant_to_types<std::variant<Ts...>>
+{
+  using type = ::testing::Types<Ts...>; /**< The testing types. */
+};
+
+/** All eclass schemes that can be held by a t8_scheme, as a gtest type list for typed tests. */
+using all_eclass_schemes = variant_to_types<t8_scheme::scheme_var>::type;
 
 /** Define a lambda to beautify gtest output for tuples <<scheme, eclass>, level>.
  * This will set the correct level and cmesh name as part of the test case name. */

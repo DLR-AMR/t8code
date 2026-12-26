@@ -30,12 +30,6 @@ using t8_default_prism_t = t8_dprism_t;
 
 T8_EXTERN_C_BEGIN ();
 
-size_t
-t8_default_scheme_prism::get_element_size (void) const
-{
-  return sizeof (t8_dprism_t);
-}
-
 void
 t8_default_scheme_prism::element_new (int length, t8_element_t **elem) const
 {

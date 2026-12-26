@@ -49,11 +49,8 @@ struct t8_default_scheme_pyramid: public t8_default_scheme_common<T8_ECLASS_PYRA
   /** Destructor */
   ~t8_default_scheme_pyramid () {};
 
-  /** Return the size of a pyramid element.
-   * \return  The size of an element of class pyramid.
-   */
-  size_t
-  get_element_size (void) const;
+  /** The element type of this eclass scheme. */
+  using element_type = t8_dpyramid_t;
 
   /** Allocate memory for an array of pyramids and initialize them.
    * \param [in] length   The number of pyramid elements to be allocated.

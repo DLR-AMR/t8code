@@ -34,12 +34,6 @@
 /* We want to export the whole implementation to be callable from "C" */
 T8_EXTERN_C_BEGIN ();
 
-size_t
-t8_default_scheme_hex::get_element_size (void) const
-{
-  return sizeof (t8_phex_t);
-}
-
 int
 t8_default_scheme_hex::get_maxlevel (void) const
 {

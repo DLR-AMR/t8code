@@ -32,12 +32,6 @@ T8_EXTERN_C_BEGIN ();
 
 using t8_default_tet_t = t8_dtet_t;
 
-size_t
-t8_default_scheme_tet::get_element_size (void) const
-{
-  return sizeof (t8_dtet_t);
-}
-
 int
 t8_default_scheme_tet::get_maxlevel (void) const
 {

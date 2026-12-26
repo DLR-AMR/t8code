@@ -51,11 +51,8 @@ struct t8_default_scheme_prism: public t8_default_scheme_common<T8_ECLASS_PRISM,
   /** Destructor */
   ~t8_default_scheme_prism () {};
 
-  /** Return the size of a prism element.
-   * \return  The size of an element of class prism.
-   */
-  size_t
-  get_element_size (void) const;
+  /** The element type of this eclass scheme. */
+  using element_type = t8_dprism_t;
 
   /** Allocate memory for an array of prisms and initialize them.
    * \param [in] length     The number of prism elements to be allocated.

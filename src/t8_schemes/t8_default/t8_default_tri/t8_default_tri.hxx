@@ -47,11 +47,8 @@ struct t8_default_scheme_tri: public t8_default_scheme_common<T8_ECLASS_TRIANGLE
   /** Destructor */
   ~t8_default_scheme_tri () {};
 
-  /** Return the size of a tri element.
-   * \return  The size of an element of class tri.
-   */
-  size_t
-  get_element_size (void) const;
+  /** The element type of this eclass scheme. */
+  using element_type = t8_dtri_t;
 
   /** Allocate memory for an array of triangles and initialize them.
    * \param [in] length   The number of tri elements to be allocated.
